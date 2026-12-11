@@ -5,7 +5,7 @@ import { chromium } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
 
-const url = "file:///" + path.resolve("dist/index.html").replace(/\\/g, "/")
+const url = process.env.URL ?? "file:///" + path.resolve("dist/index.html").replace(/\\/g, "/")
 const [, , stratArg = "all", widthArg = "both", shotsArg] = process.argv
 const shotsDir = shotsArg ?? "screenshots"
 fs.mkdirSync(shotsDir, { recursive: true })
