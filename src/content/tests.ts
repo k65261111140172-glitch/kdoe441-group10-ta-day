@@ -1,0 +1,106 @@
+// PRE-TEST and POST-TEST — the SAME 5 questions are asked before and after.
+// Max score = 5 (Q4 gives partial credit: 0.2 per statement judged correctly).
+
+export interface TestQuestion {
+  id: string
+  q: string
+  type: "single" | "multi"
+  /** optional case table shown above the options */
+  case?: { intro: string; rows: { who: string; facts: string }[] }
+  options: { id: string; label: string; correct: boolean }[]
+  explain: string
+}
+
+export const TEST_QUESTIONS: TestQuestion[] = [
+  {
+    id: "q1",
+    q: "Với một TA mới, công việc nào tốn nhiều thời gian và công sức nhất?",
+    type: "single",
+    options: [
+      { id: "a", label: "Đăng tin tuyển dụng lên mạng xã hội", correct: false },
+      { id: "b", label: "Sàng lọc CV và tìm nguồn ứng viên (sourcing)", correct: true },
+      { id: "c", label: "Ký hợp đồng lao động với ứng viên", correct: false },
+      { id: "d", label: "Tổ chức hoạt động team building", correct: false },
+    ],
+    explain: "Theo P04 (Junior TA), sàng lọc CV là việc tốn thời gian và công sức nhất.",
+  },
+  {
+    id: "q2",
+    q: "Doanh nghiệp thường dùng chỉ số nào để đánh giá hiệu quả công việc của TA?",
+    type: "single",
+    options: [
+      { id: "a", label: "Số lượt thích và chia sẻ bài đăng tuyển dụng", correct: false },
+      { id: "b", label: "Fulfillment rate so với kế hoạch headcount / time-to-fill", correct: true },
+      { id: "c", label: "Tổng số CV nhận được mỗi tháng", correct: false },
+      { id: "d", label: "Số giờ TA làm việc mỗi tuần", correct: false },
+    ],
+    explain: "P02 và P04: KPI chính là headcount tuyển được so với kế hoạch (fulfillment rate).",
+  },
+  {
+    id: "q3",
+    q: "Ứng viên nào đáp ứng TẤT CẢ các yêu cầu bắt buộc (must-have)?",
+    type: "single",
+    case: {
+      intro:
+        "Vị trí giả định: Purchasing Executive. Must-have: tốt nghiệp đại học, IELTS ≥ 6.0, dùng được Excel, nhận việc trong 30 ngày. Nice-to-have: IELTS ≥ 7.0.",
+      rows: [
+        { who: "A", facts: "Đã tốt nghiệp · IELTS 7.5 · Excel · HĐ không xác định thời hạn, phải báo trước 45 ngày" },
+        { who: "B", facts: "Đã tốt nghiệp · IELTS 7.0 · Chưa dùng Excel · Nhận việc ngay" },
+        { who: "C", facts: "Đã tốt nghiệp · IELTS 6.5 · Excel · Nhận việc sau 2 tuần" },
+        { who: "D", facts: "Còn 2 năm nữa mới tốt nghiệp · IELTS 7.0 · Excel · Nhận việc ngay" },
+      ],
+    },
+    options: [
+      { id: "a", label: "Ứng viên A", correct: false },
+      { id: "b", label: "Ứng viên B", correct: false },
+      { id: "c", label: "Ứng viên C", correct: true },
+      { id: "d", label: "Ứng viên D", correct: false },
+    ],
+    explain: "Chỉ C đạt mọi must-have; C thiếu nice-to-have (IELTS 7.0) nhưng nice-to-have không bắt buộc.",
+  },
+  {
+    id: "q4",
+    q: "Những nhận định nào ĐÚNG về TA tại doanh nghiệp FDI? (chọn tất cả đáp án đúng)",
+    type: "multi",
+    options: [
+      { id: "a", label: "TA làm việc với trưởng các phòng ban để hiểu nhu cầu tuyển dụng", correct: true },
+      { id: "b", label: "TA chỉ đăng tin tuyển dụng và lọc CV", correct: false },
+      { id: "c", label: "TA phải xóa dữ liệu của ứng viên không trúng tuyển, trừ khi họ đồng ý khác", correct: true },
+      { id: "d", label: "Vị trí TA ở công ty FDI không cần tiếng Anh", correct: false },
+      { id: "e", label: "AI làm cho nhà tuyển dụng không còn cần thiết", correct: false },
+    ],
+    explain: "Đúng: (a) và (c). TA là “người kết nối” (P02); Luật 91/2025/QH15 Điều 25 về xóa dữ liệu ứng viên.",
+  },
+  {
+    id: "q5",
+    q: "Ví dụ nào cho thấy AI HỖ TRỢ chứ không THAY THẾ TA?",
+    type: "single",
+    options: [
+      { id: "a", label: "AI tự động gửi offer cho ứng viên có điểm cao nhất", correct: false },
+      { id: "b", label: "ATS chấm điểm mức độ phù hợp, nhưng TA vẫn đọc lại từng CV", correct: true },
+      { id: "c", label: "Chatbot phỏng vấn thay Hiring Manager và tự quyết định tuyển", correct: false },
+      { id: "d", label: "TA không dùng bất kỳ công cụ công nghệ nào", correct: false },
+    ],
+    explain: "P04: điểm ATS chỉ để tham khảo — TA vẫn phải đọc và đánh giá.",
+  },
+]
+
+export type TestAnswers = Record<string, string[]>
+
+export function scoreTest(ans: TestAnswers | undefined): number {
+  if (!ans) return 0
+  let s = 0
+  for (const q of TEST_QUESTIONS) {
+    const picked = ans[q.id] ?? []
+    if (q.type === "single") {
+      const opt = q.options.find((o) => o.id === picked[0])
+      if (opt?.correct) s += 1
+    } else {
+      for (const o of q.options) {
+        const chosen = picked.includes(o.id)
+        if (chosen === o.correct) s += 1 / q.options.length
+      }
+    }
+  }
+  return Math.round(s * 10) / 10
+}

@@ -1,0 +1,137 @@
+import type { Option } from "./types"
+
+// 17:00 Offer + rejection. Salary numbers are HYPOTHETICAL.
+
+export const CANDIDATE_ASK = 16.5 // millions VND gross
+export const COMPETING_OFFER = 15.5
+
+export const CANDIDATE_EMAIL = (name: string) => [
+  `Chào chị, em là ${name}. Em cảm ơn chị và anh chị phòng Supply Chain đã dành thời gian phỏng vấn em hôm nay ạ.`,
+  `Em rất thích công việc ở Lumora. Hiện em cũng đang có một offer khác mức ${COMPETING_OFFER} triệu gross, và mong muốn của em là ${CANDIDATE_ASK} triệu.`,
+  "Ngoài lương, điều em quan tâm nhất là được học nghiệp vụ bài bản và có lộ trình phát triển rõ ràng ạ.",
+]
+
+export interface Lever {
+  id: string
+  label: string
+  /** how much the candidate values it (0–1 scale, hypothetical) */
+  value: number
+  quality: "good" | "ok" | "bad"
+  why: string
+}
+
+export const LEVER_PICK = 2
+
+export const LEVERS: Lever[] = [
+  {
+    id: "training",
+    label: "Chương trình đào tạo nghiệp vụ hải quan trong 3 tháng đầu",
+    value: 0.35,
+    quality: "good",
+    why: "Đúng điều ứng viên nói là quan tâm nhất: học nghiệp vụ.",
+  },
+  {
+    id: "path",
+    label: "Lộ trình phát triển: review lương và vị trí sau 6 tháng, có tiêu chí rõ ràng",
+    value: 0.35,
+    quality: "good",
+    why: "Đáp ứng mong muốn “lộ trình phát triển rõ ràng” và giải thích được khoảng chênh lương.",
+  },
+  {
+    id: "hybrid",
+    label: "Làm hybrid 1 ngày/tuần",
+    value: 0.15,
+    quality: "ok",
+    why: "Có giá trị, nhưng không phải điều ứng viên ưu tiên.",
+  },
+  {
+    id: "pressure",
+    label: "Thưởng thêm nếu ứng viên nhận offer trong vòng 2 giờ",
+    value: -0.4,
+    quality: "bad",
+    why: "Tạo áp lực khiến ứng viên khó chịu; dễ từ chối hoặc nhận rồi nghỉ sớm.",
+  },
+]
+
+export const PROBATION_OPTIONS = [
+  { days: 30, label: "30 ngày", legal: true },
+  { days: 60, label: "60 ngày", legal: true },
+  { days: 90, label: "90 ngày", legal: false },
+]
+
+/** threshold for the candidate to accept (salary part + levers) */
+export const ACCEPT_THRESHOLD = 1.2
+
+export const REJECTION_TEMPLATES: (Option & { body: string })[] = [
+  {
+    id: "respectful",
+    label: "Cảm ơn, nêu kết quả rõ ràng, một góp ý cụ thể, hỏi ý kiến lưu hồ sơ",
+    body:
+      "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn. Nếu bạn đồng ý, chúng tôi muốn giữ hồ sơ của bạn cho các vị trí phù hợp sau này — bạn chỉ cần trả lời email này. Nếu không, hồ sơ sẽ được xóa. Chúc bạn thành công!",
+    why: "Tôn trọng, minh bạch, có góp ý cụ thể và xin đồng ý trước khi lưu dữ liệu.",
+    quality: "good",
+    comp: { branding: 3, comms: 2, law: 1 },
+    kpi: { cx: 0.3 },
+  },
+  {
+    id: "generic",
+    label: "Mẫu chung: “Rất tiếc, hồ sơ của bạn chưa phù hợp. Hồ sơ sẽ được lưu lại.”",
+    body:
+      "Chào bạn, rất tiếc hồ sơ của bạn chưa phù hợp với vị trí lần này. Hồ sơ của bạn sẽ được lưu lại trong hệ thống. Trân trọng.",
+    why: "Lịch sự nhưng lạnh lùng, không có góp ý, và tự ý lưu hồ sơ mà không hỏi ý kiến.",
+    quality: "ok",
+    comp: { branding: 1 },
+  },
+  {
+    id: "ghost",
+    label: "Không gửi gì — ứng viên tự hiểu",
+    body: "(Không có email nào được gửi.)",
+    why: "“Ghosting” làm tổn hại thương hiệu nhà tuyển dụng; ứng viên kể lại trải nghiệm này với người khác.",
+    quality: "bad",
+    comp: { branding: -2, comms: -1 },
+    kpi: { cx: -0.8 },
+  },
+]
+
+export const DATA_OPTIONS: Option[] = [
+  {
+    id: "consent",
+    label: "Hỏi ý kiến ứng viên: đồng ý thì giữ trong talent pool, không đồng ý thì xóa dữ liệu",
+    why: "Đúng luật và vẫn giữ được ứng viên tốt cho sau này.",
+    quality: "good",
+    comp: { law: 3 },
+  },
+  {
+    id: "delete",
+    label: "Xóa toàn bộ dữ liệu ngay khi kết thúc tuyển dụng",
+    why: "Đúng luật, nhưng bỏ lỡ cơ hội xin đồng ý để giữ một ứng viên tốt.",
+    quality: "ok",
+    comp: { law: 2 },
+  },
+  {
+    id: "keep",
+    label: "Lưu hồ sơ vô thời hạn trên drive chung để dùng sau",
+    why: "Không đúng: phải xóa dữ liệu ứng viên không trúng tuyển trừ khi họ đồng ý khác.",
+    quality: "bad",
+    comp: { law: -1 },
+  },
+  {
+    id: "share",
+    label: "Chia sẻ hồ sơ cho công ty đối tác đang cần người",
+    why: "Vi phạm: chia sẻ dữ liệu cá nhân cho bên khác khi chưa có sự đồng ý.",
+    quality: "bad",
+    comp: { law: -2, branding: -1 },
+  },
+]
+
+// 17:45 End-of-day report: pick 2 metrics.
+export const REPORT_PICK = 2
+
+export const REPORT_METRICS: Option[] = [
+  { id: "fulfillment", label: "Fulfillment rate so với kế hoạch headcount", why: "KPI chính của TA.", quality: "good", comp: { analytics: 2, workforce: 1 } },
+  { id: "ttf", label: "Time-to-fill / lead time so với mục tiêu 15–20 ngày", why: "Cho biết tốc độ tuyển so với mục tiêu.", quality: "good", comp: { analytics: 2 } },
+  { id: "conversion", label: "Tỷ lệ chuyển đổi giữa các vòng (stage conversion)", why: "Cho biết phễu bị “tắc” ở đâu.", quality: "ok", comp: { analytics: 1 } },
+  { id: "views", label: "Số lượt xem tin tuyển dụng", why: "Chỉ số “cho đẹp” (vanity metric), không cho biết đã tuyển được ai.", quality: "bad", comp: {} },
+  { id: "cvs", label: "Tổng số CV nhận được", why: "Nhiều CV chưa chắc là tốt — có thể chỉ là nhiều việc sàng lọc hơn.", quality: "bad", comp: {} },
+  { id: "overtime", label: "Số giờ bạn làm thêm hôm nay", why: "Không phải KPI tuyển dụng.", quality: "bad", comp: {} },
+]

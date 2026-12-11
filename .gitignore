@@ -1,0 +1,9 @@
+node_modules
+dist
+.tmp
+test-results
+playwright-report
+*.local
+
+# Raw source sound (the trimmed copy in public/sounds is what ships)
+src/assets/illustrations/*.wav
