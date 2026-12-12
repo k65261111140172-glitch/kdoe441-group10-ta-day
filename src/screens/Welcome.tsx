@@ -4,13 +4,15 @@ import { useId, useMemo, useState } from "react"
 import hero from "@/assets/illustrations/undraw_hr-presentation_uunk.svg"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { NAV_STEPS, STEPS } from "@/content/steps"
+import type { Session } from "@/game/session"
 import { useGame } from "@/game/store"
 import { setSettings, useSettings, type Settings } from "@/lib/settings"
 import { nextTesterCode } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 
 export function Welcome() {
-  const { start } = useGame()
+  const { start, saved, resume } = useGame()
   const settings = useSettings()
   const suggested = useMemo(() => nextTesterCode(), [])
   const [code, setCode] = useState(suggested)
@@ -27,8 +29,11 @@ export function Welcome() {
           <img src={hero} alt="" className="mt-8 hidden w-64 lg:block" />
         </div>
 
+        <div className="space-y-4">
+        {saved && <ResumeCard s={saved} onResume={resume} />}
         <form
           className="rounded-lg border bg-card p-5"
+          aria-label={saved ? "Bắt đầu lượt chơi mới" : undefined}
           onSubmit={(e) => {
             e.preventDefault()
             if (ready) start(code.trim().toUpperCase())
@@ -65,13 +70,35 @@ export function Welcome() {
             <SettingRow k="noTimeLimit" label="Không giới hạn thời gian" settings={settings} />
           </fieldset>
 
-          <Button type="submit" size="lg" disabled={!ready} className="mt-4 w-full gap-2">
-            Bắt đầu <ArrowRight className="size-4" />
+          <Button type="submit" size="lg" variant={saved ? "outline" : "default"} disabled={!ready} className="mt-4 w-full gap-2">
+            {saved ? "Bắt đầu lượt mới" : "Bắt đầu"} <ArrowRight className="size-4" />
           </Button>
         </form>
+        </div>
       </div>
       <p className="border-t py-3 text-[13px]">KDOE441 Career Decoder, Nhóm 10. Công ty và nhân vật trong game đều hư cấu.</p>
     </div>
+  )
+}
+
+/** Shown when this device has a saved game that this tab has not resumed (new visit, shared laptop). */
+function ResumeCard({ s, onResume }: { s: Session; onResume: () => void }) {
+  const done = s.stage === "done"
+  const idx = NAV_STEPS.findIndex((n) => n.stage === s.stage)
+  const where = idx >= 0 ? `bước ${idx + 1}/7, ${NAV_STEPS[idx].label}` : STEPS[s.stage].title.replace(/\[([^\]]+)\]\(\w+\)/g, "$1")
+  return (
+    <section className="rounded-lg border border-brand-300 bg-card p-5" aria-labelledby="resume-title">
+      <h2 id="resume-title" className="text-base font-semibold">
+        {done ? "Lượt chơi trước trên máy này" : "Lượt chơi đang dở trên máy này"}
+      </h2>
+      <p className="mt-1 text-sm">
+        Mã <span className="num font-medium">{s.testerCode}</span>, {done ? "đã chơi xong." : `đang ở ${where}.`}
+      </p>
+      <Button type="button" size="lg" onClick={onResume} className="mt-4 w-full gap-2" data-resume>
+        {done ? "Xem kết quả" : "Chơi tiếp"} <ArrowRight className="size-4" />
+      </Button>
+      <p className="mt-2 text-sm">Người chơi mới thì nhập mã bên dưới.</p>
+    </section>
   )
 }
 

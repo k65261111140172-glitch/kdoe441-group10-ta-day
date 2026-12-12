@@ -274,6 +274,20 @@ async function run(mode, w) {
     await page.getByRole("button", { name: "Sang bước Lọc CV" }).waitFor()
     check((await clock()) === c0, `reload changed clock ${c0} to ${await clock()}`)
   }
+  if (mode === "back") {
+    // a new tab (new visit, e.g. the next tester) must open on Welcome with a "Chơi tiếp" choice
+    const tab = await ctx.newPage()
+    await tab.goto(url)
+    const card = await tab.getByText("Lượt chơi đang dở trên máy này").waitFor({ timeout: 5000 }).then(() => true, () => false)
+    check(card, "new tab did not show Welcome with the saved game")
+    check(!(await tab.locator("[data-question],[data-boolean]").count()), "new tab jumped straight into the game")
+    await tab.locator("[data-resume]").click()
+    await tab.getByRole("button", { name: "Sang bước Lọc CV" }).waitFor()
+    check((await tab.evaluate(() => location.hash)) === "#/sourcing", "Chơi tiếp did not return to sourcing")
+    await tab.reload()
+    check(await tab.getByRole("button", { name: "Sang bước Lọc CV" }).isVisible(), "reload after Chơi tiếp went back to Welcome")
+    await tab.close()
+  }
   await record("sourcing")
   await next("Sang bước Lọc CV")
 

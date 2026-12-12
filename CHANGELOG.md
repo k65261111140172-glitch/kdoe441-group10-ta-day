@@ -29,6 +29,7 @@
 - Âm thanh tắt sẵn; tôn trọng cài đặt giảm chuyển động của máy.
 
 ### Khác
+- Mở link (tab mới) luôn vào trang Welcome; nếu máy còn lượt chơi đang dở thì có nút “Chơi tiếp”, người chơi mới nhập mã mới. Tải lại trang trong cùng tab vẫn chơi tiếp ngay. Lý do: trên laptop dùng chung, người sau không bị đưa thẳng vào giữa lượt của người trước.
 - Trang “Ghi công” liệt kê font, hình, thư viện và âm thanh.
 - 3 bài chơi thử tự động: chỉ dùng bàn phím, giảm chuyển động, quay lại và tải lại giữa chừng. Script chụp màn hình kiểm tra thanh trên một hàng, vừa màn hình, không chữ xám.
 

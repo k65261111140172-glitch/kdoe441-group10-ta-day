@@ -16,17 +16,42 @@ interface GameCtx {
   /** extra in-game minutes used inside the current step (e.g. each intake question) */
   clockExtra: number
   setClockExtra: (m: number) => void
+  /** a game saved on this device that this tab has not resumed yet (Welcome offers "Chơi tiếp") */
+  saved?: Session
+  resume: () => void
   /** set when this subtree shows a completed step read-only (review mode) */
   review?: StageKey
 }
 
 const Ctx = createContext<GameCtx | null>(null)
 
+// sessionStorage survives a reload but not a new tab or reopening the link, so a reload resumes
+// the game straight away while a new visit (e.g. the next tester on a shared laptop) sees Welcome first.
+const TAB_KEY = "taday.v1.tab"
+function tabSession(): string | null {
+  try {
+    return sessionStorage.getItem(TAB_KEY)
+  } catch {
+    return null
+  }
+}
+function markTab(id?: string) {
+  try {
+    if (id) sessionStorage.setItem(TAB_KEY, id)
+    else sessionStorage.removeItem(TAB_KEY)
+  } catch {
+    /* private mode: every load counts as a new visit */
+  }
+}
+
 export function GameProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | undefined>(() => currentSession())
+  const [stored, setSession] = useState<Session | undefined>(() => currentSession())
+  const [resumed, setResumed] = useState(() => !!stored && tabSession() === stored.id)
+  const session = resumed ? stored : undefined
+  const saved = resumed ? undefined : stored
   const [clockExtra, setClockExtra] = useState(0)
 
-  const cvs = useMemo(() => (session ? generateCVs(session.testerCode) : []), [session?.testerCode])
+  const cvs = useMemo(() => (stored ? generateCVs(stored.testerCode) : []), [stored?.testerCode])
   const outcome = useMemo(() => (session ? computeOutcome(session, cvs) : undefined), [session, cvs])
 
   const persist = useCallback((s: Session) => {
@@ -34,10 +59,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setSession(s)
   }, [])
 
+  const resume = useCallback(() => {
+    if (!stored) return
+    markTab(stored.id)
+    setResumed(true)
+    setClockExtra(0)
+  }, [stored])
+
   // Retry an unsent Google Form row (e.g. Showcase wifi was down).
   useEffect(() => {
-    if (session?.finishedAt && !session.formSent) {
-      void sendToForm(session).then((ok) => ok && persist({ ...session, formSent: true }))
+    if (stored?.finishedAt && !stored.formSent) {
+      void sendToForm(stored).then((ok) => ok && persist({ ...stored, formSent: true }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -46,6 +78,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     (code: string) => {
       const s = newSession(code)
       persist(s)
+      markTab(s.id)
+      setResumed(true)
       setClockExtra(0)
     },
     [persist],
@@ -95,12 +129,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const restart = useCallback(() => {
     clearCurrent()
+    markTab()
     setSession(undefined)
+    setResumed(false)
     setClockExtra(0)
     window.scrollTo({ top: 0 })
   }, [])
 
-  const value: GameCtx = { session, cvs, outcome, start, update, next, restart, clockExtra, setClockExtra }
+  const value: GameCtx = { session, cvs, outcome, start, update, next, restart, clockExtra, setClockExtra, saved, resume }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
