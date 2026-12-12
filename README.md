@@ -44,7 +44,7 @@ npm run build
 `npm run build` writes `dist/`:
 - `index.html`: the whole app in one file (fonts, images and code inlined).
 - `config.js`: the Google Form settings.
-- `sfx/`: the notification sound (off by default).
+- `sfx/` and `music/`: sound effects and the background loop (all CC0, listed in `public/SOURCES.md`). Music and sound are on by default after "Bắt đầu" and can be turned off in the top bar. If the files are missing the game generates simple sounds with the Web Audio API.
 - `favicon.svg`.
 
 The game runs fully offline. Copy `dist/` to any computer and double-click `index.html`.
@@ -74,7 +74,7 @@ All text and numbers are in `src/content/` (one file per step, plus `facts.ts`, 
 
 ## Testing
 
-`tests/playthrough.mjs` plays the whole game 3 ways: `kb` (keyboard only, best answers), `rm` (prefers-reduced-motion, worst answers) and `back` (goes back to earlier steps and reloads mid-game, mixed answers). It checks for console errors, horizontal overflow, the hash routes and that a reload never loses progress or moves the clock. Waits run at 5% speed through `?delay=0.05`.
+`tests/playthrough.mjs` plays the whole game, including the post-test, in 5 ways: `kb` (keyboard only, best answers), `rm` (prefers-reduced-motion, worst answers), `mute` (turns music and sound off and lowers the volume in the top bar, reloads, checks the settings stay), `back` (goes back to earlier steps and reloads mid-game, mixed answers) and `noaudio` (the build without its audio files). It checks for script errors, horizontal overflow, the hash routes, exactly one task card per screen, that no invisible element covers a primary button, that a disabled button says why, that music starts only after "Bắt đầu", is silent in the tests and ducks during the phone call, and that a reload never loses progress or moves the clock. Waits run at 5% speed through `?delay=0.05` (`DELAY=1` for real speed).
 
 ```powershell
 npx playwright install chromium
@@ -84,11 +84,13 @@ npx playwright install chromium
 npm run build; node tests/playthrough.mjs all 1366,390
 ```
 
-With `SHOTS=dir` it also saves a screenshot of every screen and checks it: top bar on one row and at most 56 px, the step fits the screen, no grey text under 7:1, no middle-dot separators, the glossary callout on intake. The v1.3 shots are in `screenshots/after` (before: `screenshots/before`), with the results in `screenshots/CHECKS.md`.
+With `SHOTS=dir` it also saves a screenshot of every screen and checks it: top bar on one row and at most 56 px, the step fits the screen, no grey text under 7:1, no middle-dot separators, the glossary callout on intake. The v1.4 shots are in `screenshots/v1.4` with the results in `screenshots/v1.4/CHECKS.md` (v1.3: `screenshots/after`, before that: `screenshots/before`).
 
 ```powershell
-$env:SHOTS="screenshots/after"; node tests/playthrough.mjs kb 1440,1366,390
+$env:SHOTS="screenshots/v1.4"; node tests/playthrough.mjs kb 1440,1366,390
 ```
+
+Audio files are rebuilt from the downloaded originals with `node scripts/build-audio.mjs` (see the comments at the top of the script).
 
 ## Stack
 

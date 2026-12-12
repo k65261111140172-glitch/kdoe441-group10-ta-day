@@ -115,7 +115,7 @@ export function GlossaryButton() {
           </span>
         )}
       </button>
-      <div role="status" aria-live="polite" className="absolute right-0 top-full z-50 mt-2">
+      <div role="status" aria-live="polite" className="absolute right-0 top-full z-50 mt-2 max-sm:fixed max-sm:inset-x-4 max-sm:top-[calc(var(--topbar,56px)+8px)] max-sm:mt-0">
         <AnimatePresence>
           {callout && (
             <motion.div
@@ -123,7 +123,7 @@ export function GlossaryButton() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15, ease: "easeOut" }}
-              className="flex w-max max-w-[min(20rem,calc(100vw-2rem))] items-start gap-1 rounded-md border bg-card py-1 pl-3 pr-1 text-sm shadow-pop"
+              className="flex w-max max-w-[min(20rem,calc(100vw-2rem))] items-start max-sm:w-full max-sm:max-w-none gap-1 rounded-md border bg-card py-1 pl-3 pr-1 text-sm shadow-pop"
             >
               <button type="button" onClick={() => openGlossary(callout)} className="py-1 text-left hover:underline" data-callout>
                 <span className="font-semibold">Thuật ngữ mới:</span> {callout.map((k) => GLOSSARY[k].short).join(", ")}

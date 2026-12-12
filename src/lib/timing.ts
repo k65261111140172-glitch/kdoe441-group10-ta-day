@@ -18,13 +18,21 @@ export function scaled(ms: number) {
   return getSettings().instant ? 0 : Math.round(ms * DELAY_SCALE)
 }
 
-/** Typing time for a chat message: 600–1500 ms × DELAY_SCALE, longer for longer text. */
+/** Typing time for a chat message: clamp(900, 35 ms × characters, 2500) × DELAY_SCALE. */
 export function typingTime(text: string) {
-  return scaled(Math.min(1500, Math.max(600, 400 + text.length * 12)))
+  return scaled(Math.min(2500, Math.max(900, text.length * 35)))
 }
 
-/** Promise that resolves after a scaled wait, or at once when `skip.current` is set. */
+/** Promise that resolves after a wait, or as soon as `skip.current` turns true. */
 export function wait(ms: number, skip?: { current: boolean }) {
-  const t = skip?.current ? 0 : ms
-  return new Promise<void>((r) => (t <= 0 ? r() : setTimeout(r, t)))
+  return new Promise<void>((r) => {
+    if (ms <= 0 || skip?.current) return r()
+    const end = setTimeout(done, ms)
+    const poll = skip ? setInterval(() => skip.current && done(), 50) : undefined
+    function done() {
+      clearTimeout(end)
+      if (poll) clearInterval(poll)
+      r()
+    }
+  })
 }

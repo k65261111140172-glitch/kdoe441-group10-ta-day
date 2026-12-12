@@ -65,7 +65,9 @@ export function GuidePage() {
         <Item t="Mất bao lâu">Khoảng 15–20 phút (gồm 2 bài kiểm tra ngắn).</Item>
         <Item t="Cần chuẩn bị">Laptop hoặc điện thoại có trình duyệt, mã tester do nhóm cấp (T01, T02…). Không cần đăng nhập, không cần Internet sau khi mở trang.</Item>
         <Item t="Đường dẫn">
-          <a href={LIVE_URL} className="break-all font-medium text-primary underline">{LIVE_URL}</a>
+          <a href={LIVE_URL} className="break-all font-medium text-primary underline">
+            {LIVE_URL}
+          </a>
         </Item>
       </dl>
       <H2>Các bước</H2>
@@ -81,18 +83,18 @@ export function GuidePage() {
       </ol>
       <H2>Thuật ngữ và xem lại</H2>
       <p>
-        Thuật ngữ có gạch chân chấm: rê chuột, bấm Tab hoặc chạm để xem giải thích. Nút “Thuật ngữ” trên thanh trên cùng mở danh sách đầy đủ. Bấm vào
-        bước đã xong trên thanh bước hoặc nút “Quay lại” để xem lại (chỉ xem, không sửa). Tải lại trang không làm mất tiến độ.
+        Thuật ngữ có gạch chân chấm: rê chuột, bấm Tab hoặc chạm để xem giải thích. Nút “Thuật ngữ” trên thanh trên cùng mở danh sách đầy đủ. Bấm vào bước đã xong trên thanh bước
+        hoặc nút “Quay lại” để xem lại (chỉ xem, không sửa). Tải lại trang không làm mất tiến độ.
       </p>
       <H2>6 thành phần của bài tập (cho giảng viên)</H2>
       <p>
-        Nút “Xem thêm” cạnh hướng dẫn của mỗi bước mở <b>{COURSE_LABELS.context}</b>, <b>{COURSE_LABELS.task}</b>, <b>{COURSE_LABELS.input}</b> và{" "}
-        <b>{COURSE_LABELS.output}</b>. Sau khi làm, khung phản hồi ghi <b>{COURSE_LABELS.feedback}</b>. Cuối ngày có <b>{COURSE_LABELS.reflection}</b>.
+        Nút “Xem thêm” cạnh hướng dẫn của mỗi bước mở <b>{COURSE_LABELS.context}</b>, <b>{COURSE_LABELS.task}</b>, <b>{COURSE_LABELS.input}</b> và <b>{COURSE_LABELS.output}</b>.
+        Sau khi làm, khung phản hồi ghi <b>{COURSE_LABELS.feedback}</b>. Cuối ngày có <b>{COURSE_LABELS.reflection}</b>.
       </p>
       <H2>Lưu ý</H2>
       <p>
-        Công ty, nhân vật, CV và mọi con số có nhãn “Dữ liệu giả định” đều là hư cấu cho mục đích học tập. Các thông tin có nhãn “Thực tế nghề”
-        đến từ phỏng vấn và tài liệu nhóm thu thập. Trò chơi giúp khám phá nghề, không đảm bảo kết quả nghề nghiệp.
+        Công ty, nhân vật, CV và mọi con số có nhãn “Dữ liệu giả định” đều là hư cấu cho mục đích học tập. Các thông tin có nhãn “Thực tế nghề” đến từ phỏng vấn và tài liệu nhóm
+        thu thập. Trò chơi giúp khám phá nghề, không đảm bảo kết quả nghề nghiệp.
       </p>
     </PageShell>
   )
@@ -121,17 +123,44 @@ function Markdown({ src }: { src: string }) {
   const out: ReactNode[] = []
   let list: string[] = []
   const flush = () => {
-    if (list.length) out.push(<ul key={out.length} className="mb-4 list-disc space-y-1.5 pl-5">{list.map((l) => <li key={l}>{inline(l)}</li>)}</ul>)
+    if (list.length)
+      out.push(
+        <ul key={out.length} className="mb-4 list-disc space-y-1.5 pl-5">
+          {list.map((l) => (
+            <li key={l}>{inline(l)}</li>
+          ))}
+        </ul>,
+      )
     list = []
   }
   for (const l of lines) {
     if (l.startsWith("- ")) list.push(l.slice(2))
     else {
       flush()
-      if (l.startsWith("# ")) out.push(<h1 key={out.length} className="mb-4 text-2xl">{l.slice(2)}</h1>)
-      else if (l.startsWith("### ")) out.push(<h3 key={out.length} className="mb-1.5 mt-4 text-base font-semibold">{l.slice(4)}</h3>)
-      else if (l.startsWith("## ")) out.push(<h2 key={out.length} className="mb-2 mt-6 border-t pt-4 text-lg first:mt-0 first:border-t-0 first:pt-0">{l.slice(3)}</h2>)
-      else if (l.trim()) out.push(<p key={out.length} className="mb-3">{inline(l)}</p>)
+      if (l.startsWith("# "))
+        out.push(
+          <h1 key={out.length} className="mb-4 text-2xl">
+            {l.slice(2)}
+          </h1>,
+        )
+      else if (l.startsWith("### "))
+        out.push(
+          <h3 key={out.length} className="mb-1.5 mt-4 text-base font-semibold">
+            {l.slice(4)}
+          </h3>,
+        )
+      else if (l.startsWith("## "))
+        out.push(
+          <h2 key={out.length} className="mb-2 mt-6 border-t pt-4 text-lg first:mt-0 first:border-t-0 first:pt-0">
+            {l.slice(3)}
+          </h2>,
+        )
+      else if (l.trim())
+        out.push(
+          <p key={out.length} className="mb-3">
+            {inline(l)}
+          </p>,
+        )
     }
   }
   flush()
@@ -139,8 +168,31 @@ function Markdown({ src }: { src: string }) {
 }
 
 function inline(s: string) {
-  return s.split(/(`[^`]+`)/).map((p, i) => (p.startsWith("`") ? <code key={i} className="rounded bg-muted px-1 text-sm">{p.slice(1, -1)}</code> : p))
+  return s.split(/(`[^`]+`)/).map((p, i) =>
+    p.startsWith("`") ? (
+      <code key={i} className="rounded bg-muted px-1 text-sm">
+        {p.slice(1, -1)}
+      </code>
+    ) : (
+      p
+    ),
+  )
 }
+
+/** Audio files (same as public/SOURCES.md). */
+const AUDIO_CREDITS: [string, string, string][] = [
+  ["music/loop.ogg", "nhạc nền", "“Chill lofi inspired [loop edit]”, qubodup (bản gốc: omfgdude), OpenGameArt, CC0"],
+  ["sfx/typing.wav", "đang nhập", "Keyboard Soundpack #1, Unicae Games, OpenGameArt, CC0"],
+  ["sfx/received.wav", "nhận tin", "Interface Sounds, Kenney, CC0"],
+  ["sfx/sent.wav", "gửi tin", "Interface Sounds, Kenney, CC0"],
+  ["sfx/drop.wav", "thả thẻ CV", "Interface Sounds, Kenney, CC0"],
+  ["sfx/notify.wav", "thông báo", "Interface Sounds, Kenney, CC0"],
+  ["sfx/success.wav", "hoàn thành bước", "Interface Sounds, Kenney, CC0"],
+  ["sfx/error.wav", "lỗi nhẹ", "Interface Sounds, Kenney, CC0"],
+  ["sfx/connect.wav", "nối máy", "Interface Sounds, Kenney, CC0"],
+  ["sfx/tick.wav", "phụ đề cuộc gọi", "Interface Sounds, Kenney, CC0"],
+  ["sfx/ring.wav", "chuông điện thoại", "tạo bằng Web Audio API, Nhóm 10"],
+]
 
 export function AboutPage() {
   return (
@@ -149,8 +201,8 @@ export function AboutPage() {
       <p className="mt-2">Dự án học tập phi thương mại, môn KDOE441, Nhóm 10. Mọi người và công ty trong game đều là hư cấu.</p>
       <H2>Sử dụng AI</H2>
       <p>
-        Prototype được xây dựng với sự hỗ trợ của Claude Code (Anthropic). Toàn bộ dữ liệu tin tuyển dụng, phỏng vấn và khảo sát dùng làm cơ sở cho
-        kịch bản đều do nhóm tự thu thập. Mọi lời thoại trong trò chơi đều là kịch bản viết sẵn, trò chơi không gọi dịch vụ AI nào.
+        Prototype được xây dựng với sự hỗ trợ của Claude Code (Anthropic). Toàn bộ dữ liệu tin tuyển dụng, phỏng vấn và khảo sát dùng làm cơ sở cho kịch bản đều do nhóm tự thu
+        thập. Mọi lời thoại trong trò chơi đều là kịch bản viết sẵn, trò chơi không gọi dịch vụ AI nào.
       </p>
       <H2>Nguồn dữ liệu thực tế</H2>
       <p>Chỉ những thông tin có nhãn “Thực tế nghề” là dữ liệu thật; mọi số liệu khác là giả định cho bài tập.</p>
@@ -175,7 +227,15 @@ export function AboutPage() {
       <H2>Thư viện (MIT)</H2>
       <p>shadcn/ui, Radix, Recharts, Motion, dnd-kit, Sonner, NumberFlow, tw-animate-css</p>
       <H2>Âm thanh</H2>
-      <p>Một tiếng báo tin ngắn từ Mixkit (Mixkit Sound Effects Free License). Mặc định tắt, không có nhạc nền.</p>
+      <p className="mb-2">Tất cả là CC0 (miền công cộng). Đã cắt, làm mờ đầu cuối và chuẩn hóa âm lượng. Danh sách đầy đủ ở file SOURCES.md.</p>
+      <ul className="list-disc space-y-1 pl-5">
+        {AUDIO_CREDITS.map(([file, use, author]) => (
+          <li key={file}>
+            <span className="font-mono text-sm">{file}</span>: {use}, {author}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2">Một số âm thanh được tạo bằng Web Audio API: tiếng chuông điện thoại, và nhạc nền dự phòng khi trình duyệt không phát được file OGG.</p>
       <p className="mt-6 border-t pt-3 text-sm" lang="vi">
         Kiểm tra phông chữ: Trường, thương, tưởng tượng, Đặng, Nguyễn, ữ, ự, ặ, ỗ, <span className="num">0123456789</span>
       </p>
@@ -213,9 +273,7 @@ export function AdminPage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Xóa toàn bộ phiên chơi?</DialogTitle>
-                <DialogDescription>
-                  {sessions.length} phiên trên thiết bị này sẽ bị xóa vĩnh viễn. Hãy xuất CSV trước. Không thể hoàn tác.
-                </DialogDescription>
+                <DialogDescription>{sessions.length} phiên trên thiết bị này sẽ bị xóa vĩnh viễn. Hãy xuất CSV trước. Không thể hoàn tác.</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <DialogClose asChild>

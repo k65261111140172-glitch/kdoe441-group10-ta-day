@@ -1,14 +1,16 @@
 import { BellRing, Timer } from "lucide-react"
+import { motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { OptionCard, PersonAvatar } from "@/components/bits"
-import { FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
+import { TypingIndicator, bubbleMotion, typeOut } from "@/components/Chat"
+import { FeedbackPanel, NextButton, StepShell, Task, scrollToFeedback } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { PEOPLE } from "@/content/company"
 import { CANCEL_ACTIONS, CANCEL_CONTEXT, CANCEL_MESSAGE, CANCEL_PICK, CRISIS_SECONDS, HM_PUSH, HM_REPLIES, RUSH_STOP, TIMEOUT_NOTE } from "@/content/crisis"
 import { useGame } from "@/game/store"
 import { useSettings } from "@/lib/settings"
-import { playNotify } from "@/lib/sound"
+import { playNotify, playSfx } from "@/lib/sound"
 import { scaled } from "@/lib/timing"
 import { cn } from "@/lib/utils"
 
@@ -25,6 +27,9 @@ export function Crisis() {
   const [limit, setLimit] = useState(CRISIS_SECONDS)
   const [left, setLeft] = useState(CRISIS_SECONDS)
   const started = useRef(false)
+  /** How many of the Hiring Manager's push messages have arrived (typing first). */
+  const [pushShown, setPushShown] = useState(saved ? HM_PUSH.length : 0)
+  const [hmTyping, setHmTyping] = useState(false)
   const cand = PEOPLE.cancel
   const hm = PEOPLE.hm
   const buzz = cvs.find((c) => c.archetype === "buzzword")
@@ -48,7 +53,10 @@ export function Crisis() {
     return () => clearInterval(t)
   }, [timerOn, timedOut, open])
   useEffect(() => {
-    if (timerOn && started.current && left === 0 && !timedOut) setTimedOut(true)
+    if (timerOn && started.current && left === 0 && !timedOut) {
+      setTimedOut(true)
+      playSfx("error")
+    }
   }, [left, timerOn, timedOut])
 
   useEffect(() => {
@@ -60,13 +68,25 @@ export function Crisis() {
     setActions((a) => (a.includes(id) ? a.filter((x) => x !== id) : a.length < CANCEL_PICK ? [...a, id] : a))
   }
 
-  const toPart2 = () => {
+  const toPart2 = async () => {
     setPart(2)
     playNotify()
+    for (let i = 0; i < HM_PUSH.length; i++) {
+      setHmTyping(true)
+      await typeOut(HM_PUSH[i])
+      setHmTyping(false)
+      setPushShown(i + 1)
+    }
   }
 
   const submit = () => {
-    update({ crisis: { actions, hmReply: reply, ...(timedOut ? { timedOut: true } : {}) } })
+    update({
+      crisis: {
+        actions,
+        hmReply: reply,
+        ...(timedOut ? { timedOut: true } : {}),
+      },
+    })
     setSubmitted(true)
     setOpen(false)
     scrollToFeedback()
@@ -78,6 +98,16 @@ export function Crisis() {
   }
 
   const chosenReply = HM_REPLIES.find((r) => r.id === reply)
+
+  const task = submitted ? (
+    <Task n="2/2" done>
+      Xong. Xem kết quả rồi sang bước Offer.
+    </Task>
+  ) : started.current ? (
+    <Task n={`Sự cố ${part}/2`}>{part === 1 ? `${cand.name} hủy phỏng vấn 16:00. Chọn 2 việc làm ngay.` : "Trả lời chị Chi Lan đang hối thúc."}</Task>
+  ) : (
+    <Task n="Sự cố 0/2">Đọc lịch chiều nay. Tin nhắn mới sắp đến.</Task>
+  )
 
   const primary = submitted ? (
     <NextButton label="Sang bước Offer" onClick={next} />
@@ -111,7 +141,7 @@ export function Crisis() {
   )
 
   return (
-    <StepShell stage="crisis" primary={primary}>
+    <StepShell stage="crisis" task={task} primary={primary}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {schedule}
         {(submitted || review) && saved && (
@@ -132,19 +162,24 @@ export function Crisis() {
           <div className="flex items-center gap-3 border-b px-5 py-3 pr-12">
             <BellRing className="size-4 shrink-0 text-accent-700" aria-hidden />
             <DialogTitle className="text-base">{part === 1 ? "Sự cố 1: ứng viên hủy lịch" : "Sự cố 2: Hiring Manager hối thúc"}</DialogTitle>
-            <span className="num ml-auto rounded-sm border border-accent-200 bg-accent-50 px-1.5 py-0.5 text-sm font-semibold text-accent-800">{part === 1 ? "15:45" : "16:05"}</span>
+            <span className="num ml-auto rounded-sm border border-accent-200 bg-accent-50 px-1.5 py-0.5 text-sm font-semibold text-accent-800">
+              {part === 1 ? "15:45" : "16:05"}
+            </span>
           </div>
           {timerOn && (
-            <div className="flex items-center gap-3 border-b px-5 py-2 text-sm" data-crisis-timer>
+            <div className="flex items-center gap-3 border-b border-accent-200 bg-accent-50 px-5 py-2 text-sm text-accent-800" data-crisis-timer>
               <Timer className="size-4 shrink-0" aria-hidden />
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200" aria-hidden>
-                <div className={cn("h-full rounded-full transition-[width] duration-1000 ease-linear", left < 20 ? "bg-accent-600" : "bg-primary")} style={{ width: `${(left / limit) * 100}%` }} />
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-accent-200" aria-hidden>
+                <div
+                  className={cn("h-full rounded-full bg-accent-600 transition-[width] duration-1000 ease-linear", left < 20 && "bg-accent-800")}
+                  style={{ width: `${(left / limit) * 100}%` }}
+                />
               </div>
-              <span className="num w-14 text-right font-semibold" role="timer" aria-label="Thời gian còn lại">
+              <span className="num w-14 text-right text-base font-semibold" role="timer" aria-label="Thời gian còn lại">
                 {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
               </span>
               {limit === CRISIS_SECONDS && !timedOut && (
-                <button type="button" onClick={extend} className="rounded-sm font-medium text-primary hover:underline" data-extend>
+                <button type="button" onClick={extend} className="rounded-sm font-medium text-accent-800 underline underline-offset-2 hover:text-gray-900" data-extend>
                   Cần thêm thời gian
                 </button>
               )}
@@ -168,15 +203,21 @@ export function Crisis() {
                     </p>
                   </div>
                 </div>
-                <h3 className="mb-2 flex items-baseline justify-between text-sm font-semibold">
+                <h3 className="mb-2 flex items-baseline justify-between text-base font-semibold">
                   Bạn làm gì ngay bây giờ?
-                  <span className="num font-normal">
+                  <span className="num text-sm font-semibold text-brand-800">
                     Đã chọn {actions.length}/{CANCEL_PICK}
                   </span>
                 </h3>
-                <div className="grid gap-2 md:grid-cols-2">
+                <div className="grid gap-2 rounded-md border border-transparent p-1 md:grid-cols-2" data-next-action={actions.length < CANCEL_PICK && !review ? "" : undefined}>
                   {CANCEL_ACTIONS.map((a) => (
-                    <OptionCard key={a.id} multi selected={actions.includes(a.id)} disabled={!actions.includes(a.id) && actions.length >= CANCEL_PICK} onToggle={() => toggle(a.id)}>
+                    <OptionCard
+                      key={a.id}
+                      multi
+                      selected={actions.includes(a.id)}
+                      disabled={!actions.includes(a.id) && actions.length >= CANCEL_PICK}
+                      onToggle={() => toggle(a.id)}
+                    >
                       <span className="text-sm">{a.label}</span>
                     </OptionCard>
                   ))}
@@ -185,18 +226,30 @@ export function Crisis() {
             ) : (
               <>
                 <DialogDescription className="sr-only">Chọn cách trả lời Hiring Manager.</DialogDescription>
-                <div className="mb-4 flex items-end gap-2">
-                  <PersonAvatar seed={hm.seed} bg={hm.bg} name={hm.name} size={32} />
-                  <div className="space-y-1.5">
-                    {HM_PUSH.map((m) => (
-                      <div key={m} className="max-w-xl rounded-lg border bg-subtle px-3 py-1.5 leading-snug">
-                        {m}
-                      </div>
-                    ))}
+                {pushShown > 0 && (
+                  <div className="mb-3 flex items-end gap-2">
+                    <PersonAvatar seed={hm.seed} bg={hm.bg} name={hm.name} size={32} />
+                    <div className="space-y-1.5">
+                      {HM_PUSH.slice(0, pushShown).map((m) => (
+                        <motion.div key={m} {...bubbleMotion} className="max-w-xl rounded-lg border bg-subtle px-3 py-1.5 leading-snug">
+                          {m}
+                        </motion.div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <h3 className="mb-2 text-sm font-semibold">Bạn trả lời chị Chi Lan thế nào?</h3>
-                <div className="grid gap-2" role="radiogroup" aria-label="Trả lời Hiring Manager">
+                )}
+                {hmTyping && (
+                  <div className="mb-3">
+                    <TypingIndicator person={hm} />
+                  </div>
+                )}
+                <h3 className="mb-2 text-base font-semibold">Bạn trả lời chị Chi Lan thế nào?</h3>
+                <div
+                  className="grid gap-2 rounded-md border border-transparent p-1"
+                  role="radiogroup"
+                  aria-label="Trả lời Hiring Manager"
+                  data-next-action={!reply && pushShown === HM_PUSH.length && !review ? "" : undefined}
+                >
                   {HM_REPLIES.map((r) => (
                     <OptionCard key={r.id} selected={reply === r.id} onToggle={() => setReply(r.id)}>
                       <span className="text-sm">{r.label}</span>
@@ -208,13 +261,16 @@ export function Crisis() {
           </div>
           <div className="flex items-center justify-end gap-3 border-t px-5 py-3">
             {part === 1 ? (
-              <Button disabled={actions.length !== CANCEL_PICK} onClick={toPart2} data-crisis-next>
-                Xử lý lịch hủy
-              </Button>
+              <NextButton
+                label="Xử lý lịch hủy"
+                arrow={false}
+                disabled={actions.length !== CANCEL_PICK}
+                reason={`Chọn đủ ${CANCEL_PICK} việc (còn ${CANCEL_PICK - actions.length})`}
+                onClick={toPart2}
+                data-crisis-next
+              />
             ) : (
-              <Button disabled={!reply} onClick={submit} data-crisis-submit>
-                Gửi trả lời
-              </Button>
+              <NextButton label="Gửi trả lời" arrow={false} disabled={!reply} reason="Chọn 1 cách trả lời" onClick={submit} data-crisis-submit />
             )}
           </div>
         </DialogContent>
@@ -237,11 +293,27 @@ export function Crisis() {
             </div>
           }
           criteria={[
-            { label: "Giữ liên lạc thân thiện với ứng viên", met: actions.includes("call") },
-            { label: "Báo sớm cho Hiring Manager và người phỏng vấn", met: actions.includes("notify") },
-            { label: "Không trách móc hay loại vội ứng viên", met: !actions.some((a) => ["scold", "remove", "wait"].includes(a)) },
-            { label: "Trả lời bằng số liệu và giải pháp", met: reply === "data", note: reply === "clarify" ? "Hỏi lại ưu tiên là tốt, thêm số liệu sẽ thuyết phục hơn." : undefined },
-            { label: "Không bỏ tiêu chí để tuyển nhanh", met: reply !== "rush" },
+            {
+              label: "Giữ liên lạc thân thiện với ứng viên",
+              met: actions.includes("call"),
+            },
+            {
+              label: "Báo sớm cho Hiring Manager và người phỏng vấn",
+              met: actions.includes("notify"),
+            },
+            {
+              label: "Không trách móc hay loại vội ứng viên",
+              met: !actions.some((a) => ["scold", "remove", "wait"].includes(a)),
+            },
+            {
+              label: "Trả lời bằng số liệu và giải pháp",
+              met: reply === "data",
+              note: reply === "clarify" ? "Hỏi lại ưu tiên là tốt, thêm số liệu sẽ thuyết phục hơn." : undefined,
+            },
+            {
+              label: "Không bỏ tiêu chí để tuyển nhanh",
+              met: reply !== "rush",
+            },
           ]}
           facts={["candidateSilent", "leadTime"]}
         />

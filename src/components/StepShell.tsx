@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowRight, ChevronDown, Info } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Info } from "lucide-react"
 import { motion } from "motion/react"
-import { useState, type ReactNode } from "react"
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react"
+import { playSfx } from "@/lib/sound"
 import { COURSE_LABELS, NAV_STEPS, STEPS, prevReviewable, type StageKey } from "@/content/steps"
 import type { Criterion } from "@/content/types"
 import type { FactKey } from "@/content/facts"
@@ -34,6 +35,8 @@ export function StepShell({
   asideFirst = true,
   asideWidth = 320,
   wide,
+  task,
+  back,
 }: {
   stage: StageKey
   /** on narrow screens, show the aside above the main column */
@@ -45,6 +48,10 @@ export function StepShell({
   aside?: ReactNode
   /** the step's main action, shown bottom-right */
   primary?: ReactNode
+  /** the single "do this now" anchor (teal card under the title); defaults to the step's instruction */
+  task?: ReactNode
+  /** replaces "Quay lại bước trước" bottom-left (e.g. previous question inside a test) */
+  back?: ReactNode
 }) {
   const meta = STEPS[stage]
   const { session, review } = useGame()
@@ -66,22 +73,28 @@ export function StepShell({
           <h1 className="text-xl">
             <RichText text={meta.title} seen={seen} />
           </h1>
-          {(meta.instruction || meta.brief) && (
-            <p className="mt-0.5">
-              {meta.instruction && <RichText text={meta.instruction} seen={seen} />}
+          {(task || meta.instruction || meta.brief) && (
+            <div
+              className={cn(
+                "mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1",
+                !review && "rounded-md border border-brand-200 border-l-[3px] border-l-primary bg-brand-50 py-2 pl-3 pr-2",
+              )}
+              data-anchor={review ? undefined : ""}
+            >
+              <div className="min-w-0 text-[15px] leading-snug">{task ?? (meta.instruction && <RichText text={meta.instruction} seen={seen} />)}</div>
               {meta.brief && (
                 <button
                   type="button"
                   onClick={() => setOpen(!open)}
                   aria-expanded={open}
                   aria-controls={`brief-${stage}`}
-                  className="ml-2 inline-flex items-center gap-0.5 rounded-sm text-sm font-medium text-primary hover:underline"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-sm font-medium text-primary hover:underline"
                 >
-                  {open ? "Thu gọn" : "Xem thêm"}
+                  {open ? "Thu gọn" : "Xem bối cảnh"}
                   <ChevronDown className={cn("size-3.5 transition-transform duration-150", open && "rotate-180")} aria-hidden />
                 </button>
               )}
-            </p>
+            </div>
           )}
           {meta.brief && open && (
             <dl id={`brief-${stage}`} className="mt-2 grid gap-x-6 gap-y-1.5 rounded-md border bg-card px-3 py-2.5 text-sm sm:grid-cols-2">
@@ -118,8 +131,15 @@ export function StepShell({
       </div>
 
       <nav aria-label="Điều hướng bước" className="sticky bottom-0 z-30 -mx-4 flex min-h-14 items-center justify-between gap-3 border-t bg-card px-4 py-2">
-        {prev ? (
-          <button type="button" onClick={() => gotoStage(prev)} className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-primary hover:bg-hover" data-back>
+        {back && !review ? (
+          back
+        ) : prev ? (
+          <button
+            type="button"
+            onClick={() => gotoStage(prev)}
+            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-2 text-sm font-medium text-primary hover:bg-hover"
+            data-back
+          >
             <ArrowLeft className="size-4" aria-hidden /> Quay lại
           </button>
         ) : (
@@ -137,12 +157,69 @@ export function StepShell({
   )
 }
 
-/** Primary "go to next step" button used in step footers. */
-export function NextButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+/**
+ * Primary action. When disabled it always says why, in dark text beside it (`reason`);
+ * with `onReason` the reason is a link that takes the player to what is missing.
+ */
+export function NextButton({
+  label,
+  onClick,
+  disabled,
+  reason,
+  onReason,
+  arrow = true,
+  icon,
+  align = "end",
+  className,
+  ...rest
+}: {
+  label: ReactNode
+  onClick: () => void
+  disabled?: boolean
+  reason?: string
+  onReason?: () => void
+  arrow?: boolean
+  icon?: ReactNode
+  /** "start": button first, reason to its right (for buttons inside the task area) */
+  align?: "start" | "end"
+} & Omit<ComponentProps<"button">, "onClick" | "disabled">) {
+  const id = useId()
+  const why = disabled && reason
+  const hint =
+    why &&
+    (onReason ? (
+      <button type="button" id={id} onClick={onReason} className="text-left text-sm font-medium underline decoration-dotted underline-offset-4 hover:text-primary" data-reason-hint>
+        {reason}
+      </button>
+    ) : (
+      <span id={id} className="text-sm font-medium" data-reason-hint>
+        {reason}
+      </span>
+    ))
   return (
-    <Button onClick={onClick} disabled={disabled} className="gap-1.5" data-next>
-      {label} <ArrowRight className="size-4" aria-hidden />
-    </Button>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", align === "end" ? "justify-end" : "justify-start")}>
+      {align === "end" && hint}
+      <Button onClick={onClick} disabled={disabled} aria-describedby={why ? id : undefined} className={cn("gap-1.5", className)} data-next {...rest}>
+        {icon}
+        {label} {arrow && <ArrowRight className="size-4" aria-hidden />}
+      </Button>
+      {align === "start" && hint}
+    </div>
+  )
+}
+
+/** "Bước 1/3" + the instruction, for the task card. `done` turns the number into a teal check. */
+export function Task({ n, done, children }: { n?: string; done?: boolean; children: ReactNode }) {
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      {n && (
+        <span className="num inline-flex items-center gap-1 text-sm font-semibold text-brand-800">
+          {done && <Check className="size-3.5 self-center" aria-hidden />}
+          {n}
+        </span>
+      )}
+      <strong className="font-semibold">{typeof children === "string" ? <RichText text={children} /> : children}</strong>
+    </span>
   )
 }
 
@@ -161,6 +238,10 @@ export function FeedbackPanel({
   children?: ReactNode
 }) {
   const met = criteria.filter((c) => c.met).length
+  const { review } = useGame()
+  useEffect(() => {
+    if (!review) playSfx("success")
+  }, [review])
   return (
     <motion.section
       initial={{ opacity: 0, y: 8 }}

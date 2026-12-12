@@ -2,15 +2,19 @@ import { AlertTriangle, Lock, Send } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { HypoBadge, PersonAvatar, QualityIcon } from "@/components/bits"
-import { FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
+import { TypingIndicator, bubbleMotion, typeOut } from "@/components/Chat"
+import { FeedbackPanel, NextButton, StepShell, Task, scrollToFeedback } from "@/components/StepShell"
 import { OLD_JD, PEOPLE, ROLE } from "@/content/company"
 import { INTAKE_CLOSING, INTAKE_LATE, INTAKE_OPENING, INTAKE_PICK, INTAKE_QUESTIONS } from "@/content/intake"
-import { useGame } from "@/game/store"
+import { clockLabel, useGame } from "@/game/store"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
-import { typingTime, wait } from "@/lib/timing"
+import { playSfx } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
-type Msg = { from: "hm" | "me"; text: string; id: string }
+type Msg = { from: "hm" | "me"; text: string; id: string; at: string }
+
+/** In-game time of a message: 09:00 for the opening, then 10 minutes per question. */
+const at = (q: number, m = 0) => clockLabel("intake", q * 10 + m)
 
 /** Chips added to the "Hồ sơ vị trí" card by each question that uncovers something. */
 const PROFILE_CHIPS: Record<string, string[]> = {
@@ -32,11 +36,11 @@ export function Intake() {
   const scroller = useRef<HTMLDivElement>(null)
   const hm = PEOPLE.hm
 
-  const say = async (text: string, id: string) => {
+  const say = async (text: string, id: string, time: string) => {
     setTyping(true)
-    await wait(typingTime(text), skip)
+    await typeOut(text, skip)
     setTyping(false)
-    setMsgs((m) => [...m, { from: "hm", text, id }])
+    setMsgs((m) => [...m, { from: "hm", text, id, at: time }])
   }
 
   useDraft(session?.id, "intake", asked, !saved && !review)
@@ -47,7 +51,7 @@ export function Intake() {
     ;(async () => {
       for (const [i, t] of INTAKE_OPENING.entries()) {
         if (!alive) return
-        await say(t, `o${i}`)
+        await say(t, `o${i}`, at(0))
       }
     })()
     return () => {
@@ -57,7 +61,10 @@ export function Intake() {
   }, [])
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" })
+    scroller.current?.scrollTo({
+      top: scroller.current.scrollHeight,
+      behavior: "smooth",
+    })
   }, [msgs, typing])
 
   useEffect(() => {
@@ -70,10 +77,11 @@ export function Intake() {
     const nextAsked = [...asked, id]
     skip.current = false
     setAsked(nextAsked)
-    setMsgs((m) => [...m, { from: "me", text: q.ask, id: `q-${id}` }])
-    for (const [i, r] of q.reply.entries()) await say(r, `r-${id}-${i}`)
+    playSfx("sent")
+    setMsgs((m) => [...m, { from: "me", text: q.ask, id: `q-${id}`, at: at(asked.length, 2) }])
+    for (const [i, r] of q.reply.entries()) await say(r, `r-${id}-${i}`, at(asked.length, 3))
     if (nextAsked.length === INTAKE_PICK) {
-      await say(INTAKE_CLOSING, "close")
+      await say(INTAKE_CLOSING, "close", at(INTAKE_PICK))
       update({ intake: { asked: nextAsked } })
       clearDraft(session?.id, "intake")
       setDone(true)
@@ -89,7 +97,9 @@ export function Intake() {
   const aside = (
     <>
       <section className="rounded-lg border bg-card p-4" aria-labelledby="profile-h">
-        <h2 id="profile-h" className="text-base">Hồ sơ vị trí</h2>
+        <h2 id="profile-h" className="text-base">
+          Hồ sơ vị trí
+        </h2>
         <p className="mt-0.5 text-sm">
           {ROLE.title}, {ROLE.level}
         </p>
@@ -119,7 +129,9 @@ export function Intake() {
       </section>
       <section className="rounded-lg border bg-card p-4" aria-labelledby="jd-h">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 id="jd-h" className="text-base">JD bản cũ</h2>
+          <h2 id="jd-h" className="text-base">
+            JD bản cũ
+          </h2>
           <HypoBadge />
         </div>
         <h3 className="mt-2 text-sm font-semibold">Must-have</h3>
@@ -142,8 +154,16 @@ export function Intake() {
     </>
   )
 
+  const task = done ? (
+    <Task n="3/3" done>
+      Đã hỏi đủ. Đọc kết quả rồi sang Sourcing.
+    </Task>
+  ) : (
+    <Task n={`${asked.length}/3`}>Chọn 3 câu hỏi để gửi chị Chi Lan. Hỏi điều sẽ làm thay đổi JD.</Task>
+  )
+
   return (
-    <StepShell stage="intake" aside={aside} asideFirst={false} primary={done && <NextButton label="Sang bước Sourcing" onClick={next} />}>
+    <StepShell stage="intake" task={task} aside={aside} asideFirst={false} primary={done && <NextButton label="Sang bước Sourcing" onClick={next} />}>
       <div className="overflow-hidden rounded-lg border bg-card">
         <div className="flex items-center gap-3 border-b px-4 py-2">
           <PersonAvatar seed={hm.seed} bg={hm.bg} name={hm.name} size={32} />
@@ -161,30 +181,27 @@ export function Intake() {
           ref={scroller}
           role="log"
           aria-label="Tin nhắn với Hiring Manager"
-          className="h-[clamp(200px,calc(100dvh-505px),400px)] space-y-2 overflow-y-auto bg-subtle px-3 py-3 sm:px-4"
+          className="h-[clamp(200px,calc(100dvh-540px),400px)] space-y-2 overflow-y-auto bg-subtle px-3 py-3 sm:px-4"
         >
           <AnimatePresence initial={false}>
             {msgs.map((m) => (
-              <motion.div
-                key={m.id}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
-                className={cn("flex items-end gap-2", m.from === "me" && "justify-end")}
-              >
+              <motion.div key={m.id} {...bubbleMotion} className={cn("flex items-end gap-2", m.from === "me" && "justify-end")}>
                 {m.from === "hm" && <PersonAvatar seed={hm.seed} bg={hm.bg} name={hm.name} size={24} />}
-                <div className={cn("max-w-[82%] rounded-lg px-3 py-1.5 leading-snug", m.from === "hm" ? "border bg-card" : "bg-primary text-primary-foreground")}>{m.text}</div>
+                <div className={cn("max-w-[82%] rounded-lg px-3 py-1.5 leading-snug", m.from === "hm" ? "border bg-card" : "bg-primary text-primary-foreground")}>
+                  {m.text}
+                  <span className={cn("num ml-2 align-baseline text-[11px]", m.from === "me" ? "text-primary-foreground" : "text-brand-800")}>{m.at}</span>
+                </div>
               </motion.div>
             ))}
           </AnimatePresence>
-          {typing && <TypingDots seed={hm.seed} bg={hm.bg} name={hm.name} />}
+          {typing && <TypingIndicator person={hm} />}
         </div>
         <div className="border-t p-3">
-          <div className="mb-2 flex items-center justify-between text-sm">
-            <span className="font-semibold">Chọn câu hỏi để gửi</span>
-            <span className="num">{done ? "Đã hỏi đủ 3 câu" : `Còn ${remaining} câu`}</span>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-base">Chọn câu hỏi để gửi</h2>
+            <span className={cn("num text-sm font-semibold", !done && "text-brand-800")}>{done ? "Đã hỏi đủ 3 câu" : `Còn ${remaining} câu`}</span>
           </div>
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid gap-2 rounded-md border border-transparent p-1 md:grid-cols-2" data-next-action={!done && !typing && !review ? "" : undefined}>
             {INTAKE_QUESTIONS.map((q) => {
               const isAsked = asked.includes(q.id)
               const locked = done || (!isAsked && asked.length >= INTAKE_PICK)
@@ -224,10 +241,25 @@ export function Intake() {
           headline="Kết quả intake"
           output={<p>Hỏi sai ở intake thì các bước sau phải làm lại.</p>}
           criteria={[
-            { label: "Hỏi thời điểm cần người", met: knows("start"), note: "Yêu cầu ẩn: nhận việc trong 30 ngày." },
-            { label: "Kiểm tra JD còn đúng không", met: knows("jdChange"), note: "JD đổi: Excel thành must-have." },
-            { label: "Hỏi band lương trước khi sourcing", met: knows("band"), note: "Thiếu band, offer phải chờ duyệt." },
-            { label: "Không hỏi câu chung chung", met: !knows("vague") && !knows("where") },
+            {
+              label: "Hỏi thời điểm cần người",
+              met: knows("start"),
+              note: "Yêu cầu ẩn: nhận việc trong 30 ngày.",
+            },
+            {
+              label: "Kiểm tra JD còn đúng không",
+              met: knows("jdChange"),
+              note: "JD đổi: Excel thành must-have.",
+            },
+            {
+              label: "Hỏi band lương trước khi sourcing",
+              met: knows("band"),
+              note: "Thiếu band, offer phải chờ duyệt.",
+            },
+            {
+              label: "Không hỏi câu chung chung",
+              met: !knows("vague") && !knows("where"),
+            },
           ]}
           facts={["strictHM"]}
         />
@@ -236,33 +268,25 @@ export function Intake() {
   )
 }
 
-/** Three dots that pulse in opacity only. Hidden from screen readers. */
-function TypingDots({ seed, bg, name }: { seed: string; bg: "teal" | "amber"; name: string }) {
-  return (
-    <div className="flex items-end gap-2" aria-hidden>
-      <PersonAvatar seed={seed} bg={bg} name={name} size={24} />
-      <div className="flex gap-1 rounded-lg border bg-card px-3 py-2.5">
-        {[0, 1, 2].map((i) => (
-          <motion.span
-            key={i}
-            className="size-1.5 rounded-full bg-gray-900"
-            animate={{ opacity: [0.25, 1, 0.25] }}
-            transition={{ duration: 1, repeat: Infinity, delay: i * 0.18, ease: "easeInOut" }}
-          />
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function replay(asked: string[], complete = true): Msg[] {
-  const out: Msg[] = INTAKE_OPENING.map((t, i) => ({ from: "hm", text: t, id: `o${i}` }))
-  for (const id of asked) {
+  const out: Msg[] = INTAKE_OPENING.map((t, i) => ({
+    from: "hm",
+    text: t,
+    id: `o${i}`,
+    at: at(0),
+  }))
+  for (const [k, id] of asked.entries()) {
     const q = INTAKE_QUESTIONS.find((x) => x.id === id)
     if (!q) continue
-    out.push({ from: "me", text: q.ask, id: `q-${id}` })
-    q.reply.forEach((r, i) => out.push({ from: "hm", text: r, id: `r-${id}-${i}` }))
+    out.push({ from: "me", text: q.ask, id: `q-${id}`, at: at(k, 2) })
+    q.reply.forEach((r, i) => out.push({ from: "hm", text: r, id: `r-${id}-${i}`, at: at(k, 3) }))
   }
-  if (complete) out.push({ from: "hm", text: INTAKE_CLOSING, id: "close" })
+  if (complete)
+    out.push({
+      from: "hm",
+      text: INTAKE_CLOSING,
+      id: "close",
+      at: at(INTAKE_PICK),
+    })
   return out
 }

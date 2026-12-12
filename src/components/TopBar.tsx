@@ -1,8 +1,8 @@
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
-import { Check, ChevronDown, Clock3, Volume2, VolumeX } from "lucide-react"
+import { Check, ChevronDown, Clock3, Music, SlidersHorizontal, Volume2, VolumeX } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { DropdownMenu } from "radix-ui"
-import { useEffect, useRef, useState } from "react"
+import { DropdownMenu, Popover, Switch } from "radix-ui"
+import { useEffect, useId, useRef, useState } from "react"
 import { PLAN } from "@/content/company"
 import { GLOSSARY } from "@/content/glossary"
 import { NAV_STEPS, STEPS, stageIndex, type StageKey } from "@/content/steps"
@@ -12,12 +12,12 @@ import { InboxButton } from "@/components/inbox"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { gotoStage, hashStage, resolveView, useHash } from "@/lib/nav"
 import { setSettings, useSettings } from "@/lib/settings"
+import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
 
 /** One row, 56px: clock | step navigator | KPI, glossary, inbox, sound. Never wraps. */
 export function TopBar() {
   const { session, outcome, clockExtra } = useGame()
-  const { sound } = useSettings()
   const hash = useHash()
   const stage = session?.stage ?? "welcome"
   const inGame = !!session && stage !== "welcome"
@@ -42,16 +42,7 @@ export function TopBar() {
           {showNav && k && <KpiStrip kpi={k} />}
           <GlossaryButton />
           <InboxButton />
-          <button
-            type="button"
-            onClick={() => setSettings({ sound: !sound })}
-            className="flex size-9 items-center justify-center rounded-md hover:bg-hover"
-            aria-pressed={sound}
-            aria-label={sound ? "Tắt âm thanh" : "Bật âm thanh"}
-            title={sound ? "Tắt âm thanh" : "Bật âm thanh"}
-          >
-            {sound ? <Volume2 className="size-4.5" /> : <VolumeX className="size-4.5" />}
-          </button>
+          <AudioControls />
         </div>
       </div>
     </header>
@@ -256,5 +247,62 @@ function KpiItem({ id, label, value, raw, tip, compact, warn }: { id: string; la
         {tip}
       </TooltipContent>
     </Tooltip>
+  )
+}
+
+/** Two toggles (Nhạc, Âm thanh) and a small popover with the volume. Saved in localStorage. */
+function AudioControls() {
+  const { music, sfx, volume } = useSettings()
+  const iconBtn = "relative flex size-9 items-center justify-center rounded-md hover:bg-hover"
+  return (
+    <>
+      <button type="button" onClick={() => setSettings({ music: !music })} className={cn(iconBtn, "max-sm:hidden")} aria-pressed={music} aria-label="Nhạc nền" title={music ? "Tắt nhạc nền" : "Bật nhạc nền"} data-toggle="music">
+        <Music className="size-4.5" aria-hidden />
+        {!music && <span className="absolute h-0.5 w-6 rotate-45 rounded-full bg-current" aria-hidden />}
+      </button>
+      <button type="button" onClick={() => setSettings({ sfx: !sfx })} className={cn(iconBtn, "max-sm:hidden")} aria-pressed={sfx} aria-label="Âm thanh" title={sfx ? "Tắt hiệu ứng âm thanh" : "Bật hiệu ứng âm thanh"} data-toggle="sfx">
+        {sfx ? <Volume2 className="size-4.5" aria-hidden /> : <VolumeX className="size-4.5" aria-hidden />}
+      </button>
+      <Popover.Root>
+        <Popover.Trigger asChild>
+          <button type="button" className={iconBtn} aria-label="Âm lượng và cài đặt âm thanh" data-audio-menu>
+            <SlidersHorizontal className="size-4.5" aria-hidden />
+          </button>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content align="end" sideOffset={6} className="z-50 w-64 rounded-md border bg-card p-3 text-sm shadow-pop">
+            <div className="flex items-center justify-between">
+              <label htmlFor="vol" className="font-medium">
+                Âm lượng
+              </label>
+              <span className="num">{Math.round(volume * 100)}%</span>
+            </div>
+            <Slider id="vol" value={[Math.round(volume * 100)]} min={0} max={100} step={5} onValueChange={([v]) => setSettings({ volume: v / 100 })} className="mt-2" aria-label="Âm lượng" data-volume />
+            <div className="mt-3 space-y-1 border-t pt-2">
+              <AudioSwitch label="Nhạc nền" checked={music} onChange={(v) => setSettings({ music: v })} />
+              <AudioSwitch label="Hiệu ứng âm thanh" checked={sfx} onChange={(v) => setSettings({ sfx: v })} />
+            </div>
+            <p className="mt-2 text-[13px]">Nhạc chỉ phát trong 7 bước chơi, không phát khi làm bài kiểm tra.</p>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </>
+  )
+}
+
+function AudioSwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const id = useId()
+  return (
+    <div className="flex h-9 items-center justify-between">
+      <label htmlFor={id}>{label}</label>
+      <Switch.Root
+        id={id}
+        checked={checked}
+        onCheckedChange={onChange}
+        className="relative h-5 w-9 shrink-0 rounded-full border border-gray-450 bg-gray-200 transition-colors duration-150 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+      >
+        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-pop transition-transform duration-150 data-[state=checked]:translate-x-[17px]" />
+      </Switch.Root>
+    </div>
   )
 }

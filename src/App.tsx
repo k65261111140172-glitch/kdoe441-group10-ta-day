@@ -8,6 +8,8 @@ import { TopBar } from "@/components/TopBar"
 import type { StageKey } from "@/content/steps"
 import { GameProvider, ReviewScope, useGame } from "@/game/store"
 import { hashStage, resolveView, stageHash, useHash } from "@/lib/nav"
+import { setMusicStage } from "@/lib/sound"
+
 import { AboutPage, AdminPage, ChangelogPage, GuidePage } from "@/pages/Pages"
 import { Crisis } from "@/screens/Crisis"
 import { Dashboard } from "@/screens/Dashboard"
@@ -20,6 +22,8 @@ import { Screening } from "@/screens/Screening"
 import { Sourcing } from "@/screens/Sourcing"
 import { TestScreen } from "@/screens/TestScreen"
 import { Welcome } from "@/screens/Welcome"
+
+const MUSIC_STAGES = new Set<StageKey>(["intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard"])
 
 function screenFor(stage: StageKey) {
   switch (stage) {
@@ -81,6 +85,11 @@ function Game({ hidden, hash }: { hidden: boolean; hash: string }) {
     if (view && window.location.hash !== stageHash(view)) window.location.replace(stageHash(view))
   }, [current, view, hidden, hash])
 
+  // background music only during the 7 gameplay steps (never in the tests or the reflection)
+  useEffect(() => {
+    setMusicStage(!!current && !hidden && MUSIC_STAGES.has(current))
+  }, [current, hidden])
+
   if (!session || !current) return hidden ? null : <Welcome />
   return (
     <>
@@ -135,8 +144,15 @@ function Router() {
   }, [hash])
   return (
     <div className="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}
+        className="sr-only z-50 rounded-md bg-primary px-3 py-2 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-2"
+      >
+        Bỏ qua đến nội dung chính
+      </a>
       <TopBar />
-      <main className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {page === "guide" && <GuidePage />}
         {page === "changelog" && <ChangelogPage />}
         {(page === "about" || page === "credits") && <AboutPage />}

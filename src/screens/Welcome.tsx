@@ -8,6 +8,7 @@ import { NAV_STEPS, STEPS } from "@/content/steps"
 import type { Session } from "@/game/session"
 import { useGame } from "@/game/store"
 import { setSettings, useSettings, type Settings } from "@/lib/settings"
+import { playSfx, unlockAudio } from "@/lib/sound"
 import { nextTesterCode } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 
@@ -30,50 +31,63 @@ export function Welcome() {
         </div>
 
         <div className="space-y-4">
-        {saved && <ResumeCard s={saved} onResume={resume} />}
-        <form
-          className="rounded-lg border bg-card p-5"
-          aria-label={saved ? "Bắt đầu lượt chơi mới" : undefined}
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (ready) start(code.trim().toUpperCase())
-          }}
-        >
-          <label htmlFor="tester" className="text-sm font-medium">
-            Mã tester
-          </label>
-          <Input
-            id="tester"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            maxLength={4}
-            autoComplete="off"
-            className={cn("num mt-1.5 h-10 text-base uppercase", !valid && code && "border-destructive")}
-            aria-invalid={!valid}
-            aria-describedby={!valid ? "tester-err" : undefined}
-          />
-          {!valid && (
-            <p id="tester-err" className="mt-1 text-[13px] text-danger-700">
-              Chữ T và 2–3 chữ số, ví dụ T01.
-            </p>
+          {saved && (
+            <ResumeCard
+              s={saved}
+              onResume={() => {
+                unlockAudio()
+                resume()
+              }}
+            />
           )}
+          <form
+            className="rounded-lg border bg-card p-5"
+            aria-label={saved ? "Bắt đầu lượt chơi mới" : undefined}
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (ready) {
+                unlockAudio()
+                start(code.trim().toUpperCase())
+                playSfx("success")
+              }
+            }}
+          >
+            <label htmlFor="tester" className="text-sm font-medium">
+              Mã tester
+            </label>
+            <Input
+              id="tester"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              maxLength={4}
+              autoComplete="off"
+              className={cn("num mt-1.5 h-10 text-base uppercase", !valid && code && "border-destructive")}
+              aria-invalid={!valid}
+              aria-describedby={!valid ? "tester-err" : undefined}
+            />
+            {!valid && (
+              <p id="tester-err" className="mt-1 text-[13px] text-danger-700">
+                Chữ T và 2–3 chữ số, ví dụ T01.
+              </p>
+            )}
 
-          <label className="mt-4 flex cursor-pointer items-center gap-2.5">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 shrink-0 accent-primary" />
-            <span>Tôi đồng ý tham gia ẩn danh và có thể dừng bất cứ lúc nào.</span>
-          </label>
+            <label className="mt-4 flex cursor-pointer items-center gap-2.5">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 shrink-0 accent-primary" />
+              <span>Tôi đồng ý tham gia ẩn danh và có thể dừng bất cứ lúc nào.</span>
+            </label>
 
-          <fieldset className="mt-4 space-y-1 border-t pt-3">
-            <legend className="sr-only">Cài đặt</legend>
-            <SettingRow k="sound" label="Âm thanh" settings={settings} />
-            <SettingRow k="instant" label="Tin nhắn hiện ngay" settings={settings} />
-            <SettingRow k="noTimeLimit" label="Không giới hạn thời gian" settings={settings} />
-          </fieldset>
+            <fieldset className="mt-4 space-y-1 border-t pt-3">
+              <legend className="sr-only">Cài đặt</legend>
+              <SettingRow k="music" label="Nhạc nền" settings={settings} />
+              <SettingRow k="sfx" label="Hiệu ứng âm thanh" settings={settings} />
+              <SettingRow k="instant" label="Tin nhắn hiện ngay" settings={settings} />
+              <SettingRow k="noTimeLimit" label="Không giới hạn thời gian" settings={settings} />
+            </fieldset>
 
-          <Button type="submit" size="lg" variant={saved ? "outline" : "default"} disabled={!ready} className="mt-4 w-full gap-2">
-            {saved ? "Bắt đầu lượt mới" : "Bắt đầu"} <ArrowRight className="size-4" />
-          </Button>
-        </form>
+            <Button type="submit" size="lg" variant={saved ? "outline" : "default"} disabled={!ready} className="mt-4 w-full gap-2">
+              {saved ? "Bắt đầu lượt mới" : "Bắt đầu"} <ArrowRight className="size-4" />
+            </Button>
+          </form>
         </div>
       </div>
       <p className="border-t py-3 text-[13px]">KDOE441 Career Decoder, Nhóm 10. Công ty và nhân vật trong game đều hư cấu.</p>
@@ -102,7 +116,7 @@ function ResumeCard({ s, onResume }: { s: Session; onResume: () => void }) {
   )
 }
 
-function SettingRow({ k, label, settings }: { k: keyof Settings; label: string; settings: Settings }) {
+function SettingRow({ k, label, settings }: { k: "music" | "sfx" | "instant" | "noTimeLimit"; label: string; settings: Settings }) {
   const id = useId()
   return (
     <div className="flex h-9 items-center justify-between gap-3 text-sm">

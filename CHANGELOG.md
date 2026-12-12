@@ -1,5 +1,43 @@
 # Change log
 
+## v1.4 – góp ý nội bộ của nhóm, 2026-12-12
+
+### Sửa lỗi nút "Làm bài kiểm tra sau"
+- Màn Suy ngẫm: nút giờ nói rõ vì sao chưa bấm được ("Viết ít nhất 1 câu trả lời để tiếp tục", bấm vào thì nhảy tới ô trả lời), ô cần viết có viền teal. Không tái hiện được lỗi trên máy nhóm (chuột và cảm ứng, 1366 và 390); nguyên nhân có thể là điều kiện tối thiểu 3 ký tự bị ẩn và bàn phím điện thoại đóng làm trang dịch chuyển.
+- Quy tắc mới cho mọi màn hình: nút bị khóa luôn có một dòng chữ đậm bên cạnh nói còn thiếu gì, và không bao giờ bị lớp vô hình che. Bài chơi thử tự động kiểm tra điều này ở mỗi nút chính và chơi tới hết bài kiểm tra sau.
+
+### Màu dẫn mắt
+- Mỗi màn hình có đúng một thẻ nhiệm vụ teal ở trên cùng bên trái (viền trái 3 px, số bước, chữ đậm). Việc cần làm tiếp có viền teal và nền teal nhạt; phần đã xong có dấu check teal.
+- Amber chỉ dùng cho thời gian, cảnh báo và thay đổi: đồng hồ, hạn 17:30 ở Offer, thanh giờ ở Sự cố, offer bên khác, KPI chưa đạt.
+- Số quan trọng to hơn, đậm 600; tiêu đề mục rõ hơn. Không gradient, không phát sáng. Các cặp màu mới đều từ 5,7:1 trở lên.
+
+### Nhạc và âm thanh
+- Nhạc nền lo-fi chỉ phát trong 7 bước chơi (không phát ở 2 bài kiểm tra và Suy ngẫm), âm lượng nhỏ, vào và ra từ từ, nhỏ hẳn khi đang gọi điện và khi có tiếng gõ phím.
+- Âm thanh khi gõ, nhận tin, gửi tin, thả thẻ CV, chuông điện thoại, nối máy, thông báo, hoàn thành bước và lỗi nhẹ.
+- Bật sẵn sau khi bấm "Bắt đầu". Thanh trên có 2 nút Nhạc và Âm thanh, cùng bảng chỉnh âm lượng; lựa chọn được lưu lại. Âm thanh không bao giờ là tín hiệu duy nhất.
+- Tất cả file là CC0 (Kenney, Unicae Games, qubodup); chuông điện thoại tự tạo bằng Web Audio API. Danh sách ở trang Ghi công và `public/SOURCES.md`. Thiếu file thì game tự tạo âm thanh thay thế, không lỗi.
+
+### Bài kiểm tra: mỗi màn hình một câu
+- "Câu 2/5" kèm thanh tiến độ, câu hỏi chữ lớn, đáp án là thẻ rộng có dấu check khi chọn. "Tiếp" bấm được sau khi trả lời, "Quay lại" về câu trước, câu cuối là "Nộp bài". Chuyển câu trượt nhẹ (chỉ mờ dần khi bật giảm chuyển động). Câu hỏi, đáp án và cách chấm giữ nguyên.
+
+### Tin nhắn và cuộc gọi có nhịp thật
+- Chat: "{Tên} đang nhập…" dưới avatar kèm tiếng gõ, thời gian chờ theo độ dài tin (0,9–2,5 giây), tin hiện ra với tiếng "đã nhận" và giờ trong game. Vẫn có "Bỏ qua chờ" và cài đặt "Hiện tin nhắn ngay".
+- Cuộc gọi: chuông, tiếng nối máy, câu của bạn hiện trước ("Bạn: …"), rồi "{Tên} đang trả lời…" với sóng âm và phụ đề từng câu.
+
+### Sourcing: 3 bước đánh số
+- Bước 1 chia điểm (có "Còn lại"), bước 2 ghép chuỗi Boolean, bước 3 bấm "Tìm hồ sơ". Chỉ bước đang làm được làm nổi; bước sau mờ đi và ghi "Làm bước n trước".
+- Bộ ghép chuỗi: nút từ khóa trong JD ("xuất nhập khẩu", "import export", IELTS, Excel, senior) và toán tử AND, OR, NOT, ( ), " " chèn vào đúng chỗ con trỏ; vẫn gõ tay được; "Dùng chuỗi mẫu"; đếm hồ sơ khớp ngay khi gõ; báo lỗi dễ hiểu. Lần đầu có gợi ý "Bắt đầu từ đây" (đóng được).
+
+### Thứ bậc trên từng màn hình
+- Offer làm lại: cột trái "Thông tin cần dùng" (band, mong muốn, offer bên khác, ngày có thể bắt đầu) và "Kiểm tra trước khi gửi"; cột phải soạn thư theo 5 khối đánh số. "Gửi email" chỉ bấm được khi đủ, nếu chưa thì ghi rõ còn thiếu gì. Thư từ chối cũng có thẻ nhiệm vụ riêng.
+- Intake, Lọc CV, Phone screen, Sự cố, Tổng kết theo cùng cách: thẻ nhiệm vụ có số đếm, việc tiếp theo viền teal, nút có lý do khi bị khóa.
+- Ghi chú rà soát (mỗi màn hình một câu, kiểm tra 5 giây, nguyên tắc Nielsen) ở `screenshots/v1.4/UX-AUDIT.md`.
+
+### Khác
+- Link "Bỏ qua đến nội dung chính", nút cao tối thiểu 44 px trên màn hình cảm ứng, ô đang nhập không bị thanh trên và thanh dưới che.
+- Bài chơi thử tự động: bàn phím, giảm chuyển động, tắt âm thanh (kiểm tra cài đặt còn sau khi tải lại), quay lại giữa chừng, và chạy khi thiếu file âm thanh. Ảnh chụp ở `screenshots/v1.4`.
+- Thời gian chơi: ở tốc độ thật, tổng thời gian chờ theo kịch bản (gõ, nối máy, phụ đề) khoảng 1 phút cho cả lượt; số chữ trên màn hình gần như không đổi so với v1.3 (khoảng 3.200 chữ, không tính 2 bài kiểm tra), nên ước tính vẫn 15–20 phút. Cần đo lại với người chơi thật.
+
 ## v1.3 – góp ý nội bộ của nhóm (trước khi test với người dùng), 2026-12-12
 
 ### Đọc ít hơn, nhìn rõ hơn

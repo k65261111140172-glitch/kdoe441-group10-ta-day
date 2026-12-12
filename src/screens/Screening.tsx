@@ -17,7 +17,8 @@ import { DropdownMenu, Switch } from "radix-ui"
 import { useEffect, useMemo, useState } from "react"
 import { CVDocument } from "@/components/CVDocument"
 import { HypoBadge, QualityIcon } from "@/components/bits"
-import { FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
+import { FeedbackPanel, NextButton, StepShell, Task, scrollToFeedback } from "@/components/StepShell"
+import { playSfx } from "@/lib/sound"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -49,7 +50,13 @@ const MUST_SHORT: Record<MustKey, string> = {
 type Board = Record<Col, string[]>
 
 function boardFrom(cvs: CV[], columns?: Record<string, string>): Board {
-  const b: Board = { new: [], review: [], phone: [], shortlist: [], reject: [] }
+  const b: Board = {
+    new: [],
+    review: [],
+    phone: [],
+    shortlist: [],
+    reject: [],
+  }
   for (const c of cvs) {
     const col = columns?.[c.id] as Col | undefined
     b[col && col in b ? col : "new"].push(c.id)
@@ -67,7 +74,10 @@ export function Screening() {
   const draft = useMemo(() => {
     if (saved || !session) return undefined
     try {
-      return JSON.parse(sessionStorage.getItem(draftKey(session.id)) ?? "null") as { columns: Record<string, string>; reasons: Record<string, string> } | null
+      return JSON.parse(sessionStorage.getItem(draftKey(session.id)) ?? "null") as {
+        columns: Record<string, string>
+        reasons: Record<string, string>
+      } | null
     } catch {
       return null
     }
@@ -75,7 +85,7 @@ export function Screening() {
   }, [])
   const [board, setBoard] = useState<Board>(() => boardFrom(cvs, saved?.columns ?? draft?.columns ?? legacyColumns(saved?.decisions)))
   const [reasons, setReasons] = useState<Record<string, string>>(() =>
-    saved ? Object.fromEntries(Object.entries(saved.decisions).flatMap(([k, d]) => (d.reason ? [[k, d.reason]] : []))) : draft?.reasons ?? {},
+    saved ? Object.fromEntries(Object.entries(saved.decisions).flatMap(([k, d]) => (d.reason ? [[k, d.reason]] : []))) : (draft?.reasons ?? {}),
   )
   const [active, setActive] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState(!!saved)
@@ -97,18 +107,23 @@ export function Screening() {
     }
   }, [board, reasons, session, submitted, review, cvs])
 
-  const move = (id: string, to: Col) => {
+  const move = (id: string, to: Col, silent = false) => {
     if (locked) return
+    if (!silent && colOf(board, id) !== to) playSfx("drop")
     setBoard((b) => {
       const from = colOf(b, id)
       if (!from || from === to) return b
-      return { ...b, [from]: b[from].filter((x) => x !== id), [to]: [...b[to], id] }
+      return {
+        ...b,
+        [from]: b[from].filter((x) => x !== id),
+        [to]: [...b[to], id],
+      }
     })
   }
 
   const openCv = (id: string) => {
     setActive(id)
-    if (!locked && colOf(board, id) === "new") move(id, "review")
+    if (!locked && colOf(board, id) === "new") move(id, "review", true)
   }
 
   const submit = () => {
@@ -131,16 +146,31 @@ export function Screening() {
     <StepShell
       stage="screening"
       wide
+      task={
+        submitted ? (
+          <Task n="6/6" done>
+            Xong. Xem kết quả rồi gọi phone screen.
+          </Task>
+        ) : allDone ? (
+          <Task n="6/6" done>
+            Đã xử lý đủ 6 CV. Bấm "Chốt shortlist".
+          </Task>
+        ) : (
+          <Task n={`${decidedCount}/6 CV`}>Mở từng CV, so với [must-have](mustHave), rồi chuyển sang [Shortlist](shortlist) hoặc Loại (kèm lý do).</Task>
+        )
+      }
       primary={
         submitted ? (
           <NextButton label="Sang bước Phone screen" onClick={next} />
         ) : (
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {!allDone && <span className="num text-sm">Đã xử lý {decidedCount}/6 CV</span>}
-            <Button disabled={!allDone} onClick={submit} data-submit>
-              Chốt shortlist
-            </Button>
-          </div>
+          <NextButton
+            label="Chốt shortlist"
+            arrow={false}
+            disabled={!allDone}
+            onClick={submit}
+            reason={`Còn ${cvs.length - decidedCount} CV chưa xử lý (thẻ Loại cần lý do)`}
+            data-submit
+          />
         )
       }
     >
@@ -157,7 +187,18 @@ export function Screening() {
         })}
       </div>
 
-      <Kanban board={board} setBoard={setBoard} cvs={cvs} reasons={reasons} setReasons={setReasons} move={move} openCv={openCv} locked={locked} submitted={submitted} decisions={decisions} />
+      <Kanban
+        board={board}
+        setBoard={setBoard}
+        cvs={cvs}
+        reasons={reasons}
+        setReasons={setReasons}
+        move={move}
+        openCv={openCv}
+        locked={locked}
+        submitted={submitted}
+        decisions={decisions}
+      />
 
       <CvSheet
         cv={activeCv}
@@ -216,7 +257,12 @@ function Kanban({
   submitted: boolean
   decisions: Record<string, ScreenDecision>
 }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  )
   const nameOf = (id: string | number) => cvs.find((c) => c.id === id)?.name ?? "thẻ"
   const where = (id: string | number | undefined) => {
     if (id === undefined) return ""
@@ -239,11 +285,16 @@ function Kanban({
     setBoard((b) => {
       const overIdx = b[to].indexOf(String(over.id))
       const at = overIdx >= 0 ? overIdx : b[to].length
-      return { ...b, [from]: b[from].filter((x) => x !== id), [to]: [...b[to].slice(0, at), id, ...b[to].slice(at)] }
+      return {
+        ...b,
+        [from]: b[from].filter((x) => x !== id),
+        [to]: [...b[to].slice(0, at), id, ...b[to].slice(at)],
+      }
     })
   }
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || locked) return
+    playSfx("drop")
     const c = colOf(board, String(active.id))
     if (!c) return
     const a = board[c].indexOf(String(active.id))
@@ -251,6 +302,8 @@ function Kanban({
     if (o >= 0 && a !== o) setBoard((b) => ({ ...b, [c]: arrayMove(b[c], a, o) }))
   }
 
+  /** The next card to handle: the first one nobody has opened yet. */
+  const firstOpen = board.new[0]
   return (
     <DndContext
       sensors={sensors}
@@ -259,7 +312,9 @@ function Kanban({
       onDragEnd={onDragEnd}
       accessibility={{
         announcements,
-        screenReaderInstructions: { draggable: "Nhấn Space để nhấc thẻ, dùng phím mũi tên để chuyển cột, Space để thả, Esc để hủy." },
+        screenReaderInstructions: {
+          draggable: "Nhấn Space để nhấc thẻ, dùng phím mũi tên để chuyển cột, Space để thả, Esc để hủy.",
+        },
       }}
     >
       <div className="grid gap-3 md:grid-cols-5">
@@ -278,6 +333,7 @@ function Kanban({
                   open={() => openCv(id)}
                   locked={locked}
                   result={submitted ? judgeCV(cv, decisions[id]) : undefined}
+                  nextAction={!locked && id === firstOpen}
                 />
               )
             })}
@@ -293,7 +349,10 @@ function Column({ col, ids, children }: { col: Col; ids: string[]; children: Rea
   return (
     <section
       aria-label={`Cột ${colLabel(col)}`}
-      className={cn("flex min-h-24 flex-col rounded-lg border bg-subtle transition-colors duration-150 md:h-[clamp(260px,calc(100dvh-330px),520px)]", isOver && "border-primary bg-selected")}
+      className={cn(
+        "flex min-h-24 flex-col rounded-lg border bg-subtle transition-colors duration-150 md:h-[clamp(260px,calc(100dvh-330px),520px)]",
+        isOver && "border-primary bg-selected",
+      )}
       data-col={col}
     >
       <h2 className="num flex items-center justify-between border-b px-3 py-2 text-sm font-semibold">
@@ -318,7 +377,9 @@ function CardItem({
   open,
   locked,
   result,
+  nextAction,
 }: {
+  nextAction?: boolean
   cv: CV
   col: Col
   reason?: string
@@ -335,10 +396,18 @@ function CardItem({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn("rounded-md border bg-card p-2.5 text-sm", isDragging && "relative z-10 border-primary shadow-pop")}
       data-card={cv.archetype}
+      data-next-action={nextAction ? "" : undefined}
     >
       <div className="flex items-start gap-1.5">
         {!locked && (
-          <button type="button" {...attributes} {...listeners} aria-label={`Kéo thẻ ${cv.name}`} className="-ml-1 mt-0.5 shrink-0 cursor-grab rounded-sm p-0.5 hover:bg-hover active:cursor-grabbing" data-grip>
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Kéo thẻ ${cv.name}`}
+            className="-ml-1 mt-0.5 shrink-0 cursor-grab rounded-sm p-0.5 hover:bg-hover active:cursor-grabbing"
+            data-grip
+          >
             <GripVertical className="size-4" aria-hidden />
           </button>
         )}
@@ -359,7 +428,10 @@ function CardItem({
 
 function MatchBadge({ v }: { v: number }) {
   return (
-    <span className="num whitespace-nowrap rounded-sm border border-accent-200 bg-accent-50 px-1.5 py-0.5 text-[13px] font-semibold text-accent-800" title="Match % do ATS chấm theo từ khóa, chỉ để tham khảo">
+    <span
+      className="num whitespace-nowrap rounded-sm border border-accent-200 bg-accent-50 px-1.5 py-0.5 text-[13px] font-semibold text-accent-800"
+      title="Match % do ATS chấm theo từ khóa, chỉ để tham khảo"
+    >
       Match {v}%
     </span>
   )
@@ -369,14 +441,24 @@ function MoveMenu({ name, col, move }: { name: string; col: Col; move: (to: Col)
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[13px] font-medium text-primary hover:bg-hover" aria-label={`Chuyển ${name} sang cột khác`} data-move>
+        <button
+          type="button"
+          className="inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[13px] font-medium text-primary hover:bg-hover"
+          aria-label={`Chuyển ${name} sang cột khác`}
+          data-move
+        >
           Chuyển <ChevronDown className="size-3.5" aria-hidden />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-40 rounded-md border bg-card p-1 text-sm shadow-pop">
           {COLS.filter((c) => c.id !== col).map((c) => (
-            <DropdownMenu.Item key={c.id} onSelect={() => move(c.id)} className="flex h-8 cursor-pointer items-center rounded-sm px-2 outline-none data-[highlighted]:bg-hover" data-to={c.id}>
+            <DropdownMenu.Item
+              key={c.id}
+              onSelect={() => move(c.id)}
+              className="flex h-8 cursor-pointer items-center rounded-sm px-2 outline-none data-[highlighted]:bg-hover"
+              data-to={c.id}
+            >
               {c.label}
             </DropdownMenu.Item>
           ))}
@@ -426,8 +508,13 @@ function CvSheet({
 }) {
   const [jd, setJd] = useState(false)
   const [score, setScore] = useState<Record<string, Partial<Record<MustKey, Mark>>>>({})
-  const marks = cv ? score[cv.id] ?? {} : {}
-  const setMark = (k: MustKey, v: Mark) => cv && setScore((s) => ({ ...s, [cv.id]: { ...s[cv.id], [k]: s[cv.id]?.[k] === v ? undefined : v } }))
+  const marks = cv ? (score[cv.id] ?? {}) : {}
+  const setMark = (k: MustKey, v: Mark) =>
+    cv &&
+    setScore((s) => ({
+      ...s,
+      [cv.id]: { ...s[cv.id], [k]: s[cv.id]?.[k] === v ? undefined : v },
+    }))
 
   return (
     <Sheet open={!!cv} onOpenChange={(o) => !o && onClose()}>
@@ -490,7 +577,15 @@ function CvSheet({
                     <h3 className="mb-1.5 text-sm font-semibold">Chuyển thẻ</h3>
                     <div className="grid grid-cols-3 gap-1.5">
                       {(["phone", "shortlist", "reject"] as const).map((c) => (
-                        <Button key={c} variant={col === c ? (c === "reject" ? "destructive" : "default") : "outline"} size="sm" className="px-1 text-[13px]" onClick={() => move(c)} aria-pressed={col === c} data-sheet-to={c}>
+                        <Button
+                          key={c}
+                          variant={col === c ? (c === "reject" ? "destructive" : "default") : "outline"}
+                          size="sm"
+                          className="px-1 text-[13px]"
+                          onClick={() => move(c)}
+                          aria-pressed={col === c}
+                          data-sheet-to={c}
+                        >
                           {colLabel(c)}
                         </Button>
                       ))}
@@ -513,7 +608,12 @@ function CvSheet({
 // ---------------------------------------------------------------- feedback
 
 function ScreeningFeedback({ cvs, dec }: { cvs: CV[]; dec: Record<string, ScreenDecision> }) {
-  const judged = cvs.map((c) => ({ c, d: dec[c.id], j: judgeCV(c, dec[c.id]), a: ARCHETYPES.find((x) => x.id === c.archetype)! }))
+  const judged = cvs.map((c) => ({
+    c,
+    d: dec[c.id],
+    j: judgeCV(c, dec[c.id]),
+    a: ARCHETYPES.find((x) => x.id === c.archetype)!,
+  }))
   const qualified = judged.filter((x) => x.j.qualified)
   const unq = judged.filter((x) => !x.j.qualified)
   const plain = judged.find((x) => x.c.archetype === "plain")!
@@ -544,11 +644,31 @@ function ScreeningFeedback({ cvs, dec }: { cvs: CV[]; dec: Record<string, Screen
         </ul>
       }
       criteria={[
-        { label: "Shortlist mọi CV đạt must-have", met: qualified.every((x) => x.d?.decision === "shortlist"), note: `${qualified.filter((x) => x.d?.decision === "shortlist").length}/${qualified.length} CV đạt được chọn.` },
-        { label: "Loại mọi CV thiếu must-have", met: unq.every((x) => x.d?.decision === "reject"), note: `${unq.filter((x) => x.d?.decision === "reject").length}/${unq.length} CV thiếu bị loại.` },
-        { label: "Lý do loại khớp must-have bị thiếu", met: unq.every((x) => x.j.reasonOk), note: "Ví dụ: báo trước 45 ngày nghĩa là không kịp nhận việc." },
-        { label: "Không để match % quyết định thay bạn", met: plain.d?.decision === "shortlist" && buzz.d?.decision === "reject", note: `CV ${plain.c.ats}% đạt chuẩn, CV ${buzz.c.ats}% thì không.` },
-        { label: "Không loại vì thiên kiến", met: invalidReasons.length === 0, note: "Gap, hình thức và match % không phải must-have." },
+        {
+          label: "Shortlist mọi CV đạt must-have",
+          met: qualified.every((x) => x.d?.decision === "shortlist"),
+          note: `${qualified.filter((x) => x.d?.decision === "shortlist").length}/${qualified.length} CV đạt được chọn.`,
+        },
+        {
+          label: "Loại mọi CV thiếu must-have",
+          met: unq.every((x) => x.d?.decision === "reject"),
+          note: `${unq.filter((x) => x.d?.decision === "reject").length}/${unq.length} CV thiếu bị loại.`,
+        },
+        {
+          label: "Lý do loại khớp must-have bị thiếu",
+          met: unq.every((x) => x.j.reasonOk),
+          note: "Ví dụ: báo trước 45 ngày nghĩa là không kịp nhận việc.",
+        },
+        {
+          label: "Không để match % quyết định thay bạn",
+          met: plain.d?.decision === "shortlist" && buzz.d?.decision === "reject",
+          note: `CV ${plain.c.ats}% đạt chuẩn, CV ${buzz.c.ats}% thì không.`,
+        },
+        {
+          label: "Không loại vì thiên kiến",
+          met: invalidReasons.length === 0,
+          note: "Gap, hình thức và match % không phải must-have.",
+        },
       ]}
       facts={["atsReference", "notice"]}
     >

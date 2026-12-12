@@ -1,8 +1,10 @@
-// v1.3 playthroughs with Playwright against the built single-file game (file://).
-// Usage: node tests/playthrough.mjs [kb|rm|back|all] [width]
-//   kb   = keyboard only (focus + keys, no mouse), best answers
-//   rm   = prefers-reduced-motion, mouse, worst answers
-//   back = goes back to earlier steps and reloads mid-game, mixed answers
+// v1.4 playthroughs with Playwright against the built single-file game (file://).
+// Usage: node tests/playthrough.mjs [kb|rm|mute|back|noaudio|all] [width]
+//   kb      = keyboard only (focus + keys, no mouse), best answers; checks music and ducking
+//   rm      = prefers-reduced-motion, mouse, worst answers
+//   mute    = turns music and sound effects off in the top bar, sets the volume, reloads: settings persist, nothing plays
+//   back    = goes back to earlier steps and reloads mid-game, mixed answers
+//   noaudio = runs the game with the audio folders missing: no script errors, generated sound instead
 // Env: URL=... to test the live site, DUMP=dir to save the text of each step.
 import { chromium } from "@playwright/test"
 import fs from "node:fs"
@@ -72,6 +74,9 @@ const PLANS = {
   },
 }
 
+PLANS.mute = { ...PLANS.kb, code: "T04" }
+PLANS.noaudio = { ...PLANS.back, code: "T05" }
+
 const CORRECT = { q1: ["Sàng lọc CV và tìm nguồn"], q2: ["Fulfillment rate so với kế hoạch headcount"], q3: ["Ứng viên C"], q4: ["làm việc với trưởng", "phải xóa dữ liệu"], q5: ["ATS chấm điểm"] }
 const REASON = { english: "Thiếu IELTS", excel: "Thiếu Excel", start: "Không thể nhận việc", gap: "khoảng trống", ats: "Điểm ATS thấp" }
 const MISS = { buzzword: "english", senior: "start", lowEnglish: "english" }
@@ -81,18 +86,34 @@ const results = []
 async function run(mode, w) {
   const s = PLANS[mode]
   const kb = mode === "kb"
+  let startUrl = url
+  if (mode === "noaudio") {
+    // the same build without public/sfx and public/music next to it
+    const dir = path.resolve("tests/tmp/noaudio")
+    fs.mkdirSync(dir, { recursive: true })
+    fs.copyFileSync(path.resolve("dist/index.html"), path.join(dir, "index.html"))
+    startUrl = "file:///" + path.join(dir, "index.html").replace(/\\/g, "/") + url.slice(url.indexOf("?"))
+  }
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: w, height: w >= 1440 ? 900 : w < 500 ? 844 : 768 }, reducedMotion: mode === "rm" ? "reduce" : "no-preference", acceptDownloads: true })
   const page = await ctx.newPage()
   page.setDefaultTimeout(12000)
   const errors = []
+  const missingFiles = []
   const issues = []
   const shots = []
   const words = {}
   page.on("pageerror", (e) => errors.push(String(e)))
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()))
+  page.on("console", (m) => {
+    if (m.type() !== "error") return
+    // a missing audio file is logged by the browser itself; the game falls back to generated sound
+    if (mode === "noaudio" && /ERR_FILE_NOT_FOUND|Failed to load resource/.test(m.text())) missingFiles.push(m.text().slice(0, 80))
+    else errors.push(m.text())
+  })
+  page.on("requestfailed", (r) => mode === "noaudio" && missingFiles.push(r.url().split("/").slice(-2).join("/")))
+  const audio = () => page.evaluate(() => window.__taAudio ?? {})
   const t0 = Date.now()
-  await page.goto(url)
+  await page.goto(startUrl)
 
   // ---------- helpers
   /** Activate a control: keyboard (focus + key) in kb mode, else a mouse click. */
@@ -125,6 +146,23 @@ async function run(mode, w) {
     }
     const over = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
     check(!over, `${label}: horizontal overflow`)
+    // content cut off at the right edge (even when a parent hides the overflow)
+    const cut = await page.evaluate(() => {
+      const out = []
+      for (const el of document.querySelectorAll("main *, header *")) {
+        const r = el.getBoundingClientRect()
+        if (!r.width || (r.right <= window.innerWidth + 1 && r.left >= -1) || el.closest(".sr-only,[aria-hidden=true]")) continue
+        let scroller = false
+        for (let a = el.parentElement; a; a = a.parentElement) if (/(auto|scroll)/.test(getComputedStyle(a).overflowX)) scroller = true
+        if (!scroller) out.push(`${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}" ends at ${Math.round(r.right)}`)
+      }
+      return out.slice(0, 2)
+    })
+    check(!cut.length, `${label}: content past the right edge: ${cut.join("; ")}`)
+    if (label !== "welcome" && label !== "done" && !(await inReview())) {
+      const anchors = await page.locator("[data-anchor]:visible").count()
+      check(anchors === 1, `${label}: ${anchors} task anchors (want exactly 1)`)
+    }
     if (process.env.SHOTS) await shoot(label)
   }
   /** Screenshot + layout checks for the review board (SHOTS=dir). */
@@ -186,18 +224,52 @@ async function run(mode, w) {
     })
     shots.push({ label, ...m })
   }
+  /** Fails the run if something (even invisible) sits on top of a primary button. */
+  const assertClickable = async (loc, label) => {
+    await loc.scrollIntoViewIfNeeded()
+    const hit = await loc.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return top === el || el.contains(top) ? null : (top?.outerHTML ?? "nothing").slice(0, 120)
+    })
+    check(!hit, `${label}: button covered by ${hit}`)
+  }
   const next = async (name) => {
     const b = page.getByRole("button", { name })
     await b.waitFor()
+    await page.waitForFunction((el) => !el.disabled, await b.elementHandle(), { timeout: 12000 })
+    await assertClickable(b, String(name))
     await act(b)
   }
-  const answerTest = async (ans) => {
+  /** One question per screen: pick, "Tiếp", … ; the last screen is submitted by the caller ("Nộp bài"). */
+  const answerTest = async (ans, post) => {
     const a = ans === "correct" ? CORRECT : ans
-    for (const q of ["q1", "q2", "q3", "q4", "q5"]) for (const t of a[q]) await act(page.getByRole(q === "q4" ? "checkbox" : "radio", { name: t }).first(), "Space")
+    const qs = ["q1", "q2", "q3", "q4", "q5"]
+    for (const [n, q] of qs.entries()) {
+      await page.getByText(`Câu ${n + 1}/5`).waitFor()
+      const nextBtn = page.locator("[data-test-next]")
+      check(await nextBtn.isDisabled(), `test ${q}: Tiếp enabled before answering`)
+      check(await page.locator("[data-reason-hint]").isVisible(), `test ${q}: no reason next to the disabled button`)
+      for (const t of a[q]) await act(page.getByRole(q === "q4" ? "checkbox" : "radio", { name: t }).first(), "Space")
+      if (n === 1 && mode === "back") {
+        // "Quay lại" inside the test keeps the earlier answer
+        await act(page.locator("[data-test-back]"))
+        await page.getByText("Câu 1/5").waitFor()
+        check((await page.locator('[role=radio][aria-checked="true"]').count()) === 1, "test: going back lost the answer to question 1")
+        await act(page.locator("[data-test-next]"))
+        await page.getByText("Câu 2/5").waitFor()
+      }
+      if (n < qs.length - 1 || post) {
+        await assertClickable(nextBtn, `test ${q} Tiếp`)
+        await act(nextBtn)
+      }
+    }
   }
 
   // ---------- welcome
   await record("welcome")
+  const a0 = await audio()
+  check(!a0.unlocked && !a0.musicPlaying, `welcome: audio active before "Bắt đầu" (${JSON.stringify(a0)})`)
   if (kb) {
     await page.locator("#tester").focus()
     await page.keyboard.press("Control+A")
@@ -206,17 +278,38 @@ async function run(mode, w) {
   await act(page.getByRole("checkbox").first(), "Space")
   await act(page.getByRole("button", { name: "Bắt đầu", exact: true }))
 
-  // ---------- pre-test
-  await page.getByRole("button", { name: "Nộp bài, bắt đầu 09:00" }).waitFor()
-  await answerTest(s.pre)
+  // ---------- pre-test (one question per screen)
+  await page.getByText("Câu 1/5").waitFor()
+  check(!(await audio()).musicPlaying, `music playing during the pre-test (${JSON.stringify(await audio())})`)
   await record("pretest")
-  await next("Nộp bài, bắt đầu 09:00")
+  await answerTest(s.pre)
+  await next("Nộp bài")
 
   // ---------- intake
   await page.locator("[data-question]").first().waitFor()
   const callout = await page.locator("[data-callout]").isVisible().catch(() => false)
   if (process.env.SHOTS) await shoot("intake-task")
   check(callout, "intake: glossary callout not shown")
+  if (mode === "mute") {
+    // turn music and sound effects off and lower the volume in the top bar, then reload
+    await page.locator("[data-audio-menu]").click()
+    await page.getByRole("switch", { name: "Nhạc nền" }).click()
+    await page.getByRole("switch", { name: "Hiệu ứng âm thanh" }).click()
+    await page.locator("[data-volume] [role=slider]").focus()
+    for (let k = 0; k < 4; k++) await page.keyboard.press("ArrowLeft")
+    await page.keyboard.press("Escape")
+    await page.reload()
+    await page.locator("[data-question]").first().waitFor()
+    const st = await page.evaluate(() => JSON.parse(localStorage.getItem("taday.v1.settings") ?? "{}"))
+    check(st.music === false && st.sfx === false && st.volume === 0.8, `settings not saved after reload: ${JSON.stringify(st)}`)
+    if (w >= 640) check((await page.locator('[data-toggle="music"]').getAttribute("aria-pressed")) === "false", "music toggle not off after reload")
+    await page.waitForTimeout(800)
+    const am = await audio()
+    check(!am.musicPlaying, `mute: music still playing (${JSON.stringify(am)})`)
+  } else if (mode !== "noaudio") {
+    const ok = await page.waitForFunction(() => window.__taAudio?.musicPlaying, null, { timeout: 4000 }).then(() => true, () => false)
+    check(ok, `intake: music did not start (${JSON.stringify(await audio())})`)
+  }
   if (mode === "back") {
     for (const [req, exp] of [["#/pretest", "#/intake"], ["#/posttest", "#/intake"], ["#/offer", "#/intake"]]) {
       await page.evaluate((h) => (location.hash = h), req)
@@ -375,6 +468,12 @@ async function run(mode, w) {
   await page.locator("[data-phone-q]").first().waitFor()
   await page.waitForFunction(() => !document.querySelector("[data-phone-q]")?.disabled, null, { timeout: 15000 })
   check(await page.getByText("Đã kết nối").isVisible(), "phone: no 'Đã kết nối' state")
+  if (mode !== "mute" && mode !== "noaudio") {
+    // ducking fades over 600 ms
+    await page.waitForFunction(() => window.__taAudio?.musicVolume <= 0.06, null, { timeout: 2000 }).catch(() => {})
+    const ap = await audio()
+    check(ap.ducks >= 1 && ap.musicVolume <= 0.06, `phone: music not ducked during the call (${JSON.stringify(ap)})`)
+  }
   if (process.env.SHOTS) await shoot("phone-task")
   for (const [i, q] of s.phone.entries()) {
     await page.waitForFunction((id) => !document.querySelector(`[data-phone-q="${id}"]`)?.disabled, q, { timeout: 15000 })
@@ -433,8 +532,13 @@ async function run(mode, w) {
     check((await page.locator(`[data-probation="${s.probation}"]`).getAttribute("aria-checked")) === "true", "reload mid-offer lost probation choice")
   }
   await record("offer")
+  await page.evaluate(() => {
+    window.__sawSending = false
+    new MutationObserver(() => document.body.innerText.includes("Đang gửi…") && (window.__sawSending = true)).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
   await act(page.locator("[data-send]"))
-  const sawSending = await page.getByText("Đang gửi…").waitFor({ timeout: 3000 }).then(() => true, () => false)
+  await page.getByText("Đã gửi").first().waitFor()
+  const sawSending = await page.evaluate(() => window.__sawSending)
   check(sawSending, "offer: no 'Đang gửi…' state")
   await page.getByText("Đã gửi").first().waitFor()
   await next("Soạn thư từ chối")
@@ -457,6 +561,10 @@ async function run(mode, w) {
   await next("Sang phần Suy ngẫm")
 
   // ---------- reflection
+  if (process.env.SAVE_AT === "reflection") {
+    await page.locator("#r0").waitFor()
+    fs.writeFileSync("tests/tmp/state-reflection.json", await page.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(localStorage)))))
+  }
   const r0 = page.locator("#r0")
   if (kb) {
     await r0.focus()
@@ -476,16 +584,21 @@ async function run(mode, w) {
   await record("reflection")
   await next("Làm bài kiểm tra sau")
 
-  // ---------- post-test
-  await answerTest(s.post)
+  // ---------- post-test (one question per screen, then the 2 ratings)
+  await page.getByText("Câu 1/5").waitFor()
+  await page.waitForFunction(() => !window.__taAudio?.musicPlaying, null, { timeout: 1500 }).catch(() => {})
+  check(!(await audio()).musicPlaying, `music playing during the post-test (${JSON.stringify(await audio())})`)
+  await record("posttest")
+  await answerTest(s.post, true)
+  await page.getByText("Góp ý cho nhóm").first().waitFor()
   await act(page.getByRole("radio", { name: `${s.ratings[0]} trên 5` }).first(), "Space")
   await act(page.getByRole("radio", { name: `${s.ratings[1]} trên 5` }).nth(1), "Space")
-  await record("posttest")
-  await next("Nộp bài, xem kết quả")
+  await next("Nộp bài")
   await page.getByText("Cảm ơn bạn đã chơi").waitFor()
   await record("done")
 
-  results.push({ mode, w, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(shots.length ? { shots } : {}) })
+  if (mode === "mute") check(!(await audio()).lastSfx, `mute: a sound effect played (${(await audio()).lastSfx})`)
+  results.push({ mode, w, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
 }
 
@@ -496,7 +609,7 @@ async function moveVia(page, act, arch, to) {
   await page.waitForTimeout(120)
 }
 
-const modes = modeArg === "all" ? ["kb", "rm", "back"] : modeArg.split(",")
+const modes = modeArg === "all" ? ["kb", "rm", "mute", "back", "noaudio"] : modeArg.split(",")
 for (const m of modes)
   for (const w of widthArg.split(",").map(Number)) {
     try {

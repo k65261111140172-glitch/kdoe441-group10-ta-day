@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { NextButton, StepShell } from "@/components/StepShell"
+import { NextButton, StepShell, Task } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { COMP_BY_KEY } from "@/content/competencies"
@@ -34,22 +34,33 @@ export function Reflection() {
   }
 
   const primary = (
-    <div className="flex flex-wrap items-center justify-end gap-3">
-      {!canGo && <span className="text-sm">Trả lời ít nhất 1 câu</span>}
-      <NextButton
-        label="Làm bài kiểm tra sau"
-        disabled={!canGo}
-        onClick={() => {
-          update({ reflection: { answers: answers.map((a) => a.trim().normalize("NFC")), checklist: checks } })
-          clearDraft(session?.id, "reflection")
-          next()
-        }}
-      />
-    </div>
+    <NextButton
+      label="Làm bài kiểm tra sau"
+      disabled={!canGo}
+      reason="Viết ít nhất 1 câu trả lời để tiếp tục"
+      onReason={() => document.getElementById("r0")?.focus()}
+      onClick={() => {
+        update({
+          reflection: {
+            answers: answers.map((a) => a.trim().normalize("NFC")),
+            checklist: checks,
+          },
+        })
+        clearDraft(session?.id, "reflection")
+        next()
+      }}
+    />
+  )
+  const task = canGo ? (
+    <Task n="2/2" done>
+      Xong. Xem kế hoạch 30 ngày rồi bấm “Làm bài kiểm tra sau”.
+    </Task>
+  ) : (
+    <Task n="1/2">Trả lời ít nhất 1 câu hỏi bên dưới.</Task>
   )
 
   return (
-    <StepShell stage="reflection" primary={primary} wide>
+    <StepShell stage="reflection" primary={primary} task={task} wide>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <section aria-labelledby="refl-h">
           <h2 id="refl-h" className="text-base">
@@ -62,7 +73,16 @@ export function Reflection() {
                 <label htmlFor={`r${i}`} className="text-[15px] font-medium">
                   <span className="num">{i + 1}.</span> {q}
                 </label>
-                <Textarea id={`r${i}`} value={answers[i]} readOnly={!!review} onChange={(e) => setAnswers(answers.map((a, j) => (j === i ? e.target.value : a)))} className="mt-1 min-h-16" maxLength={600} data-reflection={i} />
+                <Textarea
+                  id={`r${i}`}
+                  value={answers[i]}
+                  readOnly={!!review}
+                  onChange={(e) => setAnswers(answers.map((a, j) => (j === i ? e.target.value : a)))}
+                  className="mt-1 min-h-16"
+                  maxLength={600}
+                  data-reflection={i}
+                  data-next-action={!canGo && !review && i === 0 ? "" : undefined}
+                />
               </div>
             ))}
           </div>
@@ -75,7 +95,12 @@ export function Reflection() {
           <div className="mt-2 rounded-lg border bg-card p-4">
             <h3 className="text-sm font-semibold">1. {REACH_OUT.title}</h3>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setShowTpl(!showTpl)} aria-expanded={showTpl} className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary hover:underline">
+              <button
+                type="button"
+                onClick={() => setShowTpl(!showTpl)}
+                aria-expanded={showTpl}
+                className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary hover:underline"
+              >
                 {showTpl ? "Ẩn mẫu tin nhắn" : "Xem mẫu tin nhắn"}
                 <ChevronDown className={cn("size-4 transition-transform duration-150", showTpl && "rotate-180")} aria-hidden />
               </button>
@@ -88,7 +113,13 @@ export function Reflection() {
               {REACH_OUT.checklist.map((c, i) => (
                 <li key={c}>
                   <label className="flex cursor-pointer items-start gap-2 text-sm leading-snug">
-                    <input type="checkbox" checked={checks[i]} disabled={!!review} onChange={() => setChecks(checks.map((v, j) => (j === i ? !v : v)))} className="mt-0.5 size-4 shrink-0 accent-primary" />
+                    <input
+                      type="checkbox"
+                      checked={checks[i]}
+                      disabled={!!review}
+                      onChange={() => setChecks(checks.map((v, j) => (j === i ? !v : v)))}
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                    />
                     <span className={cn(checks[i] && "line-through")}>{c}</span>
                   </label>
                 </li>

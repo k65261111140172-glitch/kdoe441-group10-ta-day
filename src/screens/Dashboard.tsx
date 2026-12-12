@@ -3,8 +3,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { useState } from "react"
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart } from "recharts"
 import { FactChip, HypoBadge, OptionCard, QualityIcon } from "@/components/bits"
-import { NextButton, StepShell } from "@/components/StepShell"
-import { Button } from "@/components/ui/button"
+import { NextButton, StepShell, Task } from "@/components/StepShell"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { PLAN } from "@/content/company"
 import { HM_REPLIES } from "@/content/crisis"
@@ -58,7 +57,12 @@ function timeline(s: Session, cvs: CV[], o: Outcome): { stage: StageKey; time: s
   if (s.sourcing) {
     const r = sourcingResult(s.sourcing.alloc)
     const met = Object.values(r.criteria).filter(Boolean).length
-    rows.push({ stage: "sourcing", time: "10:30", text: `${r.channelsUsed} kênh, ${r.qualified} ứng viên phù hợp trên ${r.candidates}.`, q: met >= 4 ? "good" : met >= 2 ? "ok" : "bad" })
+    rows.push({
+      stage: "sourcing",
+      time: "10:30",
+      text: `${r.channelsUsed} kênh, ${r.qualified} ứng viên phù hợp trên ${r.candidates}.`,
+      q: met >= 4 ? "good" : met >= 2 ? "ok" : "bad",
+    })
   }
   if (s.screening) {
     const ok = cvs.filter((c) => judgeCV(c, s.screening!.decisions[c.id]).decisionOk).length
@@ -101,25 +105,28 @@ export function Dashboard() {
 
   if (!revealed || !outcome) {
     const primary = (
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {metrics.length !== REPORT_PICK && <span className="num text-sm">Chọn đủ {REPORT_PICK} chỉ số</span>}
-        <Button
-          disabled={metrics.length !== REPORT_PICK}
-          onClick={() => {
-            update({ report: { metrics } })
-            setRevealed(true)
-            window.scrollTo({ top: 0, behavior: "smooth" })
-          }}
-          data-submit
-        >
-          Gửi báo cáo cuối ngày
-        </Button>
-      </div>
+      <NextButton
+        label="Gửi báo cáo cuối ngày"
+        arrow={false}
+        disabled={metrics.length !== REPORT_PICK}
+        reason={`Chọn đủ ${REPORT_PICK} chỉ số (còn ${REPORT_PICK - metrics.length})`}
+        onClick={() => {
+          update({ report: { metrics } })
+          setRevealed(true)
+          window.scrollTo({ top: 0, behavior: "smooth" })
+        }}
+        data-submit
+      />
+    )
+    const task = (
+      <Task n={`Bước 1/2, đã chọn ${metrics.length}/${REPORT_PICK}`} done={metrics.length === REPORT_PICK}>
+        Chọn {REPORT_PICK} con số anh Quân cần nhất.
+      </Task>
     )
     return (
-      <StepShell stage="dashboard" primary={primary}>
+      <StepShell stage="dashboard" task={task} primary={primary}>
         <p className="mb-3 font-medium">Anh Quân, TA Lead: “Gửi anh 2 con số quan trọng nhất của hôm nay.”</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 rounded-md border border-transparent p-1 sm:grid-cols-2" data-next-action={metrics.length < REPORT_PICK && !review ? "" : undefined}>
           {REPORT_METRICS.map((m) => (
             <OptionCard key={m.id} multi selected={metrics.includes(m.id)} disabled={!metrics.includes(m.id) && metrics.length >= REPORT_PICK} onToggle={() => toggle(m.id)}>
               {m.label}
@@ -157,14 +164,20 @@ export function Dashboard() {
   ]
 
   return (
-    <StepShell stage="dashboard" primary={<NextButton label="Sang phần Suy ngẫm" onClick={next} />} wide>
+    <StepShell
+      stage="dashboard"
+      task={<Task n="Bước 2/2">Đọc 4 chỉ số và dòng thời gian (bấm từng dòng để so với TA có kinh nghiệm), rồi sang Suy ngẫm.</Task>}
+      primary={<NextButton label="Sang phần Suy ngẫm" onClick={next} />}
+      wide
+    >
       <p className="mb-3">
-        {goodReport ? "Báo cáo đúng trọng tâm: đây là những con số TA Lead quan tâm." : "Một số chỉ số bạn chọn chỉ cho đẹp, không cho biết đã tuyển được ai."} <HypoBadge>Số liệu giả định</HypoBadge>
+        {goodReport ? "Báo cáo đúng trọng tâm: đây là những con số TA Lead quan tâm." : "Một số chỉ số bạn chọn chỉ cho đẹp, không cho biết đã tuyển được ai."}{" "}
+        <HypoBadge>Số liệu giả định</HypoBadge>
       </p>
 
-      <dl className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((r) => (
-          <div key={r.label} className="rounded-lg border bg-card px-4 py-3">
+          <div key={r.label} className={cn("rounded-lg border px-4 py-3", r.ok ? "bg-card" : "border-accent-200 bg-accent-50 text-accent-800")} data-kpi={r.ok ? "ok" : "miss"}>
             <dt className="text-sm font-medium">{r.label}</dt>
             <dd className="num mt-0.5 text-2xl font-semibold">{r.value}</dd>
             <dd className="flex items-center gap-1.5 text-[13px]">
@@ -175,7 +188,7 @@ export function Dashboard() {
         ))}
       </dl>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section aria-labelledby="tl-h">
           <h2 id="tl-h" className="mb-2 text-base">
             Dòng thời gian quyết định
@@ -186,7 +199,13 @@ export function Dashboard() {
               const isOpen = open === r.stage
               return (
                 <li key={r.stage}>
-                  <button type="button" onClick={() => setOpen(isOpen ? null : r.stage)} aria-expanded={isOpen} className="flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-hover" data-timeline={r.stage}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(isOpen ? null : r.stage)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-hover"
+                    data-timeline={r.stage}
+                  >
                     <span className="num w-11 shrink-0 pt-px text-sm font-semibold">{r.time}</span>
                     <QualityIcon q={r.q} className="mt-0.5 size-4" />
                     <span className="min-w-0 flex-1 text-sm leading-snug">
@@ -196,7 +215,13 @@ export function Dashboard() {
                   </button>
                   <AnimatePresence initial={false}>
                     {isOpen && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: "easeOut" }} className="overflow-hidden">
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                        className="overflow-hidden"
+                      >
                         <p className="ml-[4.75rem] mr-4 border-l-2 border-primary pb-3 pl-3 text-sm">
                           <span className="font-semibold">So với TA có kinh nghiệm: </span>
                           {EXPERT_NOTE[r.stage]}
@@ -214,7 +239,7 @@ export function Dashboard() {
           <h2 id="comp-h" className="mb-2 text-base">
             Năng lực qua các lựa chọn
           </h2>
-          <ChartContainer config={chartConfig} className="mx-auto aspect-square max-h-[230px] w-full">
+          <ChartContainer config={chartConfig} className="mx-auto aspect-square max-h-[190px] w-full">
             <RadarChart data={radarData} outerRadius={narrow ? "52%" : "68%"}>
               <ChartTooltip content={<ChartTooltipContent />} />
               <PolarGrid stroke="var(--border)" />
@@ -245,7 +270,13 @@ export function Dashboard() {
         </section>
       </div>
 
-      <button type="button" onClick={() => setMore(!more)} aria-expanded={more} aria-controls="dash-more" className="mt-5 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary hover:underline">
+      <button
+        type="button"
+        onClick={() => setMore(!more)}
+        aria-expanded={more}
+        aria-controls="dash-more"
+        className="mt-5 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary hover:underline"
+      >
         {more ? "Thu gọn" : "Xem thêm: phễu tuyển dụng và tưởng rằng, thực tế"}
         <ChevronDown className={cn("size-4 transition-transform duration-150", more && "rotate-180")} aria-hidden />
       </button>
@@ -258,9 +289,15 @@ export function Dashboard() {
             <table className="num w-full rounded-lg border bg-card text-left text-sm">
               <thead className="border-b bg-subtle">
                 <tr>
-                  <th scope="col" className="px-4 py-2 font-medium">Vòng</th>
-                  <th scope="col" className="px-4 py-2 text-right font-medium">Số người</th>
-                  <th scope="col" className="px-4 py-2 text-right font-medium">Đi tiếp</th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Vòng
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                    Số người
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                    Đi tiếp
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -268,7 +305,9 @@ export function Dashboard() {
                   const prev = outcome.funnel[i - 1]?.value
                   return (
                     <tr key={f.stage}>
-                      <th scope="row" className="px-4 py-1.5 font-medium">{f.stage}</th>
+                      <th scope="row" className="px-4 py-1.5 font-medium">
+                        {f.stage}
+                      </th>
                       <td className="px-4 py-1.5 text-right">{f.value}</td>
                       <td className="px-4 py-1.5 text-right">{i > 0 && prev ? `${Math.round((f.value / prev) * 100)}%` : ""}</td>
                     </tr>
