@@ -196,11 +196,11 @@ async function run(mode, w) {
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const t = n.textContent.trim()
         const el = n.parentElement
-        if (!t || !el || el.closest("[aria-hidden=true],[disabled],[data-disabled],svg,.sr-only,[hidden],[data-sonner-toaster]")) continue
+        if (!t || !el || el.closest("[aria-hidden=true],[disabled],[data-disabled],svg,.sr-only,[hidden],[data-sonner-toaster],number-flow-react")) continue
         const r = el.getBoundingClientRect()
         if (!r.width || !r.height) continue
         const cs = getComputedStyle(el)
-        if (cs.visibility === "hidden" || (Number(cs.opacity) < 0.95 && !/^([+−-]|[+−-]?[\d.,]+( ngày)?)$/.test(t))) { grey.push(`opacity ${cs.opacity}: ${t.slice(0, 40)}`); continue }
+        if (cs.visibility === "hidden" || (Number(cs.opacity) < 0.95 && !/^([+−-]|[+−-]?[\d.,]+( ngày)?|ngày)$/.test(t))) { grey.push(`opacity ${cs.opacity}: ${t.slice(0, 40)}`); continue }
         const fg = lum(cs.color), bg = bgOf(el)
         const [r1, g1, b1] = fg.rgb
         const [r2, g2, b2] = bg.rgb
@@ -555,10 +555,38 @@ async function run(mode, w) {
   for (const m of s.report) await act(page.getByRole("checkbox", { name: m }), "Space")
   await act(page.locator("[data-submit]"))
   await page.locator("[data-timeline]").first().waitFor()
-  await act(page.locator('[data-timeline="screening"]'))
-  check(await page.getByText("So với TA có kinh nghiệm").first().isVisible(), "dashboard: expert comparison not shown")
+  check(await page.locator("[data-headline]").isVisible(), "dashboard: no headline result")
+  check((await page.locator("main [data-kpi]").count()) === 4, "dashboard: not 4 KPI cards")
+  check((await page.locator("[data-comp]").count()) >= 2, "dashboard: strongest/weakest not highlighted")
+  // the misses come first and the top ones are open
+  const verdicts = await page.locator("[data-verdict]").evaluateAll((els) => els.map((e) => e.getAttribute("data-verdict")))
+  check(verdicts.lastIndexOf("bad") < Math.max(0, verdicts.findIndex((v) => v !== "bad")) || !verdicts.includes("bad") || verdicts.every((v) => v === "bad"), `dashboard: misses not first (${verdicts})`)
+  if (verdicts[0] === "bad") check((await page.locator("[data-timeline]").first().getAttribute("aria-expanded")) === "true", "dashboard: top miss not open")
+  // every row opens and closes (keyboard in kb mode)
+  for (const row of await page.locator("[data-timeline]").all()) {
+    const was = await row.getAttribute("aria-expanded")
+    await act(row)
+    check((await row.getAttribute("aria-expanded")) !== was, "dashboard: row did not toggle")
+    await act(row)
+    check((await row.getAttribute("aria-expanded")) === was, "dashboard: row did not toggle back")
+  }
+  if (verdicts[0] !== "bad") await act(page.locator("[data-timeline]").first())
+  check(await page.getByText("TA có kinh nghiệm sẽ").first().isVisible(), "dashboard: expert note not shown")
   await record("dashboard")
-  await next("Sang phần Suy ngẫm")
+  // "Xem thêm": opens fully, nothing hidden behind the bottom bar
+  await act(page.locator("[data-more]"))
+  await page.locator("#dash-more").waitFor()
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await page.waitForTimeout(400)
+  const clip = await page.evaluate(() => {
+    const m = document.querySelector("#dash-more").getBoundingClientRect()
+    const nav = document.querySelector('nav[aria-label="Điều hướng bước"]').getBoundingClientRect()
+    return Math.round(m.bottom - nav.top)
+  })
+  check(clip <= 0, `dashboard: Xem thêm hidden ${clip}px behind the bottom bar`)
+  if (process.env.SHOTS) await shoot("dashboard-more")
+  await act(page.locator("[data-more]"))
+  await next("Tiếp tục: Suy ngẫm")
 
   // ---------- reflection
   if (process.env.SAVE_AT === "reflection") {

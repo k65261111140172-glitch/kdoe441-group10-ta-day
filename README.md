@@ -17,7 +17,7 @@ Non-commercial student project. All people and companies in the game are fiction
 | 4 Phone screen | 14:00 | A call screen: ask 3 of 6 questions (6 types), one at a time, to check a CV claim; 3 live meters |
 | 5 Crisis | 15:45 | A dialog with an optional 90 s timer: a candidate cancels, the Hiring Manager says "just hire faster" |
 | 6 Offer | 17:00 | Compose the offer email from blocks against a competing offer and send it, then a respectful rejection and the data choice |
-| 7 Dashboard | 17:45 | KPIs, a decision timeline compared with an experienced TA, 11-competency radar, Myth vs Reality |
+| 7 Dashboard | 17:45 | One-line result, 4 KPI cards vs target, "Quyết định của bạn" (misses first, with what an experienced TA would do), competency bars, funnel and Myth vs Reality under "Xem thêm" |
 | Reflection | 18:00 | 3 reflection questions and a 30-day plan (action 1: reach out to a TA) |
 | Post-test | — | The same 5 questions, 2 ratings and a comment; pre vs post |
 

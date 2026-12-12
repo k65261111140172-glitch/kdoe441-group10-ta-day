@@ -1,5 +1,28 @@
 # Change log
 
+## v1.6 – báo cáo cuối ngày, 2026-12-12
+
+### Một câu kết quả ở trên cùng
+- Câu kết quả chữ to, tạo từ chính lượt chơi: "Bạn tuyển được 3/4 vị trí trong 14 ngày. Mạnh nhất: sàng lọc. Cần luyện: giao tiếp." Bên cạnh vẫn có nhãn "Số liệu giả định".
+- Bỏ câu phụ "Báo cáo đúng trọng tâm…"; hướng dẫn còn một dòng ngắn: "Xem kết quả và mở dòng cần xem lại."
+
+### 4 chỉ số gọn hơn
+- Mỗi thẻ có giá trị (đếm lên một lần), mục tiêu, thanh nhỏ so giá trị với mục tiêu (vạch đen là mốc mục tiêu) và trạng thái có biểu tượng kèm chữ Đạt hoặc Chưa đạt.
+- Chỉ thẻ chưa đạt có nền amber; thẻ đạt giữ nền trắng với dấu check teal. Số thập phân dùng dấu phẩy (4,5/5).
+
+### "Quyết định của bạn" thay cho dòng thời gian
+- 6 dòng từ 09:00 đến 17:00, mỗi dòng có đánh giá đúng với lựa chọn thật: Tốt (check teal), Tạm được (gạch ngang), Cần xem lại (cảnh báo amber), kèm một câu hậu quả, ví dụ "Chưa hỏi band, đến bước offer mới biết khung lương".
+- Dòng "Cần xem lại" lên đầu, xếp theo mức tốn kém (offer và intake trước). 2 dòng quan trọng nhất mở sẵn với "TA có kinh nghiệm sẽ…"; các dòng khác đóng, bấm hoặc dùng bàn phím để mở.
+
+### Năng lực dạng thanh ngang
+- Thay biểu đồ radar 11 trục tiếng Anh bằng danh sách thanh ngang tên tiếng Việt ngắn (Tìm nguồn ứng viên, Sàng lọc, …, Kỷ luật & thời gian), có số %. Mạnh nhất màu teal, 1–2 năng lực yếu nhất màu amber. Tên tiếng Anh đầy đủ hiện khi rê chuột hoặc focus.
+
+### Khác
+- Phễu tuyển dụng và "Tưởng rằng và thực tế" gom vào mục "Xem thêm", đóng sẵn; mở ra thì cuộn tới và hiện đủ, không bị thanh dưới che.
+- Nút chính đổi thành "Tiếp tục: Suy ngẫm", đúng với bước tiếp theo. Câu hướng dẫn không còn nhắc tên bước sau, nên khi xem lại thì nút "Tiếp tục" chỉ đúng nơi bạn đang chơi dở.
+- Cả màn hình vừa 1366×768 không cần cuộn (cả lượt chơi tốt nhất lẫn kém nhất).
+- Bài chơi thử tự động kiểm tra: có câu kết quả, 4 thẻ chỉ số, dòng cần xem lại đứng đầu và mở sẵn, mọi dòng mở và đóng được bằng bàn phím, "Xem thêm" không bị che.
+
 ## v1.4 – góp ý nội bộ của nhóm, 2026-12-12
 
 ### Sửa lỗi nút "Làm bài kiểm tra sau"

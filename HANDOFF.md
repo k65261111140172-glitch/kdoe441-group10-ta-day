@@ -28,6 +28,7 @@ You can edit everything directly on GitHub (pencil icon → Commit changes). The
 | Change log page | `CHANGELOG.md` |
 | Sourcing: the 80 sample profiles searched by the Boolean box | `src/content/profiles.ts` |
 | Dashboard: “So với TA có kinh nghiệm” notes in the decision timeline | `src/content/timeline.ts` |
+| Dashboard: Vietnamese competency names and the one-line consequence for each decision | `COMP_VI` and `decisions()` in `src/screens/Dashboard.tsx` |
 | Wait times (typing: clamp(900, 35 ms × characters, 2500) ms, call connect) | `src/lib/timing.ts` (`DELAY_SCALE`) |
 | **Sound**: music and effect volumes, ducking, fades, generated fallbacks | `src/lib/sound.ts` |
 | Sound files and their licences (rebuild with `node scripts/build-audio.mjs`) | `public/sfx/`, `public/music/`, `public/SOURCES.md`; credits list in `src/pages/Pages.tsx` (`AUDIO_CREDITS`) |
