@@ -15,7 +15,7 @@ export interface IntakeQuestion {
 }
 
 export const INTAKE_OPENING = [
-  "Chào em, chị Chi Lan đây 👋 Chị cần gấp 1 bạn Import-Export Executive.",
+  "Chào em, chị Chi Lan đây. Chị cần gấp 1 bạn Import-Export Executive.",
   "JD cũ chị gửi trong file rồi. Chị có 30 phút trước giờ họp, em hỏi đi.",
 ]
 
@@ -24,7 +24,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     id: "start",
     ask: "Chị cần người mới bắt đầu làm việc muộn nhất là khi nào, và vì sao ạ?",
     reply: [
-      "Câu này quan trọng đấy! Bạn hiện tại nghỉ sau 1 tháng nữa, chị cần người mới vào kịp để bàn giao.",
+      "Câu này quan trọng đấy. Bạn hiện tại nghỉ sau 1 tháng nữa, chị cần người mới vào kịp để bàn giao.",
       "Nên bạn mới phải nhận việc trong vòng 30 ngày. Ai đang đi làm mà phải báo trước lâu hơn thì chị chịu.",
     ],
     quality: "good",
@@ -79,7 +79,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   {
     id: "where",
     ask: "Chị thấy em nên đăng tin ở kênh nào ạ?",
-    reply: ["Ơ, cái này em là TA mà, em tư vấn cho chị chứ 😅"],
+    reply: ["Ơ, cái này em là TA mà, em tư vấn cho chị chứ."],
     quality: "bad",
     why: "Chọn kênh là việc của TA — hỏi câu này làm Hiring Manager kém tin bạn.",
     comp: { hmPartner: -1 },
@@ -90,8 +90,8 @@ export const INTAKE_PICK = 3
 
 /** Shown when the player missed a key question — the information arrives late. */
 export const INTAKE_LATE: Record<"start" | "jdChange", string> = {
-  start: "13:30 — Chị Chi Lan nhắn bổ sung: “À chị quên, bạn mới phải nhận việc trong 30 ngày nhé!” (bạn biết muộn → phải lọc lại hồ sơ, +2 ngày lead time)",
+  start: "13:30 — Chị Chi Lan nhắn bổ sung: “À chị quên, bạn mới phải nhận việc trong 30 ngày nhé.” (bạn biết muộn → phải lọc lại hồ sơ, +2 ngày lead time)",
   jdChange: "13:30 — Chị Chi Lan nhắn bổ sung: “Excel Pivot/VLOOKUP giờ là bắt buộc nhé em.” (JD thay đổi muộn → +2 ngày lead time)",
 }
 
-export const INTAKE_CLOSING = "Ok em, chị đi họp đây. Có gì nhắn chị nhé!"
+export const INTAKE_CLOSING = "Ok em, chị đi họp đây. Có gì nhắn chị nhé."

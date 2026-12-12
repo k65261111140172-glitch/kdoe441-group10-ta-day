@@ -38,9 +38,6 @@ export const BUZZWORDS = [
   "passionate", "result-oriented", "agile", "game-changer", "visionary",
 ]
 
-/** The claim checked later in the phone screen (appears in every internship). */
-export const CLAIM = "Phụ trách toàn bộ chứng từ cho 50+ lô hàng mỗi tháng"
-
 export type Archetype = "polished" | "buzzword" | "plain" | "gap" | "senior" | "lowEnglish"
 
 export interface ArchetypeDef {

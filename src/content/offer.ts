@@ -67,7 +67,7 @@ export const REJECTION_TEMPLATES: (Option & { body: string })[] = [
     id: "respectful",
     label: "Cảm ơn, nêu kết quả rõ ràng, một góp ý cụ thể, hỏi ý kiến lưu hồ sơ",
     body:
-      "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn. Nếu bạn đồng ý, chúng tôi muốn giữ hồ sơ của bạn cho các vị trí phù hợp sau này — bạn chỉ cần trả lời email này. Nếu không, hồ sơ sẽ được xóa. Chúc bạn thành công!",
+      "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn. Nếu bạn đồng ý, chúng tôi muốn giữ hồ sơ của bạn cho các vị trí phù hợp sau này — bạn chỉ cần trả lời email này. Nếu không, hồ sơ sẽ được xóa. Chúc bạn thành công.",
     why: "Tôn trọng, minh bạch, có góp ý cụ thể và xin đồng ý trước khi lưu dữ liệu.",
     quality: "good",
     comp: { branding: 3, comms: 2, law: 1 },

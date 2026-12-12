@@ -1,26 +1,63 @@
-import { Mic, MicOff, PhoneCall, Quote, Volume2 } from "lucide-react"
+import { PhoneCall } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
-import { OptionCard, PersonAvatar } from "@/components/bits"
-import { FeedbackPanel, StepShell, scrollToFeedback } from "@/components/StepShell"
+import { HypoBadge, OptionCard, PersonAvatar, QualityIcon, SectionTitle } from "@/components/bits"
+import { FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
-import { MUST_HAVES } from "@/content/company"
-import { MUST_REVEAL, PHONE_DECISIONS, PHONE_DECISIONS_FAIL, PHONE_INTRO, PHONE_PICK, PHONE_QUESTIONS } from "@/content/phone"
-import { CLAIM } from "@/content/screening"
+import { BAND, MUST_HAVES } from "@/content/company"
+import {
+  MUST_REVEAL,
+  PHONE_DECISIONS_FAIL,
+  PHONE_INTRO,
+  PHONE_PICK,
+  PHONE_TYPES,
+  phoneDecisions,
+  questionOrder,
+  scriptFor,
+  type PhoneScript,
+  type PhoneType,
+} from "@/content/phone"
+import type { MustKey } from "@/content/company"
+import type { CV } from "@/game/cvgen"
 import { isQualified, phoneCandidate } from "@/game/engine"
 import { useGame } from "@/game/store"
 import { cn } from "@/lib/utils"
 
-type Line = { from: "me" | "cand"; text: string; id: string }
+type Line = { from: "me" | "cand"; text: string; id: string; reveal?: boolean }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** The candidate's reply; a candidate who misses a must-have gives it away where the question touches it. */
+function replyFor(script: PhoneScript, type: PhoneType, miss?: MustKey): { text: string; reveals: boolean } {
+  if (miss === "start" && type === "practical") return { text: `Em mong khoảng 20 triệu gross. ${MUST_REVEAL.start}`, reveals: true }
+  if (miss === "excel" && (type === "skill" || type === "behavioural") && script.id === "excel") return { text: MUST_REVEAL.excel, reveals: true }
+  if (miss === "english" && type === "skill" && script.id === "english") return { text: MUST_REVEAL.english, reveals: true }
+  return { text: script.questions[type].reply, reveals: false }
+}
+
+function buildLines(script: PhoneScript, asked: PhoneType[], miss: MustKey | undefined, complete: boolean): Line[] {
+  const out: Line[] = [{ from: "cand", text: PHONE_INTRO, id: "intro" }]
+  let revealed = false
+  for (const t of asked) {
+    const r = replyFor(script, t, miss)
+    revealed ||= r.reveals
+    out.push({ from: "me", text: script.questions[t].ask, id: `q-${t}` }, { from: "cand", text: r.text, id: `a-${t}`, reveal: r.reveals })
+  }
+  if (complete && miss && !revealed) out.push({ from: "cand", text: MUST_REVEAL[miss], id: "reveal", reveal: true })
+  return out
+}
 
 export function Phone() {
   const { session, cvs, update, next, setClockExtra } = useGame()
   const { cv, fallback } = phoneCandidate(cvs, session!)
+  const script = scriptFor(session!.testerCode)
+  const order = questionOrder(session!.testerCode)
   const saved = session?.phone
   const failing = !isQualified(cv)
-  const [asked, setAsked] = useState<string[]>(saved?.asked ?? [])
-  const [lines, setLines] = useState<Line[]>(() => (saved ? replay(saved.asked, cv.misses[0], failing) : [{ from: "cand", text: PHONE_INTRO[0], id: "intro" }]))
+  const miss = failing ? cv.misses[0] : undefined
+  const cvHasClaim = cv.experience.some((e) => e.bullets.includes(script.cvBullet))
+
+  const [asked, setAsked] = useState<PhoneType[]>((saved?.asked as PhoneType[]) ?? [])
+  const [lines, setLines] = useState<Line[]>(() => buildLines(script, (saved?.asked as PhoneType[]) ?? [], miss, !!saved))
   const [typing, setTyping] = useState(false)
   const [decision, setDecision] = useState(saved?.decision ?? "")
   const [submitted, setSubmitted] = useState(!!saved)
@@ -36,25 +73,23 @@ export function Phone() {
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" })
   }, [lines, typing])
-  useEffect(() => setClockExtra(asked.length * 5), [asked.length, setClockExtra])
+  useEffect(() => {
+    setClockExtra(asked.length * 5)
+  }, [asked.length, setClockExtra])
 
-  const ask = async (id: string) => {
-    if (typing || asked.includes(id) || asked.length >= PHONE_PICK) return
-    const q = PHONE_QUESTIONS.find((x) => x.id === id)!
-    const nextAsked = [...asked, id]
+  const ask = async (t: PhoneType) => {
+    if (typing || submitted || asked.includes(t) || asked.length >= PHONE_PICK) return
+    const nextAsked = [...asked, t]
     setAsked(nextAsked)
-    setLines((l) => [...l, { from: "me", text: q.label, id: `q-${id}` }])
+    setLines((l) => [...l, { from: "me", text: script.questions[t].ask, id: `q-${t}` }])
     setTyping(true)
-    await wait(900)
-    setLines((l) => [...l, { from: "cand", text: answerFor(q.id, q.answer, cv.misses), id: `a-${id}` }])
-    if (nextAsked.length === PHONE_PICK && failing && !(cv.misses[0] === "excel" && nextAsked.includes("excel"))) {
-      await wait(800)
-      setLines((l) => [...l, { from: "cand", text: MUST_REVEAL[cv.misses[0]], id: "reveal" }])
-    }
+    await wait(550)
+    const all = buildLines(script, nextAsked, miss, nextAsked.length === PHONE_PICK)
+    setLines(all)
     setTyping(false)
   }
 
-  const decisions = failing ? PHONE_DECISIONS_FAIL : PHONE_DECISIONS
+  const decisions = failing ? PHONE_DECISIONS_FAIL : phoneDecisions(script)
   const chosen = decisions.find((d) => d.id === decision)
   const submit = () => {
     update({ phone: { candidateId: cv.id, asked, decision } })
@@ -62,62 +97,87 @@ export function Phone() {
     scrollToFeedback()
   }
 
-  const asideCv = (
-    <div className="rounded-xl border bg-card p-4 shadow-soft">
-      <h2 className="mb-2 text-sm font-semibold">Trích CV · {cv.name}</h2>
+  const verified = asked.includes("behavioural") || asked.includes("skill")
+  const learned = learnedItems(script, asked, cv, miss, verified, cvHasClaim)
+
+  const primary = submitted ? (
+    <NextButton label="Sang bước Sự cố" onClick={next} />
+  ) : callDone ? (
+    <Button disabled={!decision} onClick={submit}>
+      Lưu ghi chú phone screen
+    </Button>
+  ) : (
+    <span className="text-sm text-muted-foreground">Hỏi đủ {PHONE_PICK} câu để kết thúc cuộc gọi</span>
+  )
+
+  const aside = (
+    <section className="rounded-lg border bg-card p-4">
+      <h2 className="mb-2 text-base font-semibold">Trích CV · {cv.name}</h2>
       <dl className="space-y-1 text-sm">
-        <div><dt className="inline text-muted-foreground">Tiếng Anh: </dt><dd className="inline">{cv.english}</dd></div>
-        <div><dt className="inline text-muted-foreground">Nhận việc: </dt><dd className="inline">{cv.availability}</dd></div>
-        <div><dt className="inline text-muted-foreground">Kỹ năng: </dt><dd className="inline">{cv.skills.join(", ")}</dd></div>
-      </dl>
-      <div className="mt-3 rounded-lg border border-highlight/40 bg-highlight-soft/60 p-3">
-        <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-highlight-foreground">
-          <Quote className="size-3.5" /> Claim cần kiểm chứng
+        <div>
+          <dt className="inline text-muted-foreground">Tiếng Anh: </dt>
+          <dd className="inline">{cv.english}</dd>
         </div>
-        <p className="text-[15px] font-medium">“{CLAIM}”</p>
-        <p className="mt-1 text-xs text-muted-foreground">Trong một kỳ thực tập 3–4 tháng.</p>
-      </div>
-    </div>
+        <div>
+          <dt className="inline text-muted-foreground">Nhận việc: </dt>
+          <dd className="inline">{cv.availability}</dd>
+        </div>
+        <div>
+          <dt className="inline text-muted-foreground">Kỹ năng: </dt>
+          <dd className="inline">{cv.skills.join(", ")}</dd>
+        </div>
+      </dl>
+      <HypoBadge className="mt-3">Ứng viên và lời thoại là giả định</HypoBadge>
+    </section>
   )
 
   return (
-    <StepShell stage="phone" aside={asideCv}>
+    <StepShell stage="phone" aside={aside} primary={primary} asideFirst={false}>
       {fallback && (
-        <p className="mb-4 rounded-lg bg-highlight-soft/70 p-3 text-sm text-highlight-foreground">
+        <p className="mb-4 rounded-md border border-accent-200 bg-accent-50 p-3 text-sm text-accent-700" role="note">
           Bạn chưa shortlist ai, nên anh Quân (TA Lead) lấy một hồ sơ đạt chuẩn từ pipeline để bạn gọi.
         </p>
       )}
-      <div className="overflow-hidden rounded-xl border bg-card shadow-lifted">
-        <div className="relative flex flex-col items-center gap-2 bg-gradient-to-br from-teal-800 via-teal-700 to-teal-600 px-4 py-6 text-white">
-          <motion.div
-            animate={submitted ? {} : { scale: [1, 1.06, 1] }}
-            transition={{ repeat: Infinity, duration: 2.4 }}
-            className="rounded-full p-1 ring-4 ring-white/20"
-          >
-            <PersonAvatar seed={`${cv.name} - Candidate`} bg="amber" name={cv.name} size={72} />
-          </motion.div>
-          <div className="text-lg font-semibold">{cv.name}</div>
-          <div className="num flex items-center gap-1.5 text-sm text-teal-100">
-            <PhoneCall className="size-4" /> {submitted ? "Đã kết thúc" : "Đang gọi"} · {fmt(seconds)}
+
+      <div className="mb-5 border-l-2 border-primary pl-3">
+        <div className="text-sm font-medium text-muted-foreground">Claim cần kiểm chứng trên CV của {cv.name}</div>
+        <p className="text-lg font-medium leading-snug">“{cvHasClaim ? script.claim : "Excel: Pivot Table, VLOOKUP"}”</p>
+        <p className="text-sm text-muted-foreground">
+          {cvHasClaim ? "Claim là câu ứng viên tự viết về mình. Một kỳ thực tập chỉ kéo dài 3–4 tháng." : "CV không ghi rõ kỹ năng này; bạn cần hỏi lại."}
+        </p>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border bg-card shadow-pop">
+        <div className="flex items-center gap-3 bg-brand-800 px-4 py-3 text-white">
+          <PersonAvatar seed={`${cv.name} - Candidate`} bg="amber" name={cv.name} size={44} />
+          <div className="min-w-0">
+            <div className="font-semibold">{cv.name}</div>
+            <div className="num flex items-center gap-1.5 text-sm text-brand-100">
+              <PhoneCall className="size-3.5" aria-hidden /> {submitted || callDone ? "Đã kết thúc" : "Đang gọi"} · {fmt(seconds)}
+            </div>
           </div>
-          <div className="mt-1 flex gap-3" aria-hidden>
-            <span className="flex size-10 items-center justify-center rounded-full bg-white/15"><Mic className="size-4" /></span>
-            <span className="flex size-10 items-center justify-center rounded-full bg-white/15"><Volume2 className="size-4" /></span>
-            <span className="flex size-10 items-center justify-center rounded-full bg-white/15"><MicOff className="size-4 opacity-50" /></span>
-          </div>
+          <span className="num ml-auto text-sm text-brand-100">
+            Câu {Math.min(asked.length, PHONE_PICK)}/{PHONE_PICK}
+          </span>
         </div>
-        <div ref={scroller} className="h-[260px] space-y-2 overflow-y-auto bg-stone-50 px-3 py-4 sm:px-5" aria-live="polite" aria-label="Lời thoại cuộc gọi">
+        <div ref={scroller} className="h-[280px] space-y-2 overflow-y-auto bg-subtle px-3 py-4 sm:px-5" aria-live="polite" aria-label="Lời thoại cuộc gọi">
           <AnimatePresence initial={false}>
             {lines.map((l) => (
-              <motion.div key={l.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cn("flex", l.from === "me" && "justify-end")}>
+              <motion.div
+                key={l.id}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
+                className={cn("flex", l.from === "me" && "justify-end")}
+              >
                 <div
                   className={cn(
-                    "max-w-[85%] rounded-2xl px-3.5 py-2 text-[15px] leading-snug shadow-soft",
-                    l.from === "me" ? "rounded-br-md bg-primary text-white" : "rounded-bl-md bg-white ring-1 ring-stone-200",
-                    l.id === "reveal" && "ring-2 ring-highlight",
+                    "max-w-[85%] rounded-lg px-3.5 py-2 leading-snug",
+                    l.from === "me" ? "bg-primary text-primary-foreground" : "border bg-card",
+                    l.reveal && "border-accent-300 bg-accent-50",
                   )}
                 >
-                  <span className="mb-0.5 block text-[11px] opacity-70">{l.from === "me" ? "Bạn" : cv.name}</span>
+                  <span className="mb-0.5 block text-xs opacity-80">{l.from === "me" ? "Bạn" : cv.name}</span>
                   {l.text}
                 </div>
               </motion.div>
@@ -129,38 +189,58 @@ export function Phone() {
             )}
           </AnimatePresence>
         </div>
-        <div className="border-t bg-white p-3 sm:p-4">
-          <div className="mb-2 flex justify-between text-sm">
-            <span className="font-medium">Câu hỏi follow-up</span>
-            <span className="num text-muted-foreground">{Math.min(asked.length, PHONE_PICK)}/{PHONE_PICK} đã hỏi</span>
-          </div>
-          <div className="grid gap-2">
-            {PHONE_QUESTIONS.map((q) => {
-              const isAsked = asked.includes(q.id)
-              const locked = !isAsked && asked.length >= PHONE_PICK
-              return (
-                <OptionCard
-                  key={q.id}
-                  multi
-                  selected={isAsked}
-                  disabled={isAsked || locked || typing || submitted}
-                  onToggle={() => ask(q.id)}
-                  result={submitted ? q.quality : undefined}
-                  why={q.why}
-                  className={cn(locked && !submitted && "opacity-50")}
-                >
-                  {q.label}
-                </OptionCard>
-              )
-            })}
-          </div>
-        </div>
       </div>
 
-      {callDone && (
-        <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-6 rounded-xl border bg-card p-4 shadow-soft sm:p-5">
-          <h2 className="mb-3 text-lg">Kết thúc cuộc gọi — bước tiếp theo?</h2>
-          <div className="grid gap-2" role="radiogroup">
+      <section className="mt-6" aria-labelledby="phone-q">
+        <SectionTitle aside={<span className="num">{callDone || submitted ? "Đã hỏi đủ" : `Câu ${asked.length + 1}/${PHONE_PICK}`}</span>}>
+          <span id="phone-q">{callDone || submitted ? "Các câu bạn đã hỏi" : "Chọn câu hỏi tiếp theo"}</span>
+        </SectionTitle>
+        <div className="grid gap-2">
+          {order.map((t) => {
+            const type = PHONE_TYPES.find((x) => x.id === t)!
+            const isAsked = asked.includes(t)
+            const answered = isAsked && !(typing && asked[asked.length - 1] === t)
+            const locked = !isAsked && asked.length >= PHONE_PICK
+            return (
+              <OptionCard
+                key={t}
+                multi
+                selected={isAsked}
+                disabled={isAsked || locked || typing || submitted}
+                onToggle={() => ask(t)}
+                result={answered || callDone || submitted ? type.quality : undefined}
+                why={type.why}
+              >
+                <span className="block text-xs font-medium text-muted-foreground">{type.typeLabel}</span>
+                {script.questions[t].ask}
+              </OptionCard>
+            )
+          })}
+        </div>
+      </section>
+
+      {(callDone || submitted) && (
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="mt-8"
+          aria-labelledby="learned-h"
+        >
+          <SectionTitle>
+            <span id="learned-h">Bạn biết được gì sau cuộc gọi</span>
+          </SectionTitle>
+          <ul className="mb-6 divide-y rounded-lg border bg-card">
+            {learned.map((it) => (
+              <li key={it.text} className="flex gap-2.5 px-4 py-2.5">
+                <QualityIcon q={it.q} className="mt-0.5" />
+                <span>{it.text}</span>
+              </li>
+            ))}
+          </ul>
+
+          <SectionTitle>Bước tiếp theo với ứng viên</SectionTitle>
+          <div className="grid gap-2" role="radiogroup" aria-label="Bước tiếp theo">
             {decisions.map((d) => (
               <OptionCard
                 key={d.id}
@@ -174,13 +254,6 @@ export function Phone() {
               </OptionCard>
             ))}
           </div>
-          {!submitted && (
-            <div className="mt-4 flex justify-end">
-              <Button size="lg" disabled={!decision} onClick={submit}>
-                Lưu ghi chú phone screen
-              </Button>
-            </div>
-          )}
         </motion.section>
       )}
 
@@ -188,54 +261,54 @@ export function Phone() {
         <FeedbackPanel
           headline="Phone screen: kiểm chứng, không phán xét"
           output={
-            <div className="space-y-2 text-[15px]">
+            <div className="space-y-1.5">
               <p>
-                <strong>Ghi chú:</strong> {chosen?.label}
+                {failing
+                  ? `Cuộc gọi cho thấy ứng viên chưa đạt must-have “${MUST_HAVES.find((m) => m.key === miss)?.label}”. Lẽ ra điều này có thể phát hiện ngay ở bước lọc CV.`
+                  : verified
+                    ? `${script.verdictLabel}. Ghi chú của bạn đi kèm hồ sơ khi gửi Hiring Manager.`
+                    : "Bạn chưa kiểm chứng claim, nên Hiring Manager sẽ nhận một hồ sơ chưa được kiểm tra."}
               </p>
-              {failing ? (
-                <p className="text-muted-foreground">
-                  Cuộc gọi cho thấy ứng viên chưa đạt must-have “{MUST_HAVES.find((m) => m.key === cv.misses[0])?.label}”. Lẽ ra
-                  điều này có thể phát hiện ngay ở bước sàng lọc CV.
-                </p>
-              ) : (
-                <p className="text-muted-foreground">
-                  Con số “50+ lô/tháng” là của cả team; ứng viên tự làm khoảng 10 lô. Đây là phóng đại phổ biến, không phải nói dối
-                  — điều quan trọng là bạn biết con số thật.
-                </p>
-              )}
             </div>
           }
           criteria={[
-            { label: "Dùng câu hỏi hành vi để kiểm chứng con số", met: asked.includes("star") },
-            { label: "Làm rõ phạm vi “tôi làm” và “team làm”", met: asked.includes("scope") },
-            { label: "Không hỏi câu dẫn dắt", met: !asked.includes("leading") },
-            { label: "Không hỏi chuyện riêng tư không liên quan công việc", met: !asked.includes("personal"), note: asked.includes("personal") ? "Câu hỏi về hôn nhân/con cái làm giảm trải nghiệm ứng viên." : undefined },
+            { label: "Kiểm chứng claim bằng câu hỏi hành vi hoặc bài toán kỹ năng", met: verified, note: "Hai kiểu câu này cho bạn chi tiết để biết claim có thật không." },
+            {
+              label: "Dùng cả câu hỏi hành vi và bài toán kỹ năng",
+              met: asked.includes("behavioural") && asked.includes("skill"),
+              note: "Hai góc nhìn giúp chắc chắn hơn: một lần làm thật và một bài toán mới.",
+            },
+            { label: "Không hỏi câu dẫn dắt có/không", met: !asked.includes("leading") },
+            {
+              label: "Không hỏi chuyện riêng tư không liên quan công việc",
+              met: !asked.includes("personal"),
+              note: "Câu hỏi riêng tư làm ứng viên khó chịu và có thể bị coi là phân biệt đối xử.",
+            },
             { label: "Quyết định phù hợp sau cuộc gọi", met: chosen?.quality === "good" },
           ]}
           facts={["connector"]}
-          onContinue={next}
-          continueLabel="Sang 15:45 · Sự cố"
         />
       )}
     </StepShell>
   )
 }
 
+function learnedItems(script: PhoneScript, asked: PhoneType[], cv: CV, miss: MustKey | undefined, verified: boolean, cvHasClaim: boolean) {
+  const items: { q: "good" | "ok" | "bad"; text: string }[] = []
+  if (miss) items.push({ q: "bad", text: `Ứng viên chưa đạt must-have: ${MUST_HAVES.find((m) => m.key === miss)?.label}.` })
+  if (verified && cvHasClaim) items.push({ q: script.verdict === "true" ? "good" : "ok", text: `${script.verdictLabel}: ${script.learned}` })
+  else if (!verified) items.push({ q: "bad", text: "Claim chưa được kiểm chứng: bạn không hỏi câu hành vi hay bài toán kỹ năng nào." })
+  if (asked.includes("practical") && miss !== "start")
+    items.push({
+      q: "ok",
+      text: `Lương mong muốn khoảng 16 triệu gross, cao hơn khung ${BAND.min}–${BAND.max} triệu, và đang chờ một nơi khác. Cần chuẩn bị cho bước offer. Có thể đi làm ngay.`,
+    })
+  if (asked.includes("motivation")) items.push({ q: "ok", text: "Động lực: muốn dùng tiếng Anh hằng ngày và học quy trình bài bản. Tốt, nhưng không nói gì về claim." })
+  if (asked.includes("leading")) items.push({ q: "bad", text: "Câu dẫn dắt chỉ nhận về “vâng”, không có thông tin mới." })
+  if (asked.includes("personal")) items.push({ q: "bad", text: `${cv.name} khó chịu với câu hỏi riêng tư. Trải nghiệm ứng viên giảm.` })
+  return items
+}
+
 function fmt(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
-}
-
-function replay(asked: string[], miss: keyof typeof MUST_REVEAL | undefined, failing: boolean): Line[] {
-  const out: Line[] = [{ from: "cand", text: PHONE_INTRO[0], id: "intro" }]
-  for (const id of asked) {
-    const q = PHONE_QUESTIONS.find((x) => x.id === id)
-    if (!q) continue
-    out.push({ from: "me", text: q.label, id: `q-${id}` }, { from: "cand", text: answerFor(q.id, q.answer, miss ? [miss] : []), id: `a-${id}` })
-  }
-  if (failing && miss && !(miss === "excel" && asked.includes("excel"))) out.push({ from: "cand", text: MUST_REVEAL[miss], id: "reveal" })
-  return out
-}
-
-function answerFor(id: string, answer: string, misses: string[]) {
-  return id === "excel" && misses.includes("excel") ? MUST_REVEAL.excel : answer
 }

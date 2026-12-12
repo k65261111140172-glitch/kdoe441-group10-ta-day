@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef } from "react"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TopBar } from "@/components/TopBar"
-import { GameProvider, useGame } from "@/game/store"
+import type { StageKey } from "@/content/steps"
+import { GameProvider, ReviewScope, useGame } from "@/game/store"
+import { hashStage, resolveView, stageHash, useHash } from "@/lib/nav"
 import { AboutPage, AdminPage, ChangelogPage, GuidePage } from "@/pages/Pages"
 import { Crisis } from "@/screens/Crisis"
 import { Dashboard } from "@/screens/Dashboard"
@@ -16,24 +18,8 @@ import { Sourcing } from "@/screens/Sourcing"
 import { TestScreen } from "@/screens/TestScreen"
 import { Welcome } from "@/screens/Welcome"
 
-function useHash() {
-  const get = () => window.location.hash.replace(/^#\/?/, "").toLowerCase()
-  const [h, setH] = useState(get)
-  useEffect(() => {
-    const fn = () => {
-      setH(get())
-      window.scrollTo({ top: 0 })
-    }
-    window.addEventListener("hashchange", fn)
-    return () => window.removeEventListener("hashchange", fn)
-  }, [])
-  return h
-}
-
-function Game() {
-  const { session } = useGame()
-  if (!session) return <Welcome />
-  switch (session.stage) {
+function screenFor(stage: StageKey) {
+  switch (stage) {
     case "welcome":
     case "pretest":
       return <TestScreen mode="pre" key="pre" />
@@ -60,19 +46,72 @@ function Game() {
   }
 }
 
+const PAGES = ["guide", "changelog", "about", "credits", "admin"]
+const pageOf = (hash: string) => {
+  const h = hash.replace(/^#\/?/, "").toLowerCase()
+  return PAGES.includes(h) ? h : undefined
+}
+
+/**
+ * The game. The step in progress stays mounted (hidden while reviewing) so
+ * nothing typed or chosen there is lost; a completed step opens read-only
+ * inside ReviewScope. Each step has its own hash (#/intake …) so the browser
+ * Back button moves between steps.
+ */
+/** `hash` comes from Router so the page check and the step check always see the same value. */
+function Game({ hidden, hash }: { hidden: boolean; hash: string }) {
+  const { session } = useGame()
+  const lastStage = useRef<StageKey | undefined>(undefined)
+  const current = session?.stage
+  const { view, review } = current ? resolveView(hashStage(hash), current) : { view: undefined, review: false }
+
+  // Keep the URL in step with the game: canonicalise on load / invalid routes,
+  // and add a history entry whenever the player moves to a new stage.
+  useEffect(() => {
+    if (!current || hidden) return
+    const changed = lastStage.current !== undefined && lastStage.current !== current
+    lastStage.current = current
+    if (changed) {
+      if (window.location.hash !== stageHash(current)) window.location.hash = stageHash(current)
+      return
+    }
+    if (view && window.location.hash !== stageHash(view)) window.location.replace(stageHash(view))
+  }, [current, view, hidden, hash])
+
+  if (!session || !current) return hidden ? null : <Welcome />
+  return (
+    <>
+      <div hidden={hidden || review} key={current}>
+        {screenFor(current)}
+      </div>
+      {review && view && !hidden && (
+        <ReviewScope stage={view} key={`review-${view}`}>
+          {screenFor(view)}
+        </ReviewScope>
+      )}
+    </>
+  )
+}
+
 function Footer() {
   const { session, restart } = useGame()
   return (
-    <footer className="border-t bg-white/70">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-xs text-muted-foreground">
+    <footer className="border-t bg-card">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-sm text-muted-foreground">
         <span>KDOE441 · Nhóm 10 · Dự án sinh viên phi thương mại</span>
-        <a href="#guide" className="hover:text-primary hover:underline">Hướng dẫn</a>
-        <a href="#changelog" className="hover:text-primary hover:underline">Change log</a>
-        <a href="#about" className="hover:text-primary hover:underline">Giới thiệu & Ghi công</a>
+        <a href="#guide" className="hover:text-foreground hover:underline">
+          Hướng dẫn
+        </a>
+        <a href="#changelog" className="hover:text-foreground hover:underline">
+          Change log
+        </a>
+        <a href="#about" className="hover:text-foreground hover:underline">
+          Giới thiệu và ghi công
+        </a>
         {session && session.stage !== "done" && (
           <button
             type="button"
-            className="hover:text-primary hover:underline"
+            className="hover:text-foreground hover:underline"
             onClick={() => {
               if (window.confirm("Bắt đầu lại từ đầu với người chơi mới? Phiên hiện tại vẫn được lưu trên thiết bị.")) restart()
             }}
@@ -80,7 +119,7 @@ function Footer() {
             Bắt đầu lại
           </button>
         )}
-        <span className="ml-auto">Công ty, nhân vật và số liệu có nhãn “giả định” đều hư cấu.</span>
+        <span className="lg:ml-auto">Công ty, nhân vật và số liệu có nhãn “giả định” đều hư cấu.</span>
       </div>
     </footer>
   )
@@ -88,16 +127,20 @@ function Footer() {
 
 function Router() {
   const hash = useHash()
-  let page
-  if (hash === "guide") page = <GuidePage />
-  else if (hash === "changelog") page = <ChangelogPage />
-  else if (hash === "about" || hash === "credits") page = <AboutPage />
-  else if (hash === "admin") page = <AdminPage />
-  else page = <Game />
+  const page = pageOf(hash)
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [hash])
   return (
     <div className="flex min-h-dvh flex-col">
       <TopBar />
-      <main className="flex-1">{page}</main>
+      <main className="flex-1">
+        {page === "guide" && <GuidePage />}
+        {page === "changelog" && <ChangelogPage />}
+        {(page === "about" || page === "credits") && <AboutPage />}
+        {page === "admin" && <AdminPage />}
+        <Game hidden={!!page} hash={hash} />
+      </main>
       <Footer />
     </div>
   )

@@ -1,0 +1,101 @@
+/* Design tokens — the ONLY place colour, type, space, radius, shadow and
+   motion values are defined. Components read the ROLE tokens (via the
+   Tailwind theme in index.css), never raw hex values.
+   Brand ramps generated with .claude/skills/professional-web-ui/scripts/ramp.py:
+     python ramp.py "#0F766E" --name brand
+     python ramp.py "#F59E0B" --name accent
+   Accent (amber) is reserved for: the in-game clock, warnings, the ATS match badge. */
+:root {
+  /* NEUTRALS — warm grey (project palette) */
+  --gray-0: #ffffff;
+  --gray-25: #fafaf9;
+  --gray-50: #f5f5f4;
+  --gray-100: #eeece9;
+  --gray-200: #e7e5e4;
+  --gray-300: #d6d3d1;
+  --gray-400: #a8a29e;
+  --gray-450: #8f8984; /* control boundaries: >= 3:1 on page, surface and subtle */
+  --gray-500: #716b66; /* lightest grey allowed for text on white */
+  --gray-600: #57534e;
+  --gray-700: #44403c;
+  --gray-800: #292524;
+  --gray-900: #1c1917;
+
+  /* BRAND — teal #0F766E */
+  --brand-50: #e8fcf9;
+  --brand-100: #def2ef;
+  --brand-200: #b8e5df;
+  --brand-300: #79d0c6;
+  --brand-400: #58b0a7;
+  --brand-500: #369188;
+  --brand-600: #07736b; /* filled buttons, links: 5.72:1 with white */
+  --brand-700: #055a53;
+  --brand-800: #03413d;
+  --brand-900: #022b27;
+
+  /* ACCENT — amber #F59E0B (clock, warnings, ATS badge only) */
+  --accent-50: #fff5eb;
+  --accent-100: #fee9d1;
+  --accent-200: #fed29f;
+  --accent-300: #fea92d;
+  --accent-400: #d98b05;
+  --accent-500: #b07005; /* large text / icons on white: 4.07:1 */
+  --accent-600: #895704; /* text on white: 6.12:1 */
+  --accent-700: #6c4301; /* text on accent-50: 7.99:1 */
+  --accent-800: #4f3001;
+  --accent-900: #351e00;
+
+  /* SEMANTIC — muted, generated with ramp.py */
+  --success-50: #e7feeb;
+  --success-600: #017835;
+  --success-700: #015e28;
+  --warning-50: var(--accent-50);
+  --warning-600: var(--accent-600);
+  --warning-700: var(--accent-700);
+  --danger-50: #fff4f2;
+  --danger-600: #b42318;
+  --danger-700: #940401;
+
+  /* ROLES */
+  --bg-page: var(--gray-25);
+  --bg-surface: var(--gray-0);
+  --bg-subtle: var(--gray-50);
+  --bg-hover: var(--gray-100);
+  --bg-selected: var(--brand-50);
+  --border: var(--gray-200);
+  --border-strong: var(--gray-450);
+  --text: var(--gray-900);
+  --text-secondary: var(--gray-600);
+  --text-muted: var(--gray-500);
+  --text-on-brand: #ffffff;
+  --link: var(--brand-600);
+  --focus: var(--brand-500);
+
+  /* TYPE */
+  --font-body: "Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-figures: "Inter Variable", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --fs-12: 0.75rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-32: 2rem;
+  --lh-body: 1.55;
+  --lh-heading: 1.25;
+
+  /* SHAPE & ELEVATION — shadows only for floating layers */
+  --r-sm: 6px; /* controls */
+  --r-md: 8px; /* controls, small containers */
+  --r-lg: 12px; /* containers */
+  --elev-pop: 0 4px 16px rgb(28 25 23 / 0.08), 0 1px 3px rgb(28 25 23 / 0.06);
+  --elev-modal: 0 16px 48px rgb(28 25 23 / 0.16);
+
+  /* MOTION */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --ease-std: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* LAYOUT */
+  --container: 1200px;
+  --reading: 720px;
+}

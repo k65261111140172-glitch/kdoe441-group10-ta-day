@@ -15,7 +15,7 @@ Em là [Tên của bạn], sinh viên năm nhất [Trường]. Em đang tìm hi�
 
 Anh/chị có thể dành 15 phút trò chuyện online với em trong 2 tuần tới không ạ? Em đã chuẩn bị sẵn 3 câu hỏi ngắn và sẽ giữ đúng thời gian.
 
-Em cảm ơn anh/chị nhiều ạ!`,
+Em cảm ơn anh/chị nhiều ạ.`,
   checklist: [
     "Chọn 1 người đang làm TA (LinkedIn, cựu sinh viên, người quen của gia đình)",
     "Cá nhân hóa tin nhắn bằng 1 chi tiết cụ thể về người đó",

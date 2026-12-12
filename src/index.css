@@ -1,136 +1,156 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* Tailwind theme — every value points at a token in styles/tokens.css. */
 @theme inline {
-  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
-  --font-num: "Inter Variable", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-highlight: var(--highlight);
-  --color-highlight-foreground: var(--highlight-foreground);
-  --color-highlight-soft: var(--highlight-soft);
-  --color-destructive: var(--destructive);
-  --color-success: var(--success);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --shadow-soft: 0 1px 2px rgb(41 37 36 / 0.04), 0 4px 16px -4px rgb(41 37 36 / 0.08);
-  --shadow-lifted: 0 2px 4px rgb(41 37 36 / 0.04), 0 12px 32px -8px rgb(41 37 36 / 0.14);
-}
+  --font-sans: var(--font-body);
+  --font-num: var(--font-figures);
 
-:root {
-  --radius: 0.7rem;
-  /* warm-grey neutrals */
-  --background: #fbfaf8;
-  --foreground: #1c1917;
-  --card: #ffffff;
-  --card-foreground: #1c1917;
-  --popover: #ffffff;
-  --popover-foreground: #1c1917;
-  /* deep teal accent */
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --secondary: #f0fdfa;
-  --secondary-foreground: #115e59;
-  --muted: #f5f4f1;
-  --muted-foreground: #5f5a55;
-  --accent: #ecf8f6;
-  --accent-foreground: #134e4a;
-  /* warm amber highlight */
-  --highlight: #f59e0b;
-  --highlight-foreground: #78350f;
-  --highlight-soft: #fef3c7;
-  --destructive: #c2410c;
-  --success: #15803d;
-  --border: #e9e5df;
-  --input: #ddd8d0;
-  --ring: #0f766e;
-  --chart-1: #0f766e;
-  --chart-2: #f59e0b;
-  --chart-3: #5eead4;
-  --chart-4: #a8a29e;
-  --chart-5: #fcd34d;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #1c1917;
-  --sidebar-primary: #0f766e;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f0fdfa;
-  --sidebar-accent-foreground: #134e4a;
-  --sidebar-border: #e9e5df;
-  --sidebar-ring: #0f766e;
+  --radius-xs: var(--r-sm);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-md);
+  --radius-xl: var(--r-lg);
+  --radius-2xl: var(--r-lg);
+  --radius-3xl: var(--r-lg);
+
+  /* Flat by default: small shadows are switched off; floating layers use pop/modal */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: var(--elev-pop);
+  --shadow-lg: var(--elev-modal);
+  --shadow-xl: var(--elev-modal);
+  --shadow-pop: var(--elev-pop);
+  --shadow-modal: var(--elev-modal);
+
+  --ease-out: var(--ease-std);
+  --default-transition-duration: var(--dur-base);
+  --default-transition-timing-function: var(--ease-std);
+
+  /* Raw ramps (use sparingly; prefer role colours below) */
+  --color-white: var(--gray-0);
+  --color-gray-0: var(--gray-0);
+  --color-gray-25: var(--gray-25);
+  --color-gray-50: var(--gray-50);
+  --color-gray-100: var(--gray-100);
+  --color-gray-200: var(--gray-200);
+  --color-gray-300: var(--gray-300);
+  --color-gray-400: var(--gray-400);
+  --color-gray-500: var(--gray-500);
+  --color-gray-600: var(--gray-600);
+  --color-gray-700: var(--gray-700);
+  --color-gray-800: var(--gray-800);
+  --color-gray-900: var(--gray-900);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-200: var(--accent-200);
+  --color-accent-300: var(--accent-300);
+  --color-accent-400: var(--accent-400);
+  --color-accent-500: var(--accent-500);
+  --color-accent-600: var(--accent-600);
+  --color-accent-700: var(--accent-700);
+  --color-success-50: var(--success-50);
+  --color-success-600: var(--success-600);
+  --color-success-700: var(--success-700);
+  --color-warning-50: var(--warning-50);
+  --color-warning-600: var(--warning-600);
+  --color-warning-700: var(--warning-700);
+  --color-danger-50: var(--danger-50);
+  --color-danger-600: var(--danger-600);
+  --color-danger-700: var(--danger-700);
+
+  /* Roles */
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-hover: var(--bg-hover);
+  --color-selected: var(--bg-selected);
+  --color-strong: var(--border-strong);
+  --color-faint: var(--text-muted);
+
+  /* shadcn/ui names mapped to roles */
+  --color-background: var(--bg-page);
+  --color-foreground: var(--text);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--bg-surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--brand-600);
+  --color-primary-foreground: var(--text-on-brand);
+  --color-secondary: var(--bg-selected);
+  --color-secondary-foreground: var(--brand-700);
+  --color-muted: var(--bg-subtle);
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent: var(--bg-hover);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger-600);
+  --color-success: var(--success-600);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--focus);
+  --color-chart-1: var(--brand-600);
+  --color-chart-2: var(--gray-400);
+  --color-chart-3: var(--brand-300);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   html {
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-size: 16px;
-    line-height: 1.6;
+    background: var(--bg-page);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: var(--fs-16);
+    line-height: var(--lh-body);
+    -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3, h4 {
-    @apply font-semibold tracking-tight;
-    line-height: 1.3;
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    line-height: var(--lh-heading);
+    letter-spacing: -0.01em;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary;
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
 }
 
 @utility num {
-  font-family: var(--font-num);
+  font-family: var(--font-figures);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "cv11" 1;
 }
 
-@utility wash {
-  background:
-    radial-gradient(ellipse 80% 60% at 50% -10%, rgb(204 251 241 / 0.75), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 100% 0%, rgb(254 243 199 / 0.45), transparent 70%),
-    var(--background);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
   }
 }

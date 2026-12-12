@@ -61,7 +61,7 @@ export const CANCEL_ACTIONS: Option[] = [
 
 export const HM_PUSH = [
   "Em ơi, chị nói thật là chị cần người gấp lắm.",
-  "Cứ lấy bạn nào điểm cao nhất là được, tuyển nhanh lên giúp chị nhé, tuần sau phải có người!",
+  "Cứ lấy bạn nào điểm cao nhất là được, tuyển nhanh lên giúp chị nhé, tuần sau phải có người.",
 ]
 
 export const HM_REPLIES: Option[] = [
@@ -101,4 +101,4 @@ export const HM_REPLIES: Option[] = [
 
 /** Shown when the player chooses "rush": the TA Lead stops the offer. */
 export const RUSH_STOP = (name: string) =>
-  `Anh Quân (TA Lead): “Khoan đã! Hồ sơ ATS cao nhất là ${name} — chưa có chứng chỉ IELTS, chưa đạt must-have. Anh dừng offer đó lại nhé. Tuyển sai người thì rất dễ nghỉ trong 2 tháng thử việc.”`
+  `Anh Quân (TA Lead): “Khoan đã. Hồ sơ ATS cao nhất là ${name} — chưa có chứng chỉ IELTS, chưa đạt must-have. Anh dừng offer đó lại nhé. Tuyển sai người thì rất dễ nghỉ trong 2 tháng thử việc.”`

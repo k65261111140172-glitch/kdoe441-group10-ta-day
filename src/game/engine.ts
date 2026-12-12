@@ -10,7 +10,7 @@ import {
   REPORT_METRICS,
   REPORT_PICK,
 } from "@/content/offer"
-import { PHONE_DECISIONS, PHONE_DECISIONS_FAIL, PHONE_PICK, PHONE_QUESTIONS } from "@/content/phone"
+import { PHONE_DECISIONS_FAIL, PHONE_PICK, PHONE_TYPES, phoneDecisions, scriptFor } from "@/content/phone"
 import { REJECT_REASONS } from "@/content/screening"
 import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS, SEARCH_BASE } from "@/content/sourcing"
 import type { CompKey, CompPoints, KpiEffect } from "@/content/types"
@@ -276,9 +276,9 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
 
   // Phone screen
   if (s.phone) {
-    pickOptions(acc, PHONE_QUESTIONS, s.phone.asked, PHONE_PICK)
+    pickOptions(acc, PHONE_TYPES, s.phone.asked, PHONE_PICK)
     const cv = cvs.find((c) => c.id === s.phone!.candidateId)
-    const opts = cv && !isQualified(cv) ? PHONE_DECISIONS_FAIL : PHONE_DECISIONS
+    const opts = cv && !isQualified(cv) ? PHONE_DECISIONS_FAIL : phoneDecisions(scriptFor(s.testerCode))
     pickOptions(acc, opts, [s.phone.decision], 1)
   }
 

@@ -19,6 +19,8 @@ interface GameCtx {
   setClockExtra: (m: number) => void
   sound: boolean
   setSound: (on: boolean) => void
+  /** set when this subtree shows a completed step read-only (review mode) */
+  review?: StageKey
 }
 
 const Ctx = createContext<GameCtx | null>(null)
@@ -109,6 +111,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value: GameCtx = { session, cvs, outcome, start, update, next, restart, clockExtra, setClockExtra, sound, setSound }
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+/** Read-only scope for review mode: same data, but nothing can be changed or advanced. */
+export function ReviewScope({ stage, children }: { stage: StageKey; children: ReactNode }) {
+  const ctx = useGame()
+  const noop = useCallback(() => {}, [])
+  const value = useMemo<GameCtx>(
+    () => ({ ...ctx, update: noop, next: noop, setClockExtra: noop, clockExtra: 0, review: stage }),
+    [ctx, noop, stage],
+  )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

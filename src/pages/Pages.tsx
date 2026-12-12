@@ -16,24 +16,24 @@ export const LIVE_URL = "https://k65261111140172-glitch.github.io/kdoe441-group1
 
 function PageShell({ active, children }: { active: "guide" | "changelog" | "about"; children: ReactNode }) {
   const tabs = [
-    { id: "guide", label: "Hướng dẫn", icon: <BookOpen className="size-4" /> },
-    { id: "changelog", label: "Change log", icon: <History className="size-4" /> },
-    { id: "about", label: "Giới thiệu & Ghi công", icon: <Info className="size-4" /> },
+    { id: "guide", label: "Hướng dẫn", icon: <BookOpen className="size-4" aria-hidden /> },
+    { id: "changelog", label: "Change log", icon: <History className="size-4" aria-hidden /> },
+    { id: "about", label: "Giới thiệu và ghi công", icon: <Info className="size-4" aria-hidden /> },
   ] as const
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6">
       <a href="#" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
         <ArrowLeft className="size-4" /> Quay lại trò chơi
       </a>
-      <nav className="mb-6 flex flex-wrap gap-1 rounded-xl border bg-white p-1 shadow-soft" aria-label="Trang thông tin">
+      <nav className="mb-6 flex gap-4 overflow-x-auto border-b" aria-label="Trang thông tin">
         {tabs.map((t) => (
           <a
             key={t.id}
             href={`#${t.id}`}
             aria-current={active === t.id ? "page" : undefined}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted",
-              active === t.id && "bg-primary text-white hover:bg-primary",
+              "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-0.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+              active === t.id && "border-primary text-foreground",
             )}
           >
             {t.icon}
@@ -41,7 +41,7 @@ function PageShell({ active, children }: { active: "guide" | "changelog" | "abou
           </a>
         ))}
       </nav>
-      <article className="rounded-xl border bg-card p-5 shadow-soft sm:p-7">{children}</article>
+      <article className="rounded-lg border bg-card p-5 sm:p-7">{children}</article>
     </div>
   )
 }
@@ -60,7 +60,7 @@ export function GuidePage() {
         </div>
         <img src={guideImg} alt="" className="w-36 self-center" />
       </div>
-      <dl className="mt-5 grid gap-3 text-[15px] sm:grid-cols-2">
+      <dl className="mt-5 grid gap-3 sm:grid-cols-2">
         <Item t="Dành cho ai">Sinh viên năm nhất khối kinh doanh/kinh tế chưa từng đi thực tập, muốn hiểu công việc Talent Acquisition (TA) Executive tại doanh nghiệp FDI.</Item>
         <Item t="Mất bao lâu">Khoảng 15–20 phút (gồm 2 bài kiểm tra ngắn).</Item>
         <Item t="Cần chuẩn bị">Laptop hoặc điện thoại có trình duyệt, mã tester do nhóm cấp (T01, T02…). Không cần đăng nhập, không cần Internet sau khi mở trang.</Item>
@@ -69,23 +69,28 @@ export function GuidePage() {
         </Item>
       </dl>
       <H2>Các bước</H2>
-      <ol className="list-decimal space-y-1 pl-5 text-[15px]">
+      <ol className="list-decimal space-y-1 pl-5">
         <li>Đồng ý tham gia, nhập mã tester, làm 5 câu khởi động.</li>
         <li>09:00 Intake: chọn 3/6 câu hỏi cho Hiring Manager.</li>
         <li>10:00 Sourcing: chia 10 điểm cho 5 kênh, chọn chuỗi Boolean.</li>
         <li>11:00 Sàng lọc 6 CV: Shortlist hoặc Loại (kèm lý do).</li>
-        <li>14:00 Phone screen: chọn 3/5 câu hỏi kiểm chứng CV.</li>
+        <li>14:00 Phone screen: hỏi 3 trong 6 câu, từng câu một, để kiểm chứng một dòng trên CV.</li>
         <li>15:45 Sự cố: ứng viên hủy lịch, Hiring Manager giục tuyển nhanh.</li>
         <li>17:00 Offer trong band lương + thư từ chối + xử lý dữ liệu.</li>
         <li>17:45 Dashboard, suy ngẫm, kế hoạch 30 ngày, kiểm tra sau và góp ý.</li>
       </ol>
+      <H2>Thuật ngữ và xem lại</H2>
+      <p className="text-muted-foreground">
+        Mỗi thuật ngữ HR được giải thích ngay lần đầu xuất hiện. Nút “Thuật ngữ” trên thanh trên cùng mở danh sách đầy đủ. Thanh bước cho phép bấm vào
+        bước đã xong để xem lại (chỉ xem, không sửa); nút Back của trình duyệt cũng dùng được và không làm mất tiến độ.
+      </p>
       <H2>6 thành phần của bài tập (cho giảng viên)</H2>
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-muted-foreground">
         Mỗi bước có khung “Brief” ghi rõ <b>{COURSE_LABELS.context}</b>, <b>{COURSE_LABELS.task}</b>, <b>{COURSE_LABELS.input}</b> và{" "}
         <b>{COURSE_LABELS.output}</b>. Sau khi làm, khung phản hồi ghi <b>{COURSE_LABELS.feedback}</b>. Cuối ngày có <b>{COURSE_LABELS.reflection}</b>.
       </p>
       <H2>Lưu ý</H2>
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-muted-foreground">
         Công ty, nhân vật, CV và mọi con số có nhãn “Dữ liệu giả định” đều là hư cấu cho mục đích học tập. Các thông tin có nhãn “Thực tế nghề”
         đến từ phỏng vấn và tài liệu nhóm thu thập. Trò chơi giúp khám phá nghề, không đảm bảo kết quả nghề nghiệp.
       </p>
@@ -95,8 +100,8 @@ export function GuidePage() {
 
 function Item({ t, children }: { t: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg bg-muted/60 p-3">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-primary">{t}</dt>
+    <div className="rounded-md border p-3">
+      <dt className="text-sm font-medium text-muted-foreground">{t}</dt>
       <dd className="mt-1">{children}</dd>
     </div>
   )
@@ -116,7 +121,7 @@ function Markdown({ src }: { src: string }) {
   const out: ReactNode[] = []
   let list: string[] = []
   const flush = () => {
-    if (list.length) out.push(<ul key={out.length} className="mb-4 list-disc space-y-1.5 pl-5 text-[15px]">{list.map((l) => <li key={l}>{inline(l)}</li>)}</ul>)
+    if (list.length) out.push(<ul key={out.length} className="mb-4 list-disc space-y-1.5 pl-5">{list.map((l) => <li key={l}>{inline(l)}</li>)}</ul>)
     list = []
   }
   for (const l of lines) {
@@ -124,8 +129,9 @@ function Markdown({ src }: { src: string }) {
     else {
       flush()
       if (l.startsWith("# ")) out.push(<h1 key={out.length} className="mb-4 text-2xl">{l.slice(2)}</h1>)
-      else if (l.startsWith("## ")) out.push(<h2 key={out.length} className="mb-2 mt-4 text-lg text-primary">{l.slice(3)}</h2>)
-      else if (l.trim()) out.push(<p key={out.length} className="mb-3 text-[15px]">{inline(l)}</p>)
+      else if (l.startsWith("### ")) out.push(<h3 key={out.length} className="mb-1.5 mt-4 text-base font-semibold">{l.slice(4)}</h3>)
+      else if (l.startsWith("## ")) out.push(<h2 key={out.length} className="mb-2 mt-6 border-t pt-4 text-lg first:mt-0 first:border-t-0 first:pt-0">{l.slice(3)}</h2>)
+      else if (l.trim()) out.push(<p key={out.length} className="mb-3">{inline(l)}</p>)
     }
   }
   flush()
@@ -133,26 +139,26 @@ function Markdown({ src }: { src: string }) {
 }
 
 function inline(s: string) {
-  return s.split(/(`[^`]+`)/).map((p, i) => (p.startsWith("`") ? <code key={i} className="rounded bg-muted px-1 text-[13px]">{p.slice(1, -1)}</code> : p))
+  return s.split(/(`[^`]+`)/).map((p, i) => (p.startsWith("`") ? <code key={i} className="rounded bg-muted px-1 text-sm">{p.slice(1, -1)}</code> : p))
 }
 
 export function AboutPage() {
   return (
     <PageShell active="about">
-      <h1 className="text-2xl">Giới thiệu & Ghi công (About/Credits)</h1>
+      <h1 className="text-2xl">Giới thiệu và ghi công (About/Credits)</h1>
       <H2>Về dự án</H2>
-      <p className="text-[15px]">
+      <p>
         Dự án sinh viên phi thương mại cho học phần KDOE441 Career Decoder (FTU), Nhóm 10. Vị trí nghiên cứu: HR-1 Talent Acquisition Executive tại một
         doanh nghiệp FDI ở Hà Nội. Mọi người và công ty trong trò chơi đều là hư cấu.
       </p>
       <H2>Sử dụng AI</H2>
-      <p className="text-[15px]">
+      <p>
         Prototype được xây dựng với sự hỗ trợ của Claude Code (Anthropic). Toàn bộ dữ liệu tin tuyển dụng, phỏng vấn và khảo sát dùng làm cơ sở cho
         kịch bản đều do nhóm tự thu thập. Các nhân vật “AI” trong trò chơi đều là kịch bản viết sẵn — trò chơi không gọi bất kỳ dịch vụ AI nào.
       </p>
       <H2>Nguồn dữ liệu thực tế</H2>
-      <p className="text-[15px]">Chỉ những thông tin có nhãn “Thực tế nghề” là dữ liệu thật; mọi số liệu khác là giả định cho bài tập.</p>
-      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px]">
+      <p>Chỉ những thông tin có nhãn “Thực tế nghề” là dữ liệu thật; mọi số liệu khác là giả định cho bài tập.</p>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5">
         {SOURCE_DETAILS.map((s) => (
           <li key={s.label}>
             <strong className="font-medium">{s.label}</strong>: {s.detail}
@@ -160,7 +166,7 @@ export function AboutPage() {
         ))}
       </ul>
       <H2>Ghi công</H2>
-      <ul className="list-disc space-y-1.5 pl-5 text-[15px]">
+      <ul className="list-disc space-y-1.5 pl-5">
         <li>Illustrations: unDraw by Katerina Limpitsouni (undraw.co), unDraw License</li>
         <li>Avatars: “Notionists” by Zoish, CC0 1.0, generated with DiceBear (MIT); ATS list uses DiceBear “Initials” (CC0 1.0)</li>
         <li>Icons: Lucide (ISC)</li>
@@ -168,11 +174,11 @@ export function AboutPage() {
         <li>Fonts: Be Vietnam Pro and Inter, SIL Open Font License 1.1</li>
         <li>Sound effects: Mixkit, Mixkit Sound Effects Free License</li>
       </ul>
-      <p className="mt-5 rounded-lg bg-muted/60 p-3 text-sm">
+      <p className="mt-5 rounded-md border bg-subtle p-3 text-sm">
         Non-commercial student project for FTU course KDOE441, Group 10. All people and companies in this game are fictional. Built with the help of Claude
         Code.
       </p>
-      <p className="mt-4 text-xs text-muted-foreground">Kiểm tra phông chữ: Đăng nhập ữ ặ ỗ · <span className="num">0123456789</span></p>
+      <p className="mt-4 text-sm text-muted-foreground">Kiểm tra phông chữ: Đăng nhập ữ ặ ỗ · <span className="num">0123456789</span></p>
     </PageShell>
   )
 }
@@ -232,12 +238,12 @@ export function AdminPage() {
         </div>
       </div>
       {sessions.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border bg-card p-10 text-center shadow-soft">
+        <div className="flex flex-col items-center gap-3 rounded-lg border bg-card p-10 text-center">
           <img src={emptyImg} alt="" className="w-40" />
           <p className="text-muted-foreground">Chưa có phiên chơi nào trên thiết bị này.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
+        <div className="overflow-x-auto rounded-lg border bg-card">
           <Table className="num">
             <TableHeader>
               <TableRow>

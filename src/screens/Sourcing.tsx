@@ -1,33 +1,28 @@
-import { BriefcaseBusiness, GraduationCap, Handshake, Megaphone, Play, Search, UsersRound } from "lucide-react"
-import { useMemo, useState } from "react"
-import { HypoBadge, OptionCard } from "@/components/bits"
-import { FeedbackPanel, StepShell, scrollToFeedback } from "@/components/StepShell"
+import { Search } from "lucide-react"
+import { useMemo, useEffect, useState } from "react"
+import { HypoBadge, OptionCard, SectionTitle, TermNote } from "@/components/bits"
+import { FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { BOOLEAN_OPERATORS } from "@/content/glossary"
 import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS } from "@/content/sourcing"
 import { booleanCount, channelYield, evaluateBoolean, sourcingResult } from "@/game/engine"
 import { useGame } from "@/game/store"
 import { cn } from "@/lib/utils"
 
-const ICONS: Record<string, React.ReactNode> = {
-  linkedin: <BriefcaseBusiness className="size-5" />,
-  topcv: <Megaphone className="size-5" />,
-  facebook: <UsersRound className="size-5" />,
-  university: <GraduationCap className="size-5" />,
-  referral: <Handshake className="size-5" />,
-}
-
 export function Sourcing() {
   const { session, update, next, setClockExtra } = useGame()
   const saved = session?.sourcing
-  const [alloc, setAlloc] = useState<Record<string, number>>(
-    saved?.alloc ?? Object.fromEntries(CHANNELS.map((c) => [c.id, 0])),
-  )
+  const [alloc, setAlloc] = useState<Record<string, number>>(saved?.alloc ?? Object.fromEntries(CHANNELS.map((c) => [c.id, 0])))
   const [boolId, setBoolId] = useState(saved?.booleanId ?? "")
   const [boolText, setBoolText] = useState(saved?.booleanText ?? "")
   const [submitted, setSubmitted] = useState(!!saved)
+  // the clock follows saved progress, so a reload never winds it back
+  useEffect(() => {
+    setClockExtra(submitted ? 45 : 0)
+  }, [submitted, setClockExtra])
 
   const used = Object.values(alloc).reduce((a, b) => a + b, 0)
   const left = BUDGET_POINTS - used
@@ -45,50 +40,56 @@ export function Sourcing() {
   const submit = () => {
     update({ sourcing: { alloc, booleanId: boolId, booleanText: boolText.normalize("NFC") } })
     setSubmitted(true)
-    setClockExtra(45)
     scrollToFeedback()
   }
 
   const boolEval = boolId === "custom" ? evaluateBoolean(boolText) : undefined
   const boolOpt = BOOLEAN_OPTIONS.find((b) => b.id === boolId)
-  const boolGood = boolId === "custom" ? (boolEval!.tech >= 2 && !boolEval!.narrow && !boolEval!.broad) : boolOpt?.quality !== "bad"
+  const boolGood = boolId === "custom" ? boolEval!.tech >= 2 && !boolEval!.narrow && !boolEval!.broad : boolOpt?.quality !== "bad"
+
+  const hint = used !== BUDGET_POINTS ? `Phân bổ đủ ${BUDGET_POINTS} điểm` : !boolId ? "Chọn một chuỗi Boolean" : ""
+  const primary = submitted ? (
+    <NextButton label="Sang bước Lọc CV" onClick={next} />
+  ) : (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+      <Button disabled={!canSubmit} onClick={submit}>
+        Chạy kế hoạch sourcing
+      </Button>
+    </div>
+  )
 
   return (
-    <StepShell stage="sourcing">
-      <section aria-labelledby="channels-h" className="rounded-xl border bg-card p-4 shadow-lifted sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="channels-h" className="text-lg">Phân bổ nguồn lực cho các kênh</h2>
-            <p className="text-sm text-muted-foreground">1 điểm ≈ 30 phút làm việc hoặc một khoản phí đăng tin.</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <HypoBadge />
-            <div
-              className={cn(
-                "num rounded-lg px-3 py-1.5 text-sm font-semibold ring-1",
-                left === 0 ? "bg-secondary text-primary ring-primary/20" : "bg-highlight-soft text-highlight-foreground ring-highlight/30",
-              )}
-              aria-live="polite"
-            >
+    <StepShell stage="sourcing" primary={primary}>
+      <section aria-labelledby="channels-h">
+        <SectionTitle
+          aside={
+            <span className={cn("num font-medium", left === 0 ? "text-success" : "text-foreground")} aria-live="polite">
               Còn {left}/{BUDGET_POINTS} điểm
-            </div>
-          </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            </span>
+          }
+        >
+          <span id="channels-h">Phân bổ 10 điểm cho các kênh</span>
+        </SectionTitle>
+        <TermNote k="channel" className="mb-1 max-w-3xl" />
+        <p className="mb-3 text-sm text-muted-foreground">
+          1 điểm ≈ 30 phút làm việc hoặc một khoản phí đăng tin. <HypoBadge />
+        </p>
+        <ul className="divide-y rounded-lg border bg-card">
           {CHANNELS.map((c) => {
-            const y = channelYield(alloc[c.id] ?? 0, c.perPoint, c.quality)
+            const pts = alloc[c.id] ?? 0
+            const y = channelYield(pts, c.perPoint, c.quality)
             return (
-              <div key={c.id} className={cn("rounded-xl border bg-white p-4 transition-shadow", (alloc[c.id] ?? 0) > 0 && "border-primary/40 shadow-soft")}>
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">{ICONS[c.id]}</span>
-                  <div className="min-w-0">
-                    <h3 className="text-[15px] font-semibold">{c.name}</h3>
-                    <p className="text-sm text-muted-foreground">{c.blurb}</p>
-                  </div>
+              <li key={c.id} className="grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-center">
+                <div className="min-w-0">
+                  <h3 className="font-medium">{c.name}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {c.blurb} <span className="whitespace-nowrap">Tốc độ: {c.speed.toLowerCase()}.</span>
+                  </p>
                 </div>
-                <div className="mt-4 flex items-center gap-3">
+                <div className="flex items-center gap-3">
                   <Slider
-                    value={[alloc[c.id] ?? 0]}
+                    value={[pts]}
                     min={0}
                     max={c.maxPoints}
                     step={1}
@@ -97,35 +98,52 @@ export function Sourcing() {
                     aria-label={`Điểm cho ${c.name}`}
                     className="flex-1"
                   />
-                  <span className="num w-8 text-right text-lg font-semibold">{alloc[c.id] ?? 0}</span>
+                  <span className="num w-10 text-right font-semibold">
+                    {pts}
+                    <span className="text-xs font-normal text-muted-foreground">/{c.maxPoints}</span>
+                  </span>
                 </div>
-                <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-                  <span>Tối đa {c.maxPoints} · Tốc độ: {c.speed}</span>
-                  {submitted && (
-                    <span className="num font-medium text-foreground">
+                <div className="num whitespace-nowrap text-sm text-muted-foreground md:text-right">
+                  {submitted ? (
+                    <span className="text-foreground">
                       {y.candidates} ứng viên · {y.qualified} phù hợp
                     </span>
+                  ) : (
+                    <span>Kết quả sau khi chạy</span>
                   )}
                 </div>
-              </div>
+              </li>
             )
           })}
-        </div>
+        </ul>
       </section>
 
-      <section aria-labelledby="bool-h" className="mt-6 rounded-xl border bg-card p-4 shadow-lifted sm:p-5">
-        <h2 id="bool-h" className="text-lg">Chuỗi tìm kiếm Boolean</h2>
-        <p className="mb-3 text-sm text-muted-foreground">
-          AND = bắt buộc có · OR = có một trong các từ · NOT = loại trừ · “ngoặc kép” = cụm từ chính xác.
-        </p>
-        <div className="mb-4 flex items-center gap-2 rounded-xl border-2 border-primary/30 bg-white px-3 py-2.5 shadow-soft">
-          <Search className="size-5 shrink-0 text-primary" aria-hidden />
-          <code className="min-w-0 flex-1 truncate font-mono text-sm text-stone-700" title={query}>
-            {query || "Chọn hoặc tự viết một chuỗi bên dưới…"}
+      <section aria-labelledby="bool-h" className="mt-8">
+        <SectionTitle>
+          <span id="bool-h">Chuỗi tìm kiếm Boolean</span>
+        </SectionTitle>
+        <div className="mb-4 max-w-3xl">
+          <TermNote k="boolean" />
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {BOOLEAN_OPERATORS.map((o) => (
+              <li key={o.op} className="grid gap-x-3 sm:grid-cols-[110px_minmax(0,1fr)]">
+                <span className="text-sm font-semibold">{o.op}</span>
+                <span className="text-muted-foreground">
+                  <span className="text-foreground">{o.meaning}</span> {o.example}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mb-3 flex items-center gap-2 rounded-md border border-input bg-card px-3 py-2.5">
+          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <code className="min-w-0 flex-1 truncate font-mono text-sm" title={query}>
+            {query || <span className="text-muted-foreground">Chọn hoặc tự viết một chuỗi bên dưới</span>}
           </code>
           {boolId && (
-            <span className="num shrink-0 rounded-md bg-highlight-soft px-2 py-0.5 text-xs font-semibold text-highlight-foreground" aria-live="polite">
-              ≈ {count.toLocaleString("vi-VN")} hồ sơ
+            <span className="num shrink-0 text-sm text-muted-foreground" aria-live="polite">
+              ≈ <span className="font-semibold text-foreground">{count.toLocaleString("vi-VN")}</span> hồ sơ
             </span>
           )}
         </div>
@@ -139,7 +157,7 @@ export function Sourcing() {
               result={submitted && boolId === b.id ? b.quality : undefined}
               why={b.why}
             >
-              <code className="block break-words font-mono text-[13px] text-stone-800">{b.query}</code>
+              <code className="block break-words font-mono text-sm">{b.query}</code>
             </OptionCard>
           ))}
           <OptionCard selected={boolId === "custom"} onToggle={() => !submitted && setBoolId("custom")} disabled={submitted}>
@@ -158,21 +176,12 @@ export function Sourcing() {
         </div>
       </section>
 
-      {!submitted && (
-        <div className="mt-6 flex flex-col items-end gap-2">
-          {used !== BUDGET_POINTS && <p className="text-sm text-muted-foreground">Phân bổ đủ {BUDGET_POINTS} điểm để chạy kế hoạch.</p>}
-          <Button size="lg" disabled={!canSubmit} onClick={submit} className="gap-2">
-            <Play className="size-4" /> Chạy kế hoạch sourcing
-          </Button>
-        </div>
-      )}
-
       {submitted && (
         <FeedbackPanel
           headline="Kết quả sourcing sau 1 tuần (mô phỏng)"
           output={
             <div className="space-y-3">
-              <div className="overflow-x-auto rounded-lg border">
+              <div className="overflow-x-auto rounded-md border">
                 <Table className="num">
                   <TableHeader>
                     <TableRow>
@@ -183,14 +192,16 @@ export function Sourcing() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {result.rows.filter((r) => r.points > 0).map((r) => (
-                      <TableRow key={r.id}>
-                        <TableCell className="font-sans">{r.name}</TableCell>
-                        <TableCell className="text-right">{r.points}</TableCell>
-                        <TableCell className="text-right">{r.candidates}</TableCell>
-                        <TableCell className="text-right">{r.qualified}</TableCell>
-                      </TableRow>
-                    ))}
+                    {result.rows
+                      .filter((r) => r.points > 0)
+                      .map((r) => (
+                        <TableRow key={r.id}>
+                          <TableCell className="font-sans">{r.name}</TableCell>
+                          <TableCell className="text-right">{r.points}</TableCell>
+                          <TableCell className="text-right">{r.candidates}</TableCell>
+                          <TableCell className="text-right">{r.qualified}</TableCell>
+                        </TableRow>
+                      ))}
                     <TableRow className="font-semibold">
                       <TableCell className="font-sans">Tổng</TableCell>
                       <TableCell className="text-right">{result.used}</TableCell>
@@ -202,11 +213,11 @@ export function Sourcing() {
                   </TableBody>
                 </Table>
               </div>
-              <HypoBadge>Số ứng viên là dữ liệu giả định cho bài tập</HypoBadge>
+              <HypoBadge>Số ứng viên là dữ liệu giả định</HypoBadge>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {CHANNELS.filter((c) => (alloc[c.id] ?? 0) > 0).map((c) => (
                   <li key={c.id}>
-                    <strong className="text-foreground">{c.name}:</strong> {c.tip}
+                    <span className="font-medium text-foreground">{c.name}:</span> {c.tip}
                   </li>
                 ))}
               </ul>
@@ -217,23 +228,21 @@ export function Sourcing() {
             {
               label: "Tỷ lệ ứng viên phù hợp từ 28% trở lên",
               met: result.criteria.ratio,
-              note: `Của bạn: ${Math.round(result.ratio * 100)}%. Tỷ lệ thấp = nhiều giờ sàng lọc CV không đạt.`,
+              note: `Của bạn: ${Math.round(result.ratio * 100)}%. Tỷ lệ thấp nghĩa là nhiều giờ sàng lọc CV không đạt.`,
             },
             { label: "Có ít nhất 12 ứng viên phù hợp", met: result.criteria.volume, note: `Của bạn: ${result.qualified}.` },
             {
               label: "Ưu tiên kênh hợp với entry-level cần nhận việc nhanh",
               met: result.criteria.entry,
-              note: "Đối tác trường đại học + giới thiệu nội bộ ≥ 3 điểm.",
+              note: "Đối tác trường đại học và giới thiệu nội bộ cộng lại từ 3 điểm.",
             },
             {
-              label: "Chuỗi Boolean cân bằng (không quá rộng, không quá hẹp)",
+              label: "Chuỗi Boolean cân bằng, không quá rộng, không quá hẹp",
               met: !!boolGood,
               note: boolId === "custom" ? customNote(boolEval!) : boolOpt?.why,
             },
           ]}
           facts={["screeningTime"]}
-          onContinue={next}
-          continueLabel="Sang 11:00 · Sàng lọc CV"
         />
       )}
     </StepShell>
@@ -241,12 +250,12 @@ export function Sourcing() {
 }
 
 function customNote(e: ReturnType<typeof evaluateBoolean>) {
-  if (e.narrow) return "Chuỗi của bạn quá hẹp (quá nhiều AND hoặc yêu cầu nhiều năm kinh nghiệm)."
-  if (e.broad) return "Chuỗi của bạn quá rộng (chỉ dùng OR)."
+  if (e.narrow) return "Chuỗi của bạn quá hẹp: quá nhiều AND hoặc yêu cầu nhiều năm kinh nghiệm."
+  if (e.broad) return "Chuỗi của bạn quá rộng: chỉ dùng OR."
   const tips = []
   if (!e.ands) tips.push("thêm AND cho must-have")
   if (!(e.ors && e.parens)) tips.push("gom từ đồng nghĩa trong (… OR …)")
   if (!e.nots) tips.push("thử NOT để loại cấp senior")
-  if (!e.hasEnglish) tips.push("thêm IELTS / tiếng Anh")
+  if (!e.hasEnglish) tips.push("thêm IELTS hoặc tiếng Anh")
   return tips.length ? `Gợi ý: ${tips.join(", ")}.` : "Cấu trúc tốt: có AND, OR trong ngoặc và NOT."
 }

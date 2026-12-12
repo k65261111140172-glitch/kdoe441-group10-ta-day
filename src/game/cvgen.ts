@@ -2,7 +2,6 @@ import type { MustKey } from "@/content/company"
 import {
   ARCHETYPES,
   BUZZWORDS,
-  CLAIM,
   FORWARDER_POOL,
   MAJOR_POOL,
   NAME_POOL,
@@ -10,6 +9,7 @@ import {
   SCHOOL_POOL,
   type Archetype,
 } from "@/content/screening"
+import { scriptFor } from "@/content/phone"
 
 // Deterministic CV generator: same tester code → same 6 CVs.
 
@@ -78,11 +78,16 @@ export function generateCVs(seed: string): CV[] {
   const polishedMiss = pick(POLISHED_MISS_OPTIONS)
   const buzz = shuffle(BUZZWORDS, rnd)
 
-  const internship = (period: string): CVExperience => ({
+  // The phone-screen claim of this playthrough appears in every internship,
+  // except an Excel claim on a CV whose missing must-have is Excel (that would contradict the CV).
+  const claim = scriptFor(seed || "T00")
+  const internship = (period: string, noClaim = false): CVExperience => ({
     role: "Thực tập sinh Xuất nhập khẩu",
     org: pick(FORWARDER_POOL),
     period,
-    bullets: [CLAIM, "Theo dõi booking với hãng tàu và cập nhật trạng thái lô hàng"],
+    bullets: noClaim
+      ? ["Soạn chứng từ xuất nhập khẩu theo hướng dẫn của trưởng nhóm", "Theo dõi booking với hãng tàu và cập nhật trạng thái lô hàng"]
+      : [claim.cvBullet, "Theo dõi booking với hãng tàu và cập nhật trạng thái lô hàng"],
   })
 
   const cvs: CV[] = ARCHETYPES.map((a, i) => {
@@ -118,7 +123,7 @@ export function generateCVs(seed: string): CV[] {
                   bullets: ["Soạn bộ chứng từ xuất khẩu cho khách hàng FDI", "Làm việc với hải quan điện tử"],
                 }]
               : []),
-            internship("06/2023 – 09/2023"),
+            internship("06/2023 – 09/2023", claim.id === "excel" && polishedMiss === "excel"),
           ],
           skills: missStart
             ? ["Excel: Pivot Table, VLOOKUP", "Incoterms 2020", "Canva", "Thuyết trình"]

@@ -1,0 +1,77 @@
+/* Token structure. Fill the BRAND and SEMANTIC slots with the project's own
+   colors (generate ramps with scripts/ramp.py). Neutrals are a plain gray
+   default — replace them too if the project defines its own.
+   Components must read the ROLE tokens, never the raw ramps. */
+:root {
+  /* NEUTRALS (default plain gray) */
+  --gray-0:   #FFFFFF;
+  --gray-25:  #FAFAFA;
+  --gray-50:  #F5F5F5;
+  --gray-100: #EDEDED;
+  --gray-200: #E0E0E0;
+  --gray-300: #C9C9C9;
+  --gray-400: #9E9E9E;
+  --gray-500: #6E6E6E;   /* lightest gray allowed for text on white */
+  --gray-600: #4D4D4D;
+  --gray-700: #383838;
+  --gray-800: #242424;
+  --gray-900: #141414;
+
+  /* BRAND — paste output of: python scripts/ramp.py "<brand hex>" --name brand */
+  --brand-50:  ;
+  --brand-100: ;
+  --brand-200: ;
+  --brand-500: ;
+  --brand-600: ;   /* filled buttons, links — must pass 4.5:1 with white */
+  --brand-700: ;
+
+  /* SEMANTIC — from the project, or ramp.py from muted hues; keep 50 / 600 / 700 */
+  --success-50: ; --success-600: ; --success-700: ;
+  --warning-50: ; --warning-600: ; --warning-700: ;
+  --danger-50:  ; --danger-600:  ; --danger-700:  ;
+
+  /* ROLES */
+  --bg-page:        var(--gray-25);
+  --bg-surface:     var(--gray-0);
+  --bg-subtle:      var(--gray-50);
+  --bg-hover:       var(--gray-100);
+  --bg-selected:    var(--brand-50);
+  --border:         var(--gray-200);
+  --border-strong:  var(--gray-300);
+  --text:           var(--gray-900);
+  --text-secondary: var(--gray-600);
+  --text-muted:     var(--gray-500);
+  --text-on-brand:  #FFFFFF;
+  --link:           var(--brand-600);
+  --focus-ring:     0 0 0 2px var(--bg-surface), 0 0 0 4px var(--brand-500);
+
+  /* TYPE — replace the family with the project's font */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-12: 0.75rem; --fs-14: 0.875rem; --fs-16: 1rem; --fs-20: 1.25rem;
+  --fs-24: 1.5rem; --fs-32: 2rem;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600;
+  --lh-body: 1.55; --lh-heading: 1.25;
+
+  /* SPACE (4px grid) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px;
+  --s-8: 32px; --s-12: 48px; --s-16: 64px;
+
+  /* SHAPE & ELEVATION — keep radii small; shadows only for floating layers */
+  --radius-sm: 6px; --radius-md: 8px; --radius-full: 999px;
+  --shadow-pop:   0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
+  --shadow-modal: 0 16px 48px rgba(0, 0, 0, .16);
+
+  /* MOTION */
+  --dur-fast: 120ms; --dur-base: 200ms; --ease-out: cubic-bezier(.2, .8, .2, 1);
+
+  /* LAYOUT */
+  --container: 1240px; --reading: 720px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+body { font-family: var(--font-sans); font-size: var(--fs-16); line-height: var(--lh-body); color: var(--text); background: var(--bg-page); }

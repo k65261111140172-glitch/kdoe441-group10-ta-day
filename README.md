@@ -14,7 +14,7 @@ Non-commercial student project. All people and companies in the game are fiction
 | 1 Intake | 09:00 | Ask 3 of 6 questions in a chat; uncovers the hidden "start within 30 days" rule and a JD change |
 | 2 Sourcing | 10:00 | Split 10 points over 5 channels and pick or write a Boolean search |
 | 3 CV screening | 11:00 | Shortlist or reject 6 seeded CVs (with traps) on a fake ATS; the ATS score is reference only |
-| 4 Phone screen | 14:00 | Pick 3 of 5 follow-up questions to check a CV claim |
+| 4 Phone screen | 14:00 | Ask 3 of 6 questions (6 different types), one at a time, to check a CV claim |
 | 5 Crisis | 15:45 | A candidate cancels; the Hiring Manager says "just hire faster" |
 | 6 Offer | 17:00 | Make an offer within the band against a competing offer; send a respectful rejection; handle the data |
 | 7 Dashboard | 17:45 | KPIs, 11-competency scorecard, Myth vs Reality ×3 |

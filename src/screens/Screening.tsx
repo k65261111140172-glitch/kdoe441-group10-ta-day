@@ -1,8 +1,8 @@
-import { Check, Info, ListFilter, Send, X } from "lucide-react"
+import { Check, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { CVDocument } from "@/components/CVDocument"
-import { HypoBadge, QualityIcon } from "@/components/bits"
-import { FeedbackPanel, StepShell, scrollToFeedback } from "@/components/StepShell"
+import { HypoBadge, QualityIcon, TermNote } from "@/components/bits"
+import { FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -39,7 +39,9 @@ export function Screening() {
   const missed = outcome?.missedIntake ?? []
 
   const decidedCount = cvs.filter((c) => isDone(dec[c.id])).length
-  useEffect(() => setClockExtra(decidedCount * 8), [decidedCount, setClockExtra])
+  useEffect(() => {
+    setClockExtra(decidedCount * 8)
+  }, [decidedCount, setClockExtra])
   const activeCv = cvs.find((c) => c.id === active)!
 
   const setDecision = (id: string, d: ScreenDecision) => setDec((prev) => ({ ...prev, [id]: d }))
@@ -57,19 +59,17 @@ export function Screening() {
   }
 
   const jdPanel = (
-    <div className="mb-4 grid gap-3 rounded-xl border bg-card p-4 shadow-soft md:grid-cols-[1.4fr_1fr]">
+    <div className="mb-5 grid gap-x-8 gap-y-3 rounded-lg border bg-card p-4 md:grid-cols-[1.4fr_1fr]">
       <div>
-        <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-          <ListFilter className="size-4 text-primary" /> Must-have (JD đã cập nhật)
-        </h2>
-        <ul className="space-y-1 text-[15px]">
+        <h2 className="mb-1.5 text-base font-semibold">Must-have (JD đã cập nhật)</h2>
+        <ul className="space-y-1">
           {MUST_HAVES.map((m) => {
             const late = (m.origin === "intake-hidden" && missed.includes("start")) || (m.origin === "intake-change" && missed.includes("jdChange"))
             return (
               <li key={m.key} className="flex flex-wrap items-baseline gap-x-2">
                 <span>• {m.label}</span>
                 {m.origin !== "jd" && (
-                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", late ? "bg-highlight-soft text-highlight-foreground" : "bg-secondary text-primary")}>
+                  <span className={cn("rounded-sm px-1.5 py-0.5 text-xs", late ? "bg-accent-50 text-accent-700" : "bg-muted text-muted-foreground")}>
                     {late ? "biết muộn" : "từ intake"}
                   </span>
                 )}
@@ -79,25 +79,27 @@ export function Screening() {
         </ul>
       </div>
       <div>
-        <h2 className="mb-2 text-sm font-semibold">Nice-to-have</h2>
+        <h2 className="mb-1.5 text-base font-semibold">Nice-to-have</h2>
         <ul className="space-y-1 text-sm text-muted-foreground">
           {NICE_TO_HAVES.map((n) => (
             <li key={n}>• {n}</li>
           ))}
         </ul>
-        <p className="mt-3 flex gap-1.5 rounded-lg bg-highlight-soft/70 p-2 text-xs text-highlight-foreground">
-          <Info className="mt-0.5 size-3.5 shrink-0" />
-          Điểm “ATS match” là của ATS giả lập, chỉ đếm từ khóa — chỉ để tham khảo.
-        </p>
       </div>
+      <TermNote k="shortlist" className="md:col-span-2" />
     </div>
   )
 
   const list = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b bg-stone-50 px-4 py-2.5 text-xs font-medium text-muted-foreground">
-        <span>Ứng viên · Import-Export Executive</span>
-        <span className="num">{decidedCount}/6 đã xử lý</span>
+      <div className="flex items-center justify-between border-b px-4 py-2.5 text-sm">
+        <span className="font-medium">Ứng viên · Import-Export Executive</span>
+        <span className="num text-muted-foreground">{decidedCount}/6 đã xử lý</span>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_64px_92px] gap-2 border-b bg-subtle px-4 py-1.5 text-xs font-medium text-muted-foreground" aria-hidden>
+        <span>Họ tên · tiêu đề CV</span>
+        <span className="text-right">ATS match</span>
+        <span className="text-right">Quyết định</span>
       </div>
       <ul className="flex-1 divide-y overflow-y-auto" role="listbox" aria-label="Danh sách CV">
         {cvs.map((c) => {
@@ -110,20 +112,22 @@ export function Screening() {
                 onClick={() => openCv(c.id)}
                 data-archetype={c.archetype}
                 className={cn(
-                  "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60",
-                  active === c.id && desktop && "bg-accent",
+                  "grid w-full grid-cols-[minmax(0,1fr)_64px_92px] items-center gap-2 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-hover",
+                  active === c.id && desktop && "bg-selected hover:bg-selected",
                 )}
               >
-                <img src={initialsAvatar(c.name)} alt="" className="size-9 shrink-0 rounded-full" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium">{c.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{c.headline}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <img src={initialsAvatar(c.name)} alt="" className="size-7 shrink-0 rounded-full" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{c.headline}</span>
+                  </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="num rounded-full bg-highlight-soft px-2 py-0.5 text-xs font-semibold text-highlight-foreground">{c.ats}%</span>
+                <span className="num text-right text-sm font-semibold text-accent-700">{c.ats}%</span>
+                <span className="flex items-center justify-end gap-1.5">
                   <StatusChip d={d} />
+                  {j && <QualityIcon q={j.decisionOk} className="size-4" />}
                 </span>
-                {j && <QualityIcon q={j.decisionOk} className="size-4" />}
               </button>
             </li>
           )
@@ -135,10 +139,24 @@ export function Screening() {
   const allDone = decidedCount === cvs.length
 
   return (
-    <StepShell stage="screening">
+    <StepShell
+      stage="screening"
+      primary={
+        submitted ? (
+          <NextButton label="Sang bước Phone screen" onClick={next} />
+        ) : (
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {!allDone && <span className="text-sm text-muted-foreground">Xử lý đủ 6 CV; loại thì chọn lý do</span>}
+            <Button disabled={!allDone} onClick={submit}>
+              Chốt shortlist
+            </Button>
+          </div>
+        )
+      }
+    >
       {jdPanel}
       {desktop ? (
-        <div className="h-[760px] overflow-hidden rounded-xl border bg-card shadow-lifted">
+        <div className="h-[760px] overflow-hidden rounded-lg border bg-card">
           <ResizablePanelGroup orientation="horizontal">
             <ResizablePanel defaultSize="36" minSize="28">
               {list}
@@ -146,7 +164,7 @@ export function Screening() {
             <ResizableHandle withHandle />
             <ResizablePanel defaultSize="64" minSize="45">
               <div className="flex h-full flex-col">
-                <div className="flex-1 overflow-y-auto bg-stone-100/70 p-6">
+                <div className="flex-1 overflow-y-auto bg-subtle p-6">
                   <CVDocument cv={activeCv} />
                 </div>
                 <DecisionBar cv={activeCv} d={dec[activeCv.id]} onChange={(d) => setDecision(activeCv.id, d)} disabled={submitted} />
@@ -155,17 +173,17 @@ export function Screening() {
           </ResizablePanelGroup>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-lifted">{list}</div>
+        <div className="overflow-hidden rounded-lg border bg-card">{list}</div>
       )}
 
       {!desktop && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent side="bottom" className="h-[92dvh] gap-0 rounded-t-2xl p-0">
+          <SheetContent side="bottom" className="h-[92dvh] gap-0 rounded-t-xl p-0">
             <SheetHeader className="border-b px-4 py-3">
               <SheetTitle>{activeCv?.name}</SheetTitle>
               <SheetDescription>Đọc CV rồi chọn Shortlist hoặc Loại.</SheetDescription>
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto bg-stone-100/70 p-3">{activeCv && <CVDocument cv={activeCv} />}</div>
+            <div className="flex-1 overflow-y-auto bg-subtle p-3">{activeCv && <CVDocument cv={activeCv} />}</div>
             {activeCv && (
               <DecisionBar
                 cv={activeCv}
@@ -184,16 +202,7 @@ export function Screening() {
         </Sheet>
       )}
 
-      {!submitted && (
-        <div className="mt-6 flex flex-col items-end gap-2">
-          {!allDone && <p className="text-sm text-muted-foreground">Xử lý đủ 6 CV (loại thì cần chọn lý do) để gửi shortlist.</p>}
-          <Button size="lg" disabled={!allDone} onClick={submit} className="gap-2">
-            <Send className="size-4" /> Gửi shortlist cho Hiring Manager
-          </Button>
-        </div>
-      )}
-
-      {submitted && <ScreeningFeedback cvs={cvs} dec={dec} onContinue={next} />}
+      {submitted && <ScreeningFeedback cvs={cvs} dec={dec} />}
     </StepShell>
   )
 }
@@ -203,9 +212,9 @@ function isDone(d?: ScreenDecision) {
 }
 
 function StatusChip({ d }: { d?: ScreenDecision }) {
-  if (!d) return <span className="text-[11px] text-muted-foreground">Chưa xem</span>
-  if (d.decision === "shortlist") return <span className="text-[11px] font-medium text-primary">Shortlist</span>
-  return <span className="text-[11px] font-medium text-destructive">{d.reason ? "Loại" : "Loại · cần lý do"}</span>
+  if (!d) return <span className="text-xs text-muted-foreground">Chưa xử lý</span>
+  if (d.decision === "shortlist") return <span className="text-xs font-medium text-primary">Shortlist</span>
+  return <span className="text-xs font-medium text-danger-700">{d.reason ? "Loại" : "Cần lý do"}</span>
 }
 
 function DecisionBar({
@@ -222,7 +231,7 @@ function DecisionBar({
   onDone?: () => void
 }) {
   return (
-    <div className="space-y-2 border-t bg-white px-4 py-3">
+    <div className="space-y-2 border-t bg-card px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant={d?.decision === "shortlist" ? "default" : "outline"}
@@ -231,7 +240,7 @@ function DecisionBar({
             onChange({ decision: "shortlist" })
             onDone?.()
           }}
-          className="h-11 flex-1 gap-2 sm:flex-none"
+          className="h-10 flex-1 gap-2 sm:flex-none"
           aria-pressed={d?.decision === "shortlist"}
         >
           <Check className="size-4" /> Shortlist
@@ -240,7 +249,7 @@ function DecisionBar({
           variant={d?.decision === "reject" ? "destructive" : "outline"}
           disabled={disabled}
           onClick={() => onChange({ decision: "reject", reason: d?.decision === "reject" ? d.reason : undefined })}
-          className="h-11 flex-1 gap-2 sm:flex-none"
+          className="h-10 flex-1 gap-2 sm:flex-none"
           aria-pressed={d?.decision === "reject"}
         >
           <X className="size-4" /> Loại
@@ -254,8 +263,8 @@ function DecisionBar({
               onDone?.()
             }}
           >
-            <SelectTrigger className="h-11 w-full min-w-0 sm:w-auto sm:flex-1" aria-label={`Lý do loại ${cv.name}`}>
-              <SelectValue placeholder="Chọn lý do loại…" />
+            <SelectTrigger className="h-10 w-full min-w-0 sm:w-auto sm:flex-1" aria-label={`Lý do loại ${cv.name}`}>
+              <SelectValue placeholder="Chọn lý do loại" />
             </SelectTrigger>
             <SelectContent>
               {REJECT_REASONS.map((r) => (
@@ -271,7 +280,7 @@ function DecisionBar({
   )
 }
 
-function ScreeningFeedback({ cvs, dec, onContinue }: { cvs: CV[]; dec: Record<string, ScreenDecision>; onContinue: () => void }) {
+function ScreeningFeedback({ cvs, dec }: { cvs: CV[]; dec: Record<string, ScreenDecision> }) {
   const judged = cvs.map((c) => ({ c, d: dec[c.id], j: judgeCV(c, dec[c.id]), a: ARCHETYPES.find((x) => x.id === c.archetype)! }))
   const qualified = judged.filter((x) => x.j.qualified)
   const unq = judged.filter((x) => !x.j.qualified)
@@ -282,9 +291,9 @@ function ScreeningFeedback({ cvs, dec, onContinue }: { cvs: CV[]; dec: Record<st
     <FeedbackPanel
       headline={`Bạn quyết định đúng ${judged.filter((x) => x.j.decisionOk).length}/6 CV`}
       output={
-        <ul className="space-y-2.5">
+        <ul className="divide-y border-y">
           {judged.map(({ c, d, j, a }) => (
-            <li key={c.id} className="flex gap-2.5 rounded-lg border bg-white p-2.5">
+            <li key={c.id} className="flex gap-2.5 py-2.5">
               <QualityIcon q={j.decisionOk && (j.qualified || j.reasonOk) ? "good" : j.decisionOk ? "ok" : "bad"} className="mt-0.5" />
               <div className="min-w-0 text-sm">
                 <div className="font-medium text-foreground">
@@ -335,8 +344,6 @@ function ScreeningFeedback({ cvs, dec, onContinue }: { cvs: CV[]; dec: Record<st
         },
       ]}
       facts={["atsReference", "notice"]}
-      onContinue={onContinue}
-      continueLabel="Sang 14:00 · Phone screen"
     >
       <HypoBadge>CV, tên người và điểm ATS đều là dữ liệu giả định</HypoBadge>
     </FeedbackPanel>

@@ -1,104 +1,60 @@
-import { BriefcaseBusiness, CalendarClock, Clock3, Info, Star, UsersRound, Volume2, VolumeX, ListChecks } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
-import { STEPS } from "@/content/steps"
+import { BookOpen, BriefcaseBusiness, Check, Clock3, Info, Volume2, VolumeX } from "lucide-react"
 import { PLAN } from "@/content/company"
+import { BOOLEAN_OPERATORS, GLOSSARY, GLOSSARY_ORDER } from "@/content/glossary"
+import { NAV_STEPS, stageIndex } from "@/content/steps"
 import { clockLabel, useGame } from "@/game/store"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { gotoStage, hashStage, resolveView, useHash } from "@/lib/nav"
 import { cn } from "@/lib/utils"
-
-const STEP_NAMES = ["Intake", "Sourcing", "Sàng lọc CV", "Phone screen", "Sự cố", "Offer", "Báo cáo"]
 
 export function TopBar() {
   const { session, outcome, clockExtra, sound, setSound } = useGame()
+  const hash = useHash()
   const stage = session?.stage ?? "welcome"
-  const meta = STEPS[stage]
   const inGame = !!session && stage !== "welcome"
-  const progress = meta.progress ?? (["reflection", "posttest", "done"].includes(stage) ? 8 : 0)
+  const showNav = inGame && stageIndex(stage) >= stageIndex("intake")
+  const view = session ? resolveView(hashStage(hash), stage).view : stage
   const k = outcome?.kpi
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-5">
-        <a href="#" className="flex shrink-0 items-center gap-2 rounded-md" aria-label="TA Day-in-Life — trang chơi">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white shadow-soft">
-            <BriefcaseBusiness className="size-4.5" aria-hidden />
-          </span>
-          <span className="hidden leading-tight sm:block">
-            <span className="block text-sm font-semibold">TA Day-in-Life</span>
-            <span className="block text-[11px] text-muted-foreground">KDOE441 · Nhóm 10</span>
-          </span>
+    <header className="sticky top-0 z-40 border-b bg-card">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-4">
+        <a href="#" className="flex shrink-0 items-center gap-2 rounded-md" aria-label="TA Day-in-Life, về màn hình đang chơi">
+          <BriefcaseBusiness className="size-5 text-primary" aria-hidden />
+          <span className="hidden text-sm font-semibold sm:inline">TA Day-in-Life</span>
         </a>
 
         {inGame && (
           <div
-            className="flex items-center gap-1.5 rounded-lg bg-highlight-soft px-2.5 py-1 text-highlight-foreground ring-1 ring-highlight/30"
+            className="flex items-center gap-1.5 rounded-md border border-accent-200 bg-accent-50 px-2 py-1 text-accent-700"
             aria-label={`Giờ trong game ${clockLabel(stage, clockExtra)}`}
           >
-            <Clock3 className="size-4 text-highlight" aria-hidden />
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={clockLabel(stage, clockExtra)}
-                initial={{ y: -8, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 8, opacity: 0 }}
-                className="num text-lg font-semibold leading-none"
-              >
-                {clockLabel(stage, clockExtra)}
-              </motion.span>
-            </AnimatePresence>
+            <Clock3 className="size-4 text-accent-500" aria-hidden />
+            <span className="num text-base font-semibold leading-none">{clockLabel(stage, clockExtra)}</span>
           </div>
         )}
 
-        {inGame && (
-          <nav aria-label="Tiến độ" className="hidden min-w-0 flex-1 flex-col gap-1.5 md:flex">
-            <span className="truncate text-xs text-muted-foreground">
-              {progress >= 1 && progress <= 7 ? (
-                <>
-                  Bước <span className="num font-semibold text-foreground">{progress}</span>/7 ·{" "}
-                  <span className="font-medium text-foreground">{STEP_NAMES[progress - 1]}</span>
-                </>
-              ) : progress > 7 ? (
-                "Đã xong 7/7 bước"
-              ) : (
-                "Khởi động"
-              )}
-            </span>
-            <ol className="flex max-w-md gap-1">
-              {STEP_NAMES.map((n, i) => {
-                const done = progress > i + 1
-                const current = progress === i + 1
-                return (
-                  <li
-                    key={n}
-                    title={`${i + 1} · ${n}`}
-                    aria-label={`Bước ${i + 1}: ${n}${done ? " (xong)" : current ? " (đang làm)" : ""}`}
-                    aria-current={current ? "step" : undefined}
-                    className={cn("h-1.5 flex-1 rounded-full bg-muted transition-colors", done && "bg-primary/55", current && "bg-highlight")}
-                  />
-                )
-              })}
-            </ol>
-          </nav>
+        {inGame && k && (
+          <dl className="hidden items-center gap-4 text-sm lg:flex" aria-label="Chỉ số trực tiếp">
+            <Kpi label="Pipeline" value={k.pipeline} />
+            <Kpi label="Shortlist" value={k.shortlisted} />
+            <Kpi label="CX" value={k.cx.toFixed(1)} />
+            <Kpi label="Lead time" value={`${k.leadTime} ngày`} warn={k.leadTime > PLAN.targetMax} />
+          </dl>
         )}
 
-        <div className="ml-auto flex items-center gap-0.5 sm:gap-1.5">
+        <div className="ml-auto flex items-center gap-1">
           {inGame && k && (
-            <div className="hidden items-center gap-3 rounded-lg border bg-white px-3 py-1 text-xs lg:flex" aria-label="KPI trực tiếp">
-              <Kpi icon={<UsersRound className="size-3.5" />} label="Pipeline" value={k.pipeline} />
-              <Kpi icon={<ListChecks className="size-3.5" />} label="Shortlist" value={k.shortlisted} />
-              <Kpi icon={<Star className="size-3.5" />} label="CX" value={k.cx.toFixed(1)} />
-              <Kpi icon={<CalendarClock className="size-3.5" />} label="Lead time" value={`${k.leadTime}d`} warn={k.leadTime > PLAN.targetMax} />
-            </div>
+            <dl className="mr-1 flex items-center gap-3 text-sm lg:hidden" aria-label="Chỉ số trực tiếp">
+              <Kpi label="Pipeline" value={k.pipeline} compact />
+              <Kpi label="Lead time" value={`${k.leadTime}n`} warn={k.leadTime > PLAN.targetMax} compact />
+            </dl>
           )}
-          {inGame && k && (
-            <div className="flex items-center gap-2 rounded-lg border bg-white px-2 py-1 text-xs lg:hidden" aria-label="KPI trực tiếp">
-              <Kpi icon={<UsersRound className="size-3.5" />} label="" value={k.pipeline} />
-              <Kpi icon={<CalendarClock className="size-3.5" />} label="" value={`${k.leadTime}d`} warn={k.leadTime > PLAN.targetMax} />
-            </div>
-          )}
+          <GlossarySheet />
           <button
             type="button"
             onClick={() => setSound(!sound)}
-            className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+            className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
             aria-pressed={sound}
             aria-label={sound ? "Tắt âm thanh" : "Bật âm thanh"}
             title={sound ? "Tắt âm thanh" : "Bật âm thanh"}
@@ -107,32 +63,116 @@ export function TopBar() {
           </button>
           <a
             href="#guide"
-            className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
-            aria-label="Hướng dẫn và thông tin"
+            className="hidden size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground sm:flex"
+            aria-label="Hướng dẫn"
             title="Hướng dẫn"
           >
             <Info className="size-4.5" />
           </a>
         </div>
       </div>
+
+      {showNav && session && (
+        <nav aria-label="Các bước" className="mx-auto max-w-6xl px-2 sm:px-4">
+          <ol className="-mb-px flex overflow-x-auto">
+            {NAV_STEPS.map((n, i) => {
+              const done = stageIndex(n.stage) < stageIndex(stage)
+              const current = n.stage === stage
+              const viewed = n.stage === view
+              const enabled = done || current
+              return (
+                <li key={n.stage} className="shrink-0">
+                  <button
+                    type="button"
+                    disabled={!enabled}
+                    onClick={() => gotoStage(n.stage)}
+                    aria-current={viewed ? "page" : undefined}
+                    aria-label={`Bước ${i + 1}: ${n.label}${current ? " (đang làm)" : done ? " (đã xong, xem lại)" : " (chưa mở)"}`}
+                    className={cn(
+                      "flex h-10 items-center gap-1.5 border-b-2 border-transparent px-2.5 text-sm whitespace-nowrap transition-colors duration-150",
+                      enabled ? "text-muted-foreground hover:text-foreground" : "cursor-not-allowed text-faint",
+                      viewed && "border-primary font-medium text-foreground",
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "num flex size-5 items-center justify-center rounded-full text-xs",
+                        done && "bg-selected text-primary",
+                        current && "bg-primary text-primary-foreground",
+                        !enabled && "border border-border",
+                      )}
+                    >
+                      {done ? <Check className="size-3" /> : i + 1}
+                    </span>
+                    <span className={cn(!viewed && "hidden md:inline")}>{n.label}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+      )}
     </header>
   )
 }
 
-function Kpi({ icon, label, value, warn }: { icon: React.ReactNode; label: string; value: string | number; warn?: boolean }) {
+function Kpi({ label, value, warn, compact }: { label: string; value: string | number; warn?: boolean; compact?: boolean }) {
   return (
-    <span className={cn("flex items-center gap-1 whitespace-nowrap text-muted-foreground", warn && "text-destructive")} title={label || undefined}>
-      <span aria-hidden>{icon}</span>
-      {label && <span>{label}</span>}
-      <motion.span
-        key={String(value)}
-        initial={{ scale: 1.25, color: "#f59e0b" }}
-        animate={{ scale: 1, color: warn ? "#c2410c" : "#1c1917" }}
-        transition={{ duration: 0.5 }}
-        className="num font-semibold"
-      >
+    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+      <dt className={cn("text-muted-foreground", compact && "sr-only")}>{label}</dt>
+      {compact && (
+        <span aria-hidden className="text-xs text-muted-foreground">
+          {label === "Pipeline" ? "PL" : "LT"}
+        </span>
+      )}
+      <dd className={cn("num font-semibold", warn && "text-danger-600")}>
         {value}
-      </motion.span>
-    </span>
+        {warn && <span className="sr-only"> (vượt mục tiêu)</span>}
+      </dd>
+    </div>
+  )
+}
+
+function GlossarySheet() {
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <button
+          type="button"
+          className="flex h-9 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground hover:bg-hover hover:text-foreground"
+          aria-label="Thuật ngữ"
+        >
+          <BookOpen className="size-4.5" aria-hidden />
+          <span className="hidden sm:inline">Thuật ngữ</span>
+        </button>
+      </SheetTrigger>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+        <SheetHeader className="border-b">
+          <SheetTitle>Thuật ngữ</SheetTitle>
+          <SheetDescription>Các từ chuyên môn trong trò chơi, theo thứ tự xuất hiện.</SheetDescription>
+        </SheetHeader>
+        <dl className="divide-y px-4 pb-6">
+          {GLOSSARY_ORDER.map((key) => (
+            <div key={key} className="py-3">
+              <dt className="font-medium">{GLOSSARY[key].term}</dt>
+              <dd className="mt-0.5 text-sm text-muted-foreground">{GLOSSARY[key].text}</dd>
+              {key === "boolean" && (
+                <dd className="mt-2">
+                  <ul className="space-y-1 text-sm">
+                    {BOOLEAN_OPERATORS.map((o) => (
+                      <li key={o.op}>
+                        <code className="num rounded-sm bg-muted px-1 text-xs font-semibold">{o.op}</code>{" "}
+                        <span className="text-muted-foreground">{o.meaning}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      </SheetContent>
+    </Sheet>
   )
 }

@@ -1,8 +1,6 @@
-import { ArrowRight } from "lucide-react"
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
 import { OptionCard } from "@/components/bits"
-import { StepShell } from "@/components/StepShell"
+import { NextButton, StepShell } from "@/components/StepShell"
 import { TEST_QUESTIONS, type TestAnswers } from "@/content/tests"
 import { FEEDBACK_QUESTIONS } from "@/content/reflection"
 import { useGame } from "@/game/store"
@@ -22,25 +20,39 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
     setAns({ ...ans, [qid]: nextVals })
   }
 
+  const submit = () => {
+    if (mode === "pre") update({ pre: ans })
+    else update({ post: ans, feedback: { ...fb, comment: fb.comment.normalize("NFC") } })
+    next()
+  }
+
+  const hint = !allAnswered ? "Trả lời đủ 5 câu để tiếp tục." : !fbDone ? "Chọn mức đánh giá cho 2 câu góp ý." : ""
+
   return (
-    <StepShell stage={mode === "pre" ? "pretest" : "posttest"}>
+    <StepShell
+      stage={mode === "pre" ? "pretest" : "posttest"}
+      primary={
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+          <NextButton label={mode === "pre" ? "Nộp bài, bắt đầu 09:00" : "Nộp bài, xem kết quả"} disabled={!allAnswered || !fbDone} onClick={submit} />
+        </div>
+      }
+    >
       <p className="mb-6 max-w-2xl text-muted-foreground">
         {mode === "pre"
-          ? "Trả lời theo hiểu biết hiện tại của bạn — không cần tra cứu. Đáp án sẽ được giải thích ở cuối trò chơi."
-          : "Cùng 5 câu hỏi như lúc đầu. Trả lời theo những gì bạn hiểu bây giờ, sau đó cho nhóm xin 3 góp ý ngắn."}
+          ? "Trả lời theo hiểu biết hiện tại, không cần tra cứu. Đáp án được giải thích ở cuối trò chơi. Sau khi nộp, bạn không mở lại bài này được."
+          : "Cùng 5 câu hỏi như lúc đầu. Trả lời theo những gì bạn hiểu bây giờ, rồi cho nhóm xin 3 góp ý ngắn."}
       </p>
-      <div className="space-y-6">
+      <div className="max-w-3xl divide-y border-y">
         {TEST_QUESTIONS.map((q, i) => (
-          <fieldset key={q.id} className="rounded-xl border bg-card p-4 shadow-soft sm:p-5">
+          <fieldset key={q.id} className="py-6">
             <legend className="sr-only">Câu {i + 1}</legend>
-            <div className="mb-3 flex gap-3">
-              <span className="num flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-primary">
-                {i + 1}
-              </span>
-              <h2 className="text-[17px] font-semibold leading-snug">{q.q}</h2>
-            </div>
+            <h2 className="mb-3 text-base font-semibold leading-snug">
+              <span className="num mr-1.5 text-muted-foreground">{i + 1}.</span>
+              {q.q}
+            </h2>
             {q.case && (
-              <div className="mb-3 rounded-lg bg-muted/70 p-3 text-sm">
+              <div className="mb-3 rounded-md border bg-subtle p-3 text-sm">
                 <p className="mb-2">{q.case.intro}</p>
                 <ul className="space-y-1">
                   {q.case.rows.map((r) => (
@@ -68,41 +80,24 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
         ))}
 
         {mode === "post" && (
-          <fieldset className="rounded-xl border bg-card p-4 shadow-soft sm:p-5">
+          <fieldset className="py-6">
             <legend className="sr-only">Góp ý</legend>
-            <h2 className="mb-4 text-[17px]">Góp ý cho nhóm</h2>
+            <h2 className="mb-4 text-base font-semibold">Góp ý cho nhóm</h2>
             <Rating label={FEEDBACK_QUESTIONS.usefulness} value={fb.usefulness} onChange={(v) => setFb({ ...fb, usefulness: v })} lo="Không hữu ích" hi="Rất hữu ích" />
             <Rating label={FEEDBACK_QUESTIONS.intention} value={fb.intention} onChange={(v) => setFb({ ...fb, intention: v })} lo="Không muốn" hi="Rất muốn" />
-            <label className="mt-4 block text-[15px] font-medium" htmlFor="comment">
+            <label className="mt-4 block text-sm font-medium" htmlFor="comment">
               {FEEDBACK_QUESTIONS.comment}
             </label>
             <Textarea
               id="comment"
               value={fb.comment}
               onChange={(e) => setFb({ ...fb, comment: e.target.value })}
-              className="mt-2 min-h-24"
+              className="mt-1.5 min-h-24"
               placeholder="Vui lòng không ghi tên hay thông tin liên lạc."
               maxLength={800}
             />
           </fieldset>
         )}
-      </div>
-
-      <div className="mt-6 flex flex-col items-end gap-2">
-        {!allAnswered && <p className="text-sm text-muted-foreground">Hãy trả lời đủ 5 câu để tiếp tục.</p>}
-        {allAnswered && !fbDone && <p className="text-sm text-muted-foreground">Chọn mức đánh giá cho 2 câu góp ý.</p>}
-        <Button
-          size="lg"
-          disabled={!allAnswered || !fbDone}
-          className="gap-2"
-          onClick={() => {
-            if (mode === "pre") update({ pre: ans })
-            else update({ post: ans, feedback: { ...fb, comment: fb.comment.normalize("NFC") } })
-            next()
-          }}
-        >
-          {mode === "pre" ? "Bắt đầu lúc 09:00" : "Xem kết quả trước & sau"} <ArrowRight className="size-4" />
-        </Button>
       </div>
     </StepShell>
   )
@@ -111,7 +106,7 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
 function Rating({ label, value, onChange, lo, hi }: { label: string; value: number; onChange: (v: number) => void; lo: string; hi: string }) {
   return (
     <div className="mb-4">
-      <div className="mb-2 text-[15px] font-medium" id={label}>
+      <div className="mb-2 text-sm font-medium" id={label}>
         {label}
       </div>
       <div role="radiogroup" aria-labelledby={label} className="flex gap-2">
@@ -124,8 +119,8 @@ function Rating({ label, value, onChange, lo, hi }: { label: string; value: numb
             aria-label={`${n} trên 5`}
             onClick={() => onChange(n)}
             className={cn(
-              "num flex size-11 items-center justify-center rounded-lg border text-base font-semibold transition-colors hover:border-primary",
-              value === n ? "border-primary bg-primary text-white" : "bg-white",
+              "num flex size-11 items-center justify-center rounded-md border text-base font-semibold transition-colors duration-150",
+              value === n ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-hover",
             )}
           >
             {n}
