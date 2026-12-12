@@ -1,3 +1,4 @@
+import { nextLabel } from "@/content/steps"
 import { BellRing, Timer } from "lucide-react"
 import { motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
@@ -110,7 +111,7 @@ export function Crisis() {
   )
 
   const primary = submitted ? (
-    <NextButton label="Sang bước Offer" onClick={next} />
+    <NextButton label={nextLabel("crisis")} onClick={next} />
   ) : !review ? (
     <Button onClick={() => setOpen(true)} data-open-crisis>
       {started.current ? "Tiếp tục xử lý sự cố" : "Mở tin nhắn mới"}

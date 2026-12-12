@@ -250,7 +250,7 @@ function updateMusic() {
   }, ms + 100)
 }
 
-/** The game says whether a gameplay step (intake … dashboard) is on screen. */
+/** The game turns background music on (every screen, once audio is unlocked by "Bắt đầu"). */
 export function setMusicStage(active: boolean) {
   if (musicWanted === active) return
   musicWanted = active

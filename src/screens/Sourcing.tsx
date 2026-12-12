@@ -1,3 +1,4 @@
+import { nextLabel } from "@/content/steps"
 import { Check, Info, Search, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { HypoBadge } from "@/components/bits"
@@ -143,7 +144,7 @@ export function Sourcing() {
       : liveError
         ? "Sửa lỗi trong chuỗi Boolean trước"
         : "Làm bước 2 trước: viết chuỗi tìm kiếm"
-  const primary = submitted && <NextButton label="Sang bước Lọc CV" onClick={next} />
+  const primary = submitted && <NextButton label={nextLabel("sourcing")} onClick={next} />
 
   const task =
     cur === 4 ? (

@@ -1,3 +1,4 @@
+import { nextLabel } from "@/content/steps"
 import {
   DndContext,
   KeyboardSensor,
@@ -161,7 +162,7 @@ export function Screening() {
       }
       primary={
         submitted ? (
-          <NextButton label="Sang bước Phone screen" onClick={next} />
+          <NextButton label={nextLabel("screening")} onClick={next} />
         ) : (
           <NextButton
             label="Chốt shortlist"
@@ -421,7 +422,7 @@ function CardItem({
         <MatchBadge v={cv.ats} />
         {!locked && <MoveMenu name={cv.name} col={col} move={move} />}
       </div>
-      {col === "reject" && <ReasonSelect name={cv.name} value={reason} onChange={setReason} disabled={locked} className="mt-2 h-8 w-full text-[13px]" />}
+      {col === "reject" && <ReasonSelect name={cv.name} value={reason} onChange={setReason} disabled={locked} className="mt-2 min-h-8 w-full text-[13px]" />}
     </li>
   )
 }
@@ -471,7 +472,13 @@ function MoveMenu({ name, col, move }: { name: string; col: Col; move: (to: Col)
 function ReasonSelect({ name, value, onChange, disabled, className }: { name: string; value?: string; onChange: (v: string) => void; disabled?: boolean; className?: string }) {
   return (
     <Select value={value ?? ""} disabled={disabled} onValueChange={onChange}>
-      <SelectTrigger className={cn(!value && "border-destructive", className)} aria-label={`Lý do loại ${name}`} data-reason>
+      <SelectTrigger
+        className={cn(
+          // the chosen reason wraps instead of being cut off
+          "h-auto whitespace-normal py-1.5 text-left data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none",
+          !value && "border-destructive",
+          className,
+        )} aria-label={`Lý do loại ${name}`} data-reason>
         <SelectValue placeholder="Chọn lý do loại" />
       </SelectTrigger>
       <SelectContent>
@@ -590,7 +597,7 @@ function CvSheet({
                         </Button>
                       ))}
                     </div>
-                    {col === "reject" && <ReasonSelect name={cv.name} value={reason} onChange={setReason} className="mt-2 h-9 w-full" />}
+                    {col === "reject" && <ReasonSelect name={cv.name} value={reason} onChange={setReason} className="mt-2 min-h-9 w-full" />}
                   </div>
                 )}
                 <Button variant="outline" className="w-full" onClick={onClose}>

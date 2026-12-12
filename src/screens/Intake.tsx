@@ -1,3 +1,4 @@
+import { nextLabel } from "@/content/steps"
 import { AlertTriangle, Lock, Send } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
@@ -163,13 +164,13 @@ export function Intake() {
   )
 
   return (
-    <StepShell stage="intake" task={task} aside={aside} asideFirst={false} primary={done && <NextButton label="Sang bước Sourcing" onClick={next} />}>
+    <StepShell stage="intake" task={task} aside={aside} asideFirst={false} primary={done && <NextButton label={nextLabel("intake")} onClick={next} />}>
       <div className="overflow-hidden rounded-lg border bg-card">
         <div className="flex items-center gap-3 border-b px-4 py-2">
           <PersonAvatar seed={hm.seed} bg={hm.bg} name={hm.name} size={32} />
           <div className="min-w-0">
             <div className="font-semibold leading-tight">{hm.name}</div>
-            <div className="truncate text-[13px]">{hm.role}</div>
+            <div className="text-[13px]">{hm.role}</div>
           </div>
           {typing && !review && (
             <button type="button" onClick={() => (skip.current = true)} className="ml-auto rounded-md px-2 py-1 text-sm font-medium text-primary hover:bg-hover" data-skip>

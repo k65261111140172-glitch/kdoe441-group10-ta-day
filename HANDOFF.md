@@ -12,6 +12,7 @@ You can edit everything directly on GitHub (pencil icon → Commit changes). The
 | What | File |
 |---|---|
 | Step titles, clock times, the Brief (Context / Task / Input / Output), the one-line explanation under each step title (`lead`), the 7 steps in the top navigator | `src/content/steps.ts` |
+| Step names used by every "Tiếp tục: {name}" button and the navigator (`name`, `enterLabel`); add a step to `STAGE_ORDER` and `STEPS` and all labels follow | `src/content/steps.ts` (`nextLabel`, `enterLabel`, `forwardFrom`) |
 | **Glossary**: every HR term explanation (shown next to the term and in the “Thuật ngữ” side sheet) and the Boolean operator examples | `src/content/glossary.ts` |
 | Intake chat questions and Hiring Manager replies | `src/content/intake.ts` |
 | Sourcing channels, budget and Boolean options | `src/content/sourcing.ts` |

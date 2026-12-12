@@ -16,10 +16,10 @@ Non-commercial student project. All people and companies in the game are fiction
 | 3 CV screening | 13:00 | Move 6 seeded English CVs (with traps) across an ATS kanban (Mới, Sàng lọc, Phone screen, Shortlist, Loại) by drag, keyboard or menu; the match % is reference only |
 | 4 Phone screen | 14:00 | A call screen: ask 3 of 6 questions (6 types), one at a time, to check a CV claim; 3 live meters |
 | 5 Crisis | 15:45 | A dialog with an optional 90 s timer: a candidate cancels, the Hiring Manager says "just hire faster" |
-| 6 Offer | 17:00 | Compose the offer email from blocks against a competing offer and send it, then a respectful rejection and the data choice |
+| 6 Offer | 17:00 | Two numbered sub-steps: the offer (salary on a number line with the band, competing offer and ask; 2 levers; probation) with a live email preview, then the rejection and the data choice; the candidate's reply replaces the task card |
 | 7 Dashboard | 17:45 | One-line result, 4 KPI cards vs target, "Quyết định của bạn" (misses first, with what an experienced TA would do), competency bars, funnel and Myth vs Reality under "Xem thêm" |
 | Reflection | 18:00 | 3 reflection questions and a 30-day plan (action 1: reach out to a TA) |
-| Post-test | — | The same 5 questions, 2 ratings and a comment; pre vs post |
+| Final test | — | Entered from the reflection via "Xem bạn đã hiểu thêm bao nhiêu": the same 5 questions, 2 ratings and a comment; then results (pre vs post), a thank-you screen and "Về màn hình chính" |
 
 Each step labels the six course components: Context, Learner's task, Input data, Output, Feedback criteria and Reflection questions.
 
@@ -74,7 +74,7 @@ All text and numbers are in `src/content/` (one file per step, plus `facts.ts`, 
 
 ## Testing
 
-`tests/playthrough.mjs` plays the whole game, including the post-test, in 5 ways: `kb` (keyboard only, best answers), `rm` (prefers-reduced-motion, worst answers), `mute` (turns music and sound off and lowers the volume in the top bar, reloads, checks the settings stay), `back` (goes back to earlier steps and reloads mid-game, mixed answers) and `noaudio` (the build without its audio files). It checks for script errors, horizontal overflow, the hash routes, exactly one task card per screen, that no invisible element covers a primary button, that a disabled button says why, that music starts only after "Bắt đầu", is silent in the tests and ducks during the phone call, and that a reload never loses progress or moves the clock. Waits run at 5% speed through `?delay=0.05` (`DELAY=1` for real speed).
+`tests/playthrough.mjs` plays the whole game, including the post-test, in 5 ways: `kb` (keyboard only, best answers), `rm` (prefers-reduced-motion, worst answers), `mute` (turns music and sound off and lowers the volume in the top bar, reloads, checks the settings stay), `back` (goes back to earlier steps and reloads mid-game, mixed answers) and `noaudio` (the build without its audio files). It checks for script errors, horizontal overflow, the hash routes, exactly one task card per screen, that no invisible element covers a primary button, that a disabled button says why, that music starts only after "Bắt đầu", plays on every screen and ducks during the phone call, that no two text blocks overlap and no text is clipped (every recorded screen and state, at the current scroll and at the bottom), and that a reload never loses progress or moves the clock. Waits run at 5% speed through `?delay=0.05` (`DELAY=1` for real speed).
 
 ```powershell
 npx playwright install chromium

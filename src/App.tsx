@@ -13,7 +13,7 @@ import { setMusicStage } from "@/lib/sound"
 import { AboutPage, AdminPage, ChangelogPage, GuidePage } from "@/pages/Pages"
 import { Crisis } from "@/screens/Crisis"
 import { Dashboard } from "@/screens/Dashboard"
-import { Done } from "@/screens/Done"
+import { Done, Thanks } from "@/screens/Done"
 import { Intake } from "@/screens/Intake"
 import { Offer } from "@/screens/Offer"
 import { Phone } from "@/screens/Phone"
@@ -22,8 +22,6 @@ import { Screening } from "@/screens/Screening"
 import { Sourcing } from "@/screens/Sourcing"
 import { TestScreen } from "@/screens/TestScreen"
 import { Welcome } from "@/screens/Welcome"
-
-const MUSIC_STAGES = new Set<StageKey>(["intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard"])
 
 function screenFor(stage: StageKey) {
   switch (stage) {
@@ -50,6 +48,8 @@ function screenFor(stage: StageKey) {
       return <TestScreen mode="post" key="post" />
     case "done":
       return <Done />
+    case "thanks":
+      return <Thanks />
   }
 }
 
@@ -85,10 +85,10 @@ function Game({ hidden, hash }: { hidden: boolean; hash: string }) {
     if (view && window.location.hash !== stageHash(view)) window.location.replace(stageHash(view))
   }, [current, view, hidden, hash])
 
-  // background music only during the 7 gameplay steps (never in the tests or the reflection)
+  // background music on every screen; it starts once the player presses "Bắt đầu" (browsers block audio before a click)
   useEffect(() => {
-    setMusicStage(!!current && !hidden && MUSIC_STAGES.has(current))
-  }, [current, hidden])
+    setMusicStage(true)
+  }, [])
 
   if (!session || !current) return hidden ? null : <Welcome />
   return (
@@ -120,7 +120,7 @@ function Footer() {
         <a href="#credits" className="hover:text-foreground hover:underline">
           Ghi công
         </a>
-        {session && session.stage !== "done" && (
+        {session && session.stage !== "done" && session.stage !== "thanks" && (
           <button
             type="button"
             className="hover:text-foreground hover:underline"

@@ -1,3 +1,4 @@
+import { nextLabel } from "@/content/steps"
 import { PhoneCall, PhoneOff } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
@@ -225,7 +226,7 @@ export function Phone() {
   const minutes = answered.reduce((a, t) => a + MINUTES[t], 0)
 
   const primary = submitted ? (
-    <NextButton label="Sang bước Sự cố" onClick={next} />
+    <NextButton label={nextLabel("phone")} onClick={next} />
   ) : (
     <NextButton
       label="Lưu ghi chú phone screen"

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { COMP_BY_KEY } from "@/content/competencies"
 import { REACH_OUT, REFLECTION_QUESTIONS } from "@/content/reflection"
-import { COURSE_LABELS } from "@/content/steps"
+import { COURSE_LABELS, nextLabel } from "@/content/steps"
 import { useGame } from "@/game/store"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
 import { cn } from "@/lib/utils"
@@ -35,7 +35,7 @@ export function Reflection() {
 
   const primary = (
     <NextButton
-      label="Làm bài kiểm tra sau"
+      label={nextLabel("reflection")}
       disabled={!canGo}
       reason="Viết ít nhất 1 câu trả lời để tiếp tục"
       onReason={() => document.getElementById("r0")?.focus()}
@@ -53,7 +53,7 @@ export function Reflection() {
   )
   const task = canGo ? (
     <Task n="2/2" done>
-      Xong. Xem kế hoạch 30 ngày rồi bấm “Làm bài kiểm tra sau”.
+      Xong. Xem kế hoạch 30 ngày rồi bấm “{nextLabel("reflection")}”.
     </Task>
   ) : (
     <Task n="1/2">Trả lời ít nhất 1 câu hỏi bên dưới.</Task>

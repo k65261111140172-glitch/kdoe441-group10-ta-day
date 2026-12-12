@@ -1,5 +1,31 @@
 # Change log
 
+## v1.6b – sửa lỗi, 2026-12-12
+
+### Phần v1.5 còn thiếu, nay đã làm
+- Nhạc nền chạy trên mọi màn hình (bài khởi động, suy ngẫm, bài kiểm tra cuối, kết quả), bắt đầu khi bấm "Bắt đầu". Trước đây chỉ có trong 7 bước làm việc.
+- Bước Offer làm lại: thẻ nhiệm vụ "Bước 1/2" và "Bước 2/2", các mục đánh số 1–3, thanh lương dạng trục số (band, offer bên khác 15,5, ứng viên mong muốn 16,5), email xem trước cập nhật ngay khi chọn, nút gửi ở góc dưới bên phải email.
+- Cuối game: Suy ngẫm → "Xem bạn đã hiểu thêm bao nhiêu" (bài kiểm tra cuối) → Kết quả → Lời cảm ơn → "Về màn hình chính".
+
+### Offer: không còn chữ bị che
+- Nguyên nhân: cột trái ("Thông tin cần dùng" và "Kiểm tra trước khi gửi") dính cố định khi cuộn (sticky), nên đè lên thư trả lời của ứng viên. Bỏ sticky, bỏ thẻ kiểm tra; nút "Đã gửi" giờ nằm đúng chỗ nút gửi trong email.
+- Sau khi gửi, thư trả lời của ứng viên (ảnh đại diện, giờ trong game, trích dẫn) thay cho thẻ nhiệm vụ ở trên cùng, kèm một câu hậu quả: teal khi kết quả tốt, amber khi ứng viên từ chối hoặc cần xem lại. Trang tự cuộn lên để thấy thư.
+
+### Báo cáo cuối ngày gọn hơn
+- Trên cùng: "2/4 vị trí, 25 ngày" chữ lớn và một dòng "Cần luyện: …". Bỏ câu dài và thẻ hướng dẫn.
+- 4 thẻ chỉ số chỉ còn tên, con số lớn và Đạt/Chưa đạt. Mục tiêu và giải thích chuyển vào tooltip; bỏ thanh tiến độ.
+- "Cần xem lại" chỉ hiện các quyết định cần xem lại (tối đa 3 thẻ), mỗi thẻ có giờ, tên bước, một câu và "Xem cách TA có kinh nghiệm làm" (đóng sẵn). Các quyết định tốt gom vào một dòng "N quyết định tốt".
+- "Năng lực" chỉ hiện 3 ô: mạnh nhất (teal) và 2 yếu nhất (amber), có "Xem tất cả năng lực". Ghi chú về điểm nằm trong tooltip cạnh tiêu đề.
+
+### Nhãn nút "Tiếp tục"
+- Mọi nút sang bước sau lấy tên từ một nơi duy nhất (danh sách bước): "Tiếp tục: {tên bước sau}". Sau báo cáo là "Tiếp tục: Suy ngẫm". Khi thêm bước mới, nhãn tự đúng.
+- Khi xem lại một bước cũ, nút "Tiếp tục" đi tới bước kế tiếp (giống "Quay lại" đi lùi), không còn nhãn "Tiếp tục: Kiểm tra sau".
+- Bài kiểm tra cuối chỉ vào được từ màn Suy ngẫm qua nút "Xem bạn đã hiểu thêm bao nhiêu".
+
+### Kiểm tra tự động
+- Ở mỗi màn hình và trạng thái (1440×900, 1366×768, 390), bài chơi thử kiểm tra không có hai khối chữ nào đè nhau và không có chữ bị cắt trong khung ẩn phần thừa, ở vị trí hiện tại và khi cuộn xuống cuối.
+- Chơi tới màn cảm ơn rồi về màn hình chính.
+
 ## v1.6 – báo cáo cuối ngày, 2026-12-12
 
 ### Một câu kết quả ở trên cùng

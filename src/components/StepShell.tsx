@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Info } from "lucide-react"
 import { motion } from "motion/react"
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react"
 import { playSfx } from "@/lib/sound"
-import { COURSE_LABELS, NAV_STEPS, STEPS, prevReviewable, type StageKey } from "@/content/steps"
+import { COURSE_LABELS, STEPS, enterLabel, forwardFrom, prevReviewable, type StageKey } from "@/content/steps"
 import type { Criterion } from "@/content/types"
 import type { FactKey } from "@/content/facts"
 import { useGame } from "@/game/store"
@@ -12,15 +12,6 @@ import { gotoStage } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 import { FactChip, QualityIcon } from "./bits"
 
-/** Label for the button that returns from review mode to the step in progress. */
-export function continueLabel(stage: StageKey) {
-  const i = NAV_STEPS.findIndex((n) => n.stage === stage)
-  if (i >= 0) return `Tiếp tục bước ${i + 1}: ${NAV_STEPS[i].label}`
-  if (stage === "reflection") return "Tiếp tục: Suy ngẫm"
-  if (stage === "posttest") return "Tiếp tục: Kiểm tra sau"
-  if (stage === "done") return "Tiếp tục: Kết quả"
-  return "Tiếp tục"
-}
 
 /**
  * Every step: title + one instruction line ("Xem thêm" opens the brief), the
@@ -36,6 +27,8 @@ export function StepShell({
   asideWidth = 320,
   wide,
   task,
+  result,
+  bare,
   back,
 }: {
   stage: StageKey
@@ -50,6 +43,10 @@ export function StepShell({
   primary?: ReactNode
   /** the single "do this now" anchor (teal card under the title); defaults to the step's instruction */
   task?: ReactNode
+  /** replaces the teal task card after the step's action is done (e.g. the candidate's reply) */
+  result?: ReactNode
+  /** no title or task card: the screen draws its own heading (report, results) */
+  bare?: boolean
   /** replaces "Quay lại bước trước" bottom-left (e.g. previous question inside a test) */
   back?: ReactNode
 }) {
@@ -69,11 +66,18 @@ export function StepShell({
           </div>
         )}
 
+        {bare ? (
+          <h1 className="sr-only">
+            <RichText text={meta.title} seen={seen} />
+          </h1>
+        ) : (
         <header className="mb-4">
           <h1 className="text-xl">
             <RichText text={meta.title} seen={seen} />
           </h1>
-          {(task || meta.instruction || meta.brief) && (
+          {result && !review ? (
+            <div className="mt-2">{result}</div>
+          ) : (task || meta.instruction || meta.brief) && (
             <div
               className={cn(
                 "mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1",
@@ -117,6 +121,7 @@ export function StepShell({
             </dl>
           )}
         </header>
+        )}
 
         {aside ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5" style={{ ["--aside" as string]: `${asideWidth}px` }}>
@@ -146,8 +151,8 @@ export function StepShell({
           <span />
         )}
         {review && session ? (
-          <Button onClick={() => gotoStage(session.stage)} className="gap-1.5" data-continue>
-            {continueLabel(session.stage)} <ArrowRight className="size-4" aria-hidden />
+          <Button onClick={() => gotoStage(forwardFrom(stage, session.stage))} className="gap-1.5" data-continue>
+            {enterLabel(forwardFrom(stage, session.stage))} <ArrowRight className="size-4" aria-hidden />
           </Button>
         ) : (
           primary

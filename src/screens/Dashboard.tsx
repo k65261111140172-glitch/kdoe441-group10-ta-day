@@ -1,6 +1,5 @@
 import NumberFlow from "@number-flow/react"
-import { AlertTriangle, Check, ChevronDown, Minus } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
+import { AlertTriangle, Check, ChevronDown, Info, Minus } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { FactChip, HypoBadge, OptionCard } from "@/components/bits"
 import { NextButton, StepShell, Task } from "@/components/StepShell"
@@ -9,7 +8,7 @@ import { PLAN } from "@/content/company"
 import { HM_REPLIES } from "@/content/crisis"
 import { MYTHS } from "@/content/myths"
 import { REPORT_METRICS, REPORT_PICK } from "@/content/offer"
-import { type StageKey } from "@/content/steps"
+import { type StageKey, nextLabel } from "@/content/steps"
 import { EXPERT_NOTE } from "@/content/timeline"
 import type { CompKey } from "@/content/types"
 import type { CV } from "@/game/cvgen"
@@ -155,22 +154,14 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
   return rows
 }
 
-/** Thin bar: how far the value is along its scale, with an optional tick at the target. */
-function Bar({ fill, mark, miss }: { fill: number; mark?: number; miss: boolean }) {
-  return (
-    <div className="relative mt-1.5 h-1.5 rounded-full bg-gray-200" aria-hidden>
-      <div className={cn("h-full rounded-full", miss ? "bg-accent-600" : "bg-primary")} style={{ width: `${Math.max(3, Math.min(100, fill * 100))}%` }} />
-      {mark !== undefined && <span className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-gray-900" style={{ left: `calc(${mark * 100}% - 1px)` }} />}
-    </div>
-  )
-}
-
 export function Dashboard() {
   const { session, cvs, outcome, update, next, review } = useGame()
   const saved = session?.report?.metrics
   const [metrics, setMetrics] = useState<string[]>(saved ?? [])
   const [revealed, setRevealed] = useState(!!saved)
-  const [opened, setOpened] = useState<Set<StageKey> | null>(null)
+  const [opened, setOpened] = useState<Set<StageKey>>(() => new Set())
+  const [others, setOthers] = useState(false)
+  const [allComps, setAllComps] = useState(false)
   const [more, setMore] = useState(false)
   const moreRef = useRef<HTMLDivElement>(null)
   // KPI numbers count up once, the first time the report opens (not in review)
@@ -227,9 +218,7 @@ export function Dashboard() {
   const comps = outcome.comps.filter((c) => c.max > 0)
   const sorted = [...comps].sort((a, b) => a.pct - b.pct)
   const strongest = comps.find((c) => c.key === outcome.strongest) ?? sorted[sorted.length - 1]
-  // the weakest one, plus the second weakest when it is also under 60%
-  const weak = new Set<CompKey>([sorted[0]?.key, ...(sorted[1] && sorted[1].pct < 60 && sorted[1].key !== strongest?.key ? [sorted[1].key] : [])].filter(Boolean) as CompKey[])
-  const weakest = sorted[0]
+  const weakest = sorted.find((c) => c.key !== strongest.key) ?? sorted[0]
   const plain = cvs.find((c) => c.archetype === "plain")!
   const buzz = cvs.find((c) => c.archetype === "buzzword")!
   const channels = Object.values(session?.sourcing?.alloc ?? {}).filter((v) => v > 0).length
@@ -243,171 +232,247 @@ export function Dashboard() {
       .replace("{offerResult}", k.accepted ? "ứng viên đã nhận offer" : "ứng viên đã từ chối offer")
 
   const rows = decisions(session!, cvs, outcome)
-  // misses first (most costly on top), the rest in time order
-  const ordered = [...rows.filter((r) => r.q === "bad").sort((a, b) => b.weight - a.weight), ...rows.filter((r) => r.q !== "bad")]
-  // the 1–2 most important misses are open by default
-  const defaultOpen = new Set(ordered.filter((r) => r.q === "bad").slice(0, 2).map((r) => r.stage))
-  const isOpen = (st: StageKey) => (opened ?? defaultOpen).has(st)
+  // up to 3 misses as cards (most costly first); everything else folds into one line, in time order
+  const misses = rows.filter((r) => r.q === "bad").sort((a, b) => b.weight - a.weight)
+  const shown = misses.slice(0, 3)
+  const rest = rows.filter((r) => !shown.includes(r))
+  const count = (q: Q) => rest.filter((r) => r.q === q).length
+  const restParts = [count("bad") && `${count("bad")} cần xem lại khác`, count("ok") && `${count("ok")} tạm được`, count("good") && `${count("good")} tốt`].filter(Boolean) as string[]
+  const restAllGood = rest.every((r) => r.q === "good")
+  const restLabel = restParts.length ? restParts.join(", ").replace(/^(\d+) /, "$1 quyết định ") : ""
   const flip = (st: StageKey) => {
-    const n = new Set(opened ?? defaultOpen)
+    const n = new Set(opened)
     if (n.has(st)) n.delete(st)
     else n.add(st)
     setOpened(n)
   }
+  const weak2 = sorted.filter((c) => c.key !== strongest.key).slice(0, 2)
 
-  const headline = `Bạn tuyển được ${k.filled}/${k.planned} vị trí trong ${k.leadTime} ngày. Mạnh nhất: ${lowerFirst(COMP_VI[strongest.key])}. Cần luyện: ${lowerFirst(COMP_VI[weakest.key])}.`
-
-  const kpis: { label: string; value: ReactNode; target: string; ok: boolean; fill: number; mark?: number }[] = [
+  const kpis: { label: string; value: ReactNode; target: string; ok: boolean }[] = [
     {
       label: "Fulfillment rate",
       value: <NumberFlow value={counted ? k.fulfillment : 0} suffix="%" />,
-      target: `Mục tiêu 100% (${k.filled}/${k.planned} vị trí ${PLAN.month})`,
+      target: `Mục tiêu 100%: tuyển đủ ${k.planned} vị trí ${PLAN.month}. Hôm nay ${k.filled}/${k.planned}.`,
       ok: k.fulfillment >= 100,
-      fill: k.fulfillment / 100,
     },
     {
       label: "Time-to-fill dự kiến",
       value: <NumberFlow value={counted ? k.leadTime : 0} suffix=" ngày" />,
-      target: `Mục tiêu tối đa ${PLAN.targetMax} ngày`,
+      target: `Mục tiêu tối đa ${PLAN.targetMax} ngày từ lúc đăng tin đến khi ứng viên nhận việc.`,
       ok: k.leadTime <= PLAN.targetMax,
-      fill: k.leadTime / 30,
-      mark: PLAN.targetMax / 30,
     },
     {
       label: "Trải nghiệm ứng viên",
       value: <NumberFlow value={counted ? k.cx : 0} locales="vi-VN" format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} suffix="/5" />,
-      target: "Mục tiêu từ 4,0",
+      target: "Mục tiêu từ 4,0/5, tính theo cách bạn đối xử với ứng viên cả ngày.",
       ok: k.cx >= 4,
-      fill: k.cx / 5,
-      mark: 4 / 5,
     },
     {
       label: "Rủi ro nghỉ thử việc",
       value: riskLabel(k.risk),
-      target: "Mục tiêu: thấp",
+      target: "Mục tiêu: thấp. Tăng khi gây áp lực, thử việc dài hoặc tuyển sai must-have.",
       ok: k.risk < 1,
-      fill: Math.min(1, (k.risk + 0.4) / 4),
-      mark: 1 / 4,
     },
   ]
 
   return (
-    <StepShell stage="dashboard" task={<Task n="Bước 2/2">Xem kết quả và mở dòng cần xem lại.</Task>} primary={<NextButton label="Tiếp tục: Suy ngẫm" onClick={next} />} wide>
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="text-lg font-semibold leading-snug" data-headline>
-          {headline}
-        </p>
+    <StepShell stage="dashboard" bare primary={<NextButton label={nextLabel("dashboard")} onClick={next} />} wide>
+      {/* 1. the result and the 4 KPIs */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-2">
+        <div>
+          <p className="num text-[2rem] font-semibold leading-tight" data-headline>
+            {k.filled}/{k.planned} vị trí, {k.leadTime} ngày
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-base font-semibold text-accent-800">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            Cần luyện: {lowerFirst(COMP_VI[weakest.key])}
+          </p>
+        </div>
         <HypoBadge>Số liệu giả định</HypoBadge>
       </div>
 
-      <dl className="mb-2.5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((r) => (
-          <div key={r.label} className={cn("rounded-lg border px-3.5 py-2", r.ok ? "bg-card" : "border-accent-200 bg-accent-50 text-accent-800")} data-kpi={r.ok ? "ok" : "miss"}>
-            <dt className="flex items-center justify-between gap-2 text-sm font-medium">
-              {r.label}
-              <span className={cn("inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold", r.ok ? "text-brand-800" : "text-accent-800")}>
-                {r.ok ? <Check className="size-3.5" aria-hidden /> : <AlertTriangle className="size-3.5" aria-hidden />}
-                {r.ok ? "Đạt" : "Chưa đạt"}
-              </span>
-            </dt>
-            <dd className="num text-[1.375rem] font-semibold leading-tight">{r.value}</dd>
-            <dd>
-              <Bar fill={r.fill} mark={r.mark} miss={!r.ok} />
-              <span className="mt-0.5 block text-[13px]">{r.target}</span>
-            </dd>
-          </div>
+          <Tooltip key={r.label}>
+            <TooltipTrigger asChild>
+              <div
+                tabIndex={0}
+                className={cn("rounded-lg border px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring", r.ok ? "bg-card" : "border-accent-200 bg-accent-50 text-accent-800")}
+                data-kpi={r.ok ? "ok" : "miss"}
+              >
+                <dt className="text-sm font-medium">{r.label}</dt>
+                <dd className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2">
+                  <span className="num text-[1.625rem] font-semibold leading-tight">{r.value}</span>
+                  <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", r.ok ? "text-brand-800" : "text-accent-800")}>
+                    {r.ok ? <Check className="size-4" aria-hidden /> : <AlertTriangle className="size-4" aria-hidden />}
+                    {r.ok ? "Đạt" : "Chưa đạt"}
+                  </span>
+                </dd>
+                <dd className="sr-only">{r.target}</dd>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-60 text-[13px]">{r.target}</TooltipContent>
+          </Tooltip>
         ))}
       </dl>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        {/* 2. only what needs review; good decisions fold into one line */}
         <section aria-labelledby="dec-h">
-          <h2 id="dec-h" className="mb-1.5 flex items-baseline justify-between gap-2 text-base">
-            Quyết định của bạn
-            <span className="text-[13px] font-medium">Điều cần xem lại ở trên cùng</span>
+          <h2 id="dec-h" className="mb-2 text-base">
+            Cần xem lại
           </h2>
-          <ol className="divide-y rounded-lg border bg-card">
-            {ordered.map((r) => {
-              const v = VERDICT[r.q]
-              const open = isOpen(r.stage)
-              const note = EXPERT_NOTE[r.stage]
-              return (
-                <li key={r.stage} className={cn(r.q === "bad" && "bg-accent-50")} data-verdict={r.q}>
-                  <button
-                    type="button"
-                    onClick={() => flip(r.stage)}
-                    aria-expanded={open}
-                    aria-controls={`exp-${r.stage}`}
-                    className="flex w-full items-start gap-3 px-3.5 py-1.5 text-left hover:bg-hover"
-                    data-timeline={r.stage}
-                  >
-                    <span className="flex w-[5.75rem] shrink-0 flex-col sm:w-auto sm:flex-row sm:gap-3">
-                      <span className="num w-11 pt-px text-sm font-semibold">{r.time}</span>
-                      <span className={cn("inline-flex items-center gap-1 pt-px text-[13px] font-semibold sm:w-[6.5rem]", v.cls)}>
-                        {v.icon}
-                        {v.word}
+          {shown.length ? (
+            <ul className="space-y-2">
+              {shown.map((r) => {
+                const open = opened.has(r.stage)
+                const note = EXPERT_NOTE[r.stage]
+                return (
+                  <li key={r.stage} className="rounded-lg border border-accent-200 bg-accent-50 px-4 py-2.5" data-verdict="bad">
+                    <p className="text-[15px] leading-snug">
+                      <span className="mr-2 inline-flex items-center gap-1 font-semibold text-accent-800">
+                        <AlertTriangle className="size-4 self-center" aria-hidden />
+                        <span className="num">{r.time}</span> {r.label}
                       </span>
-                    </span>
-                    <span className="min-w-0 flex-1 text-sm leading-snug">
-                      <span className="font-semibold">{r.label}:</span> {r.text}
-                    </span>
-                    <ChevronDown className={cn("mt-0.5 size-4 shrink-0 transition-transform duration-150", open && "rotate-180")} aria-hidden />
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {open && note && (
-                      <motion.div
-                        id={`exp-${r.stage}`}
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.18, ease: "easeOut" }}
-                        className="overflow-hidden"
-                      >
-                        <p className="mb-1.5 ml-3.5 mr-3.5 border-l-2 border-primary pl-3 text-sm leading-snug sm:ml-[10.6rem]">
-                          <span className="font-semibold">TA có kinh nghiệm sẽ </span>
-                          {lowerFirst(note)}
-                        </p>
-                      </motion.div>
+                      {r.text}.
+                    </p>
+                    {note && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => flip(r.stage)}
+                          aria-expanded={open}
+                          aria-controls={`exp-${r.stage}`}
+                          className="mt-1 inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-brand-800 hover:underline"
+                          data-timeline={r.stage}
+                        >
+                          Xem cách TA có kinh nghiệm làm
+                          <ChevronDown className={cn("size-4 transition-transform duration-150", open && "rotate-180")} aria-hidden />
+                        </button>
+                        {open && (
+                          <p id={`exp-${r.stage}`} className="mt-1 border-l-2 border-primary pl-3 text-sm leading-snug" data-note>
+                            {note}
+                          </p>
+                        )}
+                      </>
                     )}
-                  </AnimatePresence>
-                </li>
-              )
-            })}
-          </ol>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="flex items-center gap-1.5 rounded-lg border bg-card px-4 py-2.5 text-[15px] font-medium text-brand-800">
+              <Check className="size-4" aria-hidden /> Không có quyết định nào cần xem lại.
+            </p>
+          )}
+          {rest.length > 0 && (
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={() => setOthers(!others)}
+                aria-expanded={others}
+                aria-controls="dec-rest"
+                className="inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-brand-800 hover:underline"
+                data-others
+              >
+                {restAllGood && <Check className="size-4" aria-hidden />}
+                {restLabel}
+                <ChevronDown className={cn("size-4 transition-transform duration-150", others && "rotate-180")} aria-hidden />
+              </button>
+              {others && (
+                <ol id="dec-rest" className="mt-2 divide-y rounded-lg border bg-card">
+                  {rest.map((r) => {
+                    const v = VERDICT[r.q]
+                    return (
+                      <li key={r.stage} className="flex flex-wrap items-baseline gap-x-3 px-4 py-1.5 text-sm" data-verdict={r.q}>
+                        <span className={cn("inline-flex items-center gap-1 font-semibold", v.cls)}>
+                          <span className="self-center">{v.icon}</span>
+                          {v.word}
+                        </span>
+                        <span className="num font-semibold">{r.time}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="font-semibold">{r.label}:</span> {r.text}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+            </div>
+          )}
         </section>
 
+        {/* 3. competencies: strongest and the 2 weakest; the full list on demand */}
         <section aria-labelledby="comp-h">
-          <h2 id="comp-h" className="mb-1.5 text-base">
-            Năng lực qua các lựa chọn
+          <h2 id="comp-h" className="mb-2 flex items-center gap-1.5 text-base">
+            Năng lực
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" className="rounded-full p-0.5 hover:bg-hover" aria-label="Điểm năng lực tính thế nào">
+                  <Info className="size-4" aria-hidden />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-60 text-[13px]">Điểm chỉ phản ánh lựa chọn trong trò chơi, không phải đánh giá năng lực thật.</TooltipContent>
+            </Tooltip>
           </h2>
-          <ul className="space-y-1 rounded-lg border bg-card px-3.5 py-2" data-comps>
-            {comps.map((c) => {
-              const top = c.key === strongest.key
-              const low = weak.has(c.key)
+          <ul className="space-y-2">
+            {[strongest, ...weak2].map((c, i) => {
+              const top = i === 0
               return (
-                <li key={c.key} className="grid grid-cols-[9.5rem_minmax(0,1fr)_2.75rem] items-center gap-2 text-sm" data-comp={top ? "top" : low ? "low" : undefined}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span tabIndex={0} className={cn("truncate rounded-sm", (top || low) && "font-semibold", low && "text-accent-800", top && "text-brand-800")}>
-                        {COMP_VI[c.key]}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-xs text-[13px]">{c.name}</TooltipContent>
-                  </Tooltip>
-                  <div className="h-2 rounded-full bg-gray-200" aria-hidden>
-                    <div className={cn("h-full rounded-full", top ? "bg-primary" : low ? "bg-accent-600" : "bg-gray-500")} style={{ width: `${Math.max(2, c.pct)}%` }} />
-                  </div>
-                  <span className={cn("num text-right font-semibold", low && "text-accent-800", top && "text-brand-800")}>
-                    {c.pct}%<span className="sr-only">{top ? ", mạnh nhất" : low ? ", cần luyện" : ""}</span>
+                <li
+                  key={c.key}
+                  className={cn("flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-[15px] font-semibold", top ? "border-brand-200 bg-brand-50 text-brand-800" : "border-accent-200 bg-accent-50 text-accent-800")}
+                  data-comp={top ? "top" : "low"}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    {top ? <Check className="size-4 shrink-0" aria-hidden /> : <AlertTriangle className="size-4 shrink-0" aria-hidden />}
+                    {COMP_VI[c.key]}
+                    <span className="sr-only">{top ? ", mạnh nhất" : ", cần luyện"}</span>
                   </span>
+                  <span className="num">{c.pct}%</span>
                 </li>
               )
             })}
           </ul>
-          <p className="mt-1.5 text-[13px]">Điểm chỉ phản ánh lựa chọn trong trò chơi, không phải đánh giá năng lực thật.</p>
+          <button
+            type="button"
+            onClick={() => setAllComps(!allComps)}
+            aria-expanded={allComps}
+            aria-controls="comp-all"
+            className="mt-2 inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-brand-800 hover:underline"
+            data-all-comps
+          >
+            {allComps ? "Thu gọn" : "Xem tất cả năng lực"}
+            <ChevronDown className={cn("size-4 transition-transform duration-150", allComps && "rotate-180")} aria-hidden />
+          </button>
+          {allComps && (
+            <ul id="comp-all" className="mt-2 space-y-1 rounded-lg border bg-card px-4 py-2.5" data-comps>
+              {comps.map((c) => {
+                const top = c.key === strongest.key
+                const low = weak2.some((w) => w.key === c.key)
+                return (
+                  <li key={c.key} className="grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_2.75rem] items-center gap-2 text-sm">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span tabIndex={0} className={cn("rounded-sm", (top || low) && "font-semibold", low && "text-accent-800", top && "text-brand-800")}>
+                          {COMP_VI[c.key]}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs text-[13px]">{c.name}</TooltipContent>
+                    </Tooltip>
+                    <div className="h-2 rounded-full bg-gray-200" aria-hidden>
+                      <div className={cn("h-full rounded-full", top ? "bg-primary" : low ? "bg-accent-600" : "bg-gray-500")} style={{ width: `${Math.max(2, c.pct)}%` }} />
+                    </div>
+                    <span className={cn("num text-right font-semibold", low && "text-accent-800", top && "text-brand-800")}>{c.pct}%</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </section>
       </div>
 
-      <div ref={moreRef} className="mt-3 scroll-mt-20">
+      <div ref={moreRef} className="mt-6 scroll-mt-20">
         <button
           type="button"
           onClick={() => setMore(!more)}

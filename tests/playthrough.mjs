@@ -138,6 +138,8 @@ async function run(mode, w) {
   const clock = () => page.locator("[data-clock]").first().getAttribute("data-clock")
   const inReview = () => page.getByText("Bạn đang xem lại bước này").isVisible().catch(() => false)
   const record = async (label) => {
+    // let smooth scrolling settle so measurements and screenshots match what the player sees
+    await page.waitForFunction(() => new Promise((ok) => { const y = scrollY; setTimeout(() => ok(scrollY === y), 120) }), null, { timeout: 3000 }).catch(() => {})
     const t = await page.evaluate(() => document.querySelector("main")?.innerText ?? "")
     words[label] = t.split(/\s+/).filter(Boolean).length
     if (process.env.DUMP) {
@@ -159,10 +161,21 @@ async function run(mode, w) {
       return out.slice(0, 2)
     })
     check(!cut.length, `${label}: content past the right edge: ${cut.join("; ")}`)
-    if (label !== "welcome" && label !== "done" && !(await inReview())) {
-      const anchors = await page.locator("[data-anchor]:visible").count()
+    if (!["welcome", "home", "done", "thanks", "dashboard"].includes(label) && !(await inReview())) {
+      const anchors = await page.locator("[data-anchor]:visible, [data-result]:visible").count()
       check(anchors === 1, `${label}: ${anchors} task anchors (want exactly 1)`)
     }
+    // no two text blocks overlap and no text is clipped: at the current scroll and at the bottom of the page
+    const y0 = await page.evaluate(() => window.scrollY)
+    for (const at of ["here", "bottom"]) {
+      if (at === "bottom") {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await page.waitForTimeout(150)
+      }
+      const hits = await page.evaluate(layoutHits)
+      for (const h of hits) check(false, `${label}${at === "bottom" ? " (scrolled)" : ""}: ${h}`)
+    }
+    await page.evaluate((y) => window.scrollTo(0, y), y0)
     if (process.env.SHOTS) await shoot(label)
   }
   /** Screenshot + layout checks for the review board (SHOTS=dir). */
@@ -280,7 +293,10 @@ async function run(mode, w) {
 
   // ---------- pre-test (one question per screen)
   await page.getByText("Câu 1/5").waitFor()
-  check(!(await audio()).musicPlaying, `music playing during the pre-test (${JSON.stringify(await audio())})`)
+  if (mode !== "noaudio") {
+    const ok = await page.waitForFunction(() => window.__taAudio?.musicPlaying, null, { timeout: 4000 }).then(() => true, () => false)
+    check(ok, `pre-test: music did not start (${JSON.stringify(await audio())})`)
+  }
   await record("pretest")
   await answerTest(s.pre)
   await next("Nộp bài")
@@ -329,9 +345,9 @@ async function run(mode, w) {
       check(await page.locator(`[data-question="${q}"]`).isDisabled(), "reload mid-intake lost the asked question")
     }
   }
-  await page.getByRole("button", { name: "Sang bước Sourcing" }).waitFor({ timeout: 20000 })
+  await page.getByRole("button", { name: "Tiếp tục: Sourcing" }).waitFor({ timeout: 20000 })
   await record("intake")
-  await next("Sang bước Sourcing")
+  await next("Tiếp tục: Sourcing")
 
   // ---------- sourcing
   const sliders = page.getByRole("slider")
@@ -360,11 +376,11 @@ async function run(mode, w) {
   }
   if (process.env.SHOTS) await shoot("sourcing-task")
   await act(page.locator("[data-submit]"))
-  await page.getByRole("button", { name: "Sang bước Lọc CV" }).waitFor()
+  await page.getByRole("button", { name: "Tiếp tục: Lọc CV" }).waitFor()
   if (mode === "back") {
     const c0 = await clock()
     await page.reload()
-    await page.getByRole("button", { name: "Sang bước Lọc CV" }).waitFor()
+    await page.getByRole("button", { name: "Tiếp tục: Lọc CV" }).waitFor()
     check((await clock()) === c0, `reload changed clock ${c0} to ${await clock()}`)
   }
   if (mode === "back") {
@@ -375,14 +391,14 @@ async function run(mode, w) {
     check(card, "new tab did not show Welcome with the saved game")
     check(!(await tab.locator("[data-question],[data-boolean]").count()), "new tab jumped straight into the game")
     await tab.locator("[data-resume]").click()
-    await tab.getByRole("button", { name: "Sang bước Lọc CV" }).waitFor()
+    await tab.getByRole("button", { name: "Tiếp tục: Lọc CV" }).waitFor()
     check((await tab.evaluate(() => location.hash)) === "#/sourcing", "Chơi tiếp did not return to sourcing")
     await tab.reload()
-    check(await tab.getByRole("button", { name: "Sang bước Lọc CV" }).isVisible(), "reload after Chơi tiếp went back to Welcome")
+    check(await tab.getByRole("button", { name: "Tiếp tục: Lọc CV" }).isVisible(), "reload after Chơi tiếp went back to Welcome")
     await tab.close()
   }
   await record("sourcing")
-  await next("Sang bước Lọc CV")
+  await next("Tiếp tục: Lọc CV")
 
   // ---------- screening (kanban)
   await page.locator("[data-card]").first().waitFor()
@@ -444,7 +460,7 @@ async function run(mode, w) {
   }
   await record("screening")
   await act(page.locator("[data-submit]"))
-  await page.getByRole("button", { name: "Sang bước Phone screen" }).waitFor()
+  await page.getByRole("button", { name: "Tiếp tục: Phone screen" }).waitFor()
   if (mode === "back") {
     const c0 = await clock()
     await gotoStep("intake")
@@ -458,11 +474,14 @@ async function run(mode, w) {
     await act(page.locator("[data-back]:visible"))
     await page.waitForTimeout(250)
     check((await hash()) === "#/intake", `Quay lại from sourcing review went to ${await hash()}`)
-    await act(page.locator("[data-continue]:visible"))
-    await page.waitForTimeout(250)
-    check((await hash()) === "#/screening", `continue landed on ${await hash()}`)
+    for (const want of ["#/sourcing", "#/screening"]) {
+      check((await page.locator("[data-continue]:visible").innerText()).startsWith("Tiếp tục: "), "review continue label not from the step config")
+      await act(page.locator("[data-continue]:visible"))
+      await page.waitForTimeout(250)
+      check((await hash()) === want, `continue landed on ${await hash()}, want ${want}`)
+    }
   }
-  await next("Sang bước Phone screen")
+  await next("Tiếp tục: Phone screen")
 
   // ---------- phone
   await page.locator("[data-phone-q]").first().waitFor()
@@ -488,8 +507,10 @@ async function run(mode, w) {
       await page.reload()
       await page.waitForTimeout(300)
       check(await inReview(), "reload during review lost review mode")
-      await act(page.locator("[data-continue]:visible"))
-      await page.waitForTimeout(250)
+      for (let k = 0; k < 4 && (await hash()) !== "#/phone"; k++) {
+        await act(page.locator("[data-continue]:visible"))
+        await page.waitForTimeout(250)
+      }
       check((await hash()) === "#/phone", "continue from review did not return to phone")
     }
   }
@@ -497,9 +518,9 @@ async function run(mode, w) {
   await page.getByText("Bạn biết được gì").waitFor()
   await act(page.getByRole("radiogroup", { name: "Bước tiếp theo với ứng viên" }).getByRole("radio").nth(mode === "kb" ? 0 : 1), "Space")
   await act(page.locator("[data-submit]"))
-  await page.getByRole("button", { name: "Sang bước Sự cố" }).waitFor()
+  await page.getByRole("button", { name: "Tiếp tục: Sự cố" }).waitFor()
   await record("phone")
-  await next("Sang bước Sự cố")
+  await next("Tiếp tục: Sự cố")
 
   // ---------- crisis (dialog)
   let dlg = page.getByRole("dialog")
@@ -517,9 +538,9 @@ async function run(mode, w) {
   await act(dlg.locator("[data-crisis-next]"))
   await act(dlg.getByRole("radio", { name: s.hm }), "Space")
   await act(dlg.locator("[data-crisis-submit]"))
-  await page.getByRole("button", { name: "Sang bước Offer" }).waitFor()
+  await page.getByRole("button", { name: "Tiếp tục: Offer" }).waitFor()
   await record("crisis")
-  await next("Sang bước Offer")
+  await next("Tiếp tục: Offer")
 
   // ---------- offer
   await page.getByRole("slider").first().focus()
@@ -540,39 +561,53 @@ async function run(mode, w) {
   await page.getByText("Đã gửi").first().waitFor()
   const sawSending = await page.evaluate(() => window.__sawSending)
   check(sawSending, "offer: no 'Đang gửi…' state")
-  await page.getByText("Đã gửi").first().waitFor()
+  await page.locator("[data-result]").waitFor({ timeout: 15000 })
+  await page.waitForFunction(() => scrollY < 5, null, { timeout: 3000 }).catch(() => {})
+  check(await page.locator("[data-result]").isVisible() && (await page.locator("[data-result]").evaluate((e) => e.getBoundingClientRect().top >= 0)), "offer: reply card not scrolled into view")
+  check((await page.locator("[data-send]").innerText()).includes("Đã gửi") && (await page.locator("[data-send]").isDisabled()), "offer: send button not a disabled 'Đã gửi' in place")
+  check(!(await page.locator("[data-anchor]").isVisible()), "offer: task card still shown after the reply")
+  await record("offer-sent")
   await next("Soạn thư từ chối")
   await act(page.getByRole("radio", { name: s.rejection }), "Space")
   await act(page.getByRole("radio", { name: s.data }), "Space")
+  await record("offer-reject")
   await act(page.locator("[data-send]"))
-  await page.getByRole("button", { name: "Sang bước Tổng kết" }).waitFor()
+  await page.getByRole("button", { name: "Tiếp tục: Tổng kết" }).waitFor()
+  await page.locator("[data-result]").waitFor()
+  await page.waitForFunction(() => scrollY < 5, null, { timeout: 3000 }).catch(() => {})
   await record("offer-feedback")
-  await next("Sang bước Tổng kết")
+  await next("Tiếp tục: Tổng kết")
 
   // ---------- dashboard
   await page.locator("[data-submit]").waitFor()
   if (process.env.SHOTS) await shoot("dashboard-task")
   for (const m of s.report) await act(page.getByRole("checkbox", { name: m }), "Space")
   await act(page.locator("[data-submit]"))
-  await page.locator("[data-timeline]").first().waitFor()
-  check(await page.locator("[data-headline]").isVisible(), "dashboard: no headline result")
+  await page.locator("[data-headline]").waitFor()
   check((await page.locator("main [data-kpi]").count()) === 4, "dashboard: not 4 KPI cards")
-  check((await page.locator("[data-comp]").count()) >= 2, "dashboard: strongest/weakest not highlighted")
-  // the misses come first and the top ones are open
-  const verdicts = await page.locator("[data-verdict]").evaluateAll((els) => els.map((e) => e.getAttribute("data-verdict")))
-  check(verdicts.lastIndexOf("bad") < Math.max(0, verdicts.findIndex((v) => v !== "bad")) || !verdicts.includes("bad") || verdicts.every((v) => v === "bad"), `dashboard: misses not first (${verdicts})`)
-  if (verdicts[0] === "bad") check((await page.locator("[data-timeline]").first().getAttribute("aria-expanded")) === "true", "dashboard: top miss not open")
-  // every row opens and closes (keyboard in kb mode)
-  for (const row of await page.locator("[data-timeline]").all()) {
-    const was = await row.getAttribute("aria-expanded")
-    await act(row)
-    check((await row.getAttribute("aria-expanded")) !== was, "dashboard: row did not toggle")
-    await act(row)
-    check((await row.getAttribute("aria-expanded")) === was, "dashboard: row did not toggle back")
-  }
-  if (verdicts[0] !== "bad") await act(page.locator("[data-timeline]").first())
-  check(await page.getByText("TA có kinh nghiệm sẽ").first().isVisible(), "dashboard: expert note not shown")
+  check((await page.locator("[data-comp]").count()) === 3, "dashboard: not 1 strongest + 2 weakest competency chips")
+  check(!(await page.locator("[data-anchor]").isVisible()), "dashboard: step banner still shown")
+  const headTop = await page.locator("main [data-kpi]").first().evaluate((e) => e.getBoundingClientRect().bottom)
+  check(headTop <= (await page.evaluate(() => window.innerHeight)) / 2, "dashboard: result and KPIs not in the top half")
+  const cards = page.locator("[data-timeline]")
+  check((await page.locator("[data-note]").count()) === 0, "dashboard: expert notes open by default")
   await record("dashboard")
+  // every disclosure opens and closes (keyboard in kb mode)
+  for (const row of await cards.all()) {
+    await act(row)
+    check((await row.getAttribute("aria-expanded")) === "true" && (await page.locator("[data-note]").first().isVisible()), "dashboard: expert note did not open")
+    await act(row)
+    check((await row.getAttribute("aria-expanded")) === "false", "dashboard: expert note did not close")
+  }
+  if (await page.locator("[data-others]").count()) {
+    await act(page.locator("[data-others]"))
+    await page.locator("#dec-rest").waitFor()
+    await act(page.locator("[data-others]"))
+  }
+  await act(page.locator("[data-all-comps]"))
+  await page.locator("[data-comps]").waitFor()
+  if (process.env.SHOTS) await shoot("dashboard-all")
+  await act(page.locator("[data-all-comps]"))
   // "Xem thêm": opens fully, nothing hidden behind the bottom bar
   await act(page.locator("[data-more]"))
   await page.locator("#dash-more").waitFor()
@@ -610,24 +645,99 @@ async function run(mode, w) {
     await page.waitForTimeout(300)
   }
   await record("reflection")
-  await next("Làm bài kiểm tra sau")
+  await next("Xem bạn đã hiểu thêm bao nhiêu")
 
-  // ---------- post-test (one question per screen, then the 2 ratings)
+  // ---------- final test (one question per screen, then the 2 ratings)
   await page.getByText("Câu 1/5").waitFor()
-  await page.waitForFunction(() => !window.__taAudio?.musicPlaying, null, { timeout: 1500 }).catch(() => {})
-  check(!(await audio()).musicPlaying, `music playing during the post-test (${JSON.stringify(await audio())})`)
+  if (mode !== "noaudio") {
+    const playing = (await audio()).musicPlaying
+    check(mode === "mute" ? !playing : playing, `final test: music ${playing ? "playing" : "not playing"} (${JSON.stringify(await audio())})`)
+  }
   await record("posttest")
   await answerTest(s.post, true)
   await page.getByText("Góp ý cho nhóm").first().waitFor()
   await act(page.getByRole("radio", { name: `${s.ratings[0]} trên 5` }).first(), "Space")
   await act(page.getByRole("radio", { name: `${s.ratings[1]} trên 5` }).nth(1), "Space")
   await next("Nộp bài")
-  await page.getByText("Cảm ơn bạn đã chơi").waitFor()
+  await page.locator("[data-results]").waitFor()
   await record("done")
+  await next("Tiếp tục: Lời cảm ơn")
+  await page.locator("[data-home]").waitFor()
+  await record("thanks")
+  await act(page.locator("[data-home]"))
+  await page.locator("#tester").waitFor()
+  check(!(await page.locator("[data-resume]").isVisible()), "home: finished game offered as 'Chơi tiếp'")
+  await record("home")
 
   if (mode === "mute") check(!(await audio()).lastSfx, `mute: a sound effect played (${(await audio()).lastSfx})`)
   results.push({ mode, w, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
+}
+
+/**
+ * Runs in the page. Visible text inside <main> must not overlap other text,
+ * and no element that hides its overflow may cut off its text.
+ * The sticky top bar, the bottom bar, toasts and popovers float by design and are skipped.
+ */
+function layoutHits() {
+  const skip = 'header, nav[aria-label="Điều hướng bước"], [data-sonner-toaster], [data-radix-popper-content-wrapper], [role=tooltip], [role=dialog], .sr-only, [aria-hidden=true], [data-callout]'
+  const main = document.querySelector("main")
+  if (!main) return []
+  const top = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0
+  const bottom = document.querySelector('nav[aria-label="Điều hướng bước"]')?.getBoundingClientRect().top ?? innerHeight
+  const boxes = []
+  const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent.trim()) continue
+    const el = n.parentElement
+    if (!el || el.closest(skip) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    const range = document.createRange()
+    range.selectNodeContents(n)
+    // the visible part of the nearest scroll box (chat logs, the kanban): text scrolled out of it is hidden, not overlapping
+    let clip = null
+    for (let a = el.parentElement; a && a !== main; a = a.parentElement) {
+      const cs = getComputedStyle(a)
+      if (/auto|scroll/.test(cs.overflowY + cs.overflowX)) {
+        clip = a.getBoundingClientRect()
+        break
+      }
+    }
+    for (const r0 of range.getClientRects()) {
+      const r = clip ? new DOMRect(r0.left, Math.max(r0.top, clip.top), r0.width, Math.min(r0.bottom, clip.bottom) - Math.max(r0.top, clip.top)) : r0
+      if (r.width < 2 || r.height < 2 || r.bottom <= top || r.top >= bottom) continue
+      boxes.push({ r, n, t: n.textContent.trim().slice(0, 28) })
+    }
+  }
+  const out = []
+  boxes.sort((a, b) => a.r.top - b.r.top)
+  for (let i = 0; i < boxes.length && out.length < 3; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i].r
+      const b = boxes[j].r
+      if (b.top >= a.bottom - 4) break
+      if (boxes[i].n === boxes[j].n) continue
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      if (w > 3 && h > 4) {
+        out.push(`text overlaps: "${boxes[i].t}" and "${boxes[j].t}"`)
+        break
+      }
+    }
+  }
+  for (const el of main.querySelectorAll("*")) {
+    if (out.length >= 5) break
+    if (el.closest(skip) || !el.textContent.trim() || !el.checkVisibility()) continue
+    const cs = getComputedStyle(el)
+    const hideX = /hidden|clip/.test(cs.overflowX)
+    const hideY = /hidden|clip/.test(cs.overflowY)
+    if (!hideX && !hideY) continue
+    if (el.clientWidth < 2 || el.clientHeight < 2) continue
+    if (el.getAnimations({ subtree: true }).length) continue
+    if ((hideY && el.scrollHeight > el.clientHeight + 2) || (hideX && el.scrollWidth > el.clientWidth + 2) || cs.textOverflow === "ellipsis") {
+      out.push(`text clipped in <${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 28)}"`)
+    }
+  }
+  return out
 }
 
 /** Move a card with its "Chuyển sang…" menu. */
