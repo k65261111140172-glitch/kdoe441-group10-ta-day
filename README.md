@@ -1,4 +1,4 @@
-# TA Day-in-Life · Một ngày làm TA Executive
+# TA Day-in-Life: Một ngày làm TA Executive
 
 **Live:** https://k65261111140172-glitch.github.io/kdoe441-group10-ta-day/
 
@@ -12,12 +12,12 @@ Non-commercial student project. All people and companies in the game are fiction
 |---|---|---|
 | Welcome | — | Consent, tester code (T01, T02…), 5-question pre-test |
 | 1 Intake | 09:00 | Ask 3 of 6 questions in a chat; uncovers the hidden "start within 30 days" rule and a JD change |
-| 2 Sourcing | 10:00 | Split 10 points over 5 channels and pick or write a Boolean search |
-| 3 CV screening | 11:00 | Shortlist or reject 6 seeded CVs (with traps) on a fake ATS; the ATS score is reference only |
-| 4 Phone screen | 14:00 | Ask 3 of 6 questions (6 different types), one at a time, to check a CV claim |
-| 5 Crisis | 15:45 | A candidate cancels; the Hiring Manager says "just hire faster" |
-| 6 Offer | 17:00 | Make an offer within the band against a competing offer; send a respectful rejection; handle the data |
-| 7 Dashboard | 17:45 | KPIs, 11-competency scorecard, Myth vs Reality ×3 |
+| 2 Sourcing | 10:30 | Split 10 points over 5 channels with sliders; write a Boolean search that runs live over 80 sample profiles |
+| 3 CV screening | 13:00 | Move 6 seeded English CVs (with traps) across an ATS kanban (Mới, Sàng lọc, Phone screen, Shortlist, Loại) by drag, keyboard or menu; the match % is reference only |
+| 4 Phone screen | 14:00 | A call screen: ask 3 of 6 questions (6 types), one at a time, to check a CV claim; 3 live meters |
+| 5 Crisis | 15:45 | A dialog with an optional 90 s timer: a candidate cancels, the Hiring Manager says "just hire faster" |
+| 6 Offer | 17:00 | Compose the offer email from blocks against a competing offer and send it, then a respectful rejection and the data choice |
+| 7 Dashboard | 17:45 | KPIs, a decision timeline compared with an experienced TA, 11-competency radar, Myth vs Reality |
 | Reflection | 18:00 | 3 reflection questions and a 30-day plan (action 1: reach out to a TA) |
 | Post-test | — | The same 5 questions, 2 ratings and a comment; pre vs post |
 
@@ -44,7 +44,7 @@ npm run build
 `npm run build` writes `dist/`:
 - `index.html`: the whole app in one file (fonts, images and code inlined).
 - `config.js`: the Google Form settings.
-- `sounds/`: the notification sound.
+- `sfx/`: the notification sound (off by default).
 - `favicon.svg`.
 
 The game runs fully offline. Copy `dist/` to any computer and double-click `index.html`.
@@ -74,18 +74,22 @@ All text and numbers are in `src/content/` (one file per step, plus `facts.ts`, 
 
 ## Testing
 
-`tests/playthrough.mjs` plays the whole game 3 ways (best, worst and mixed) at 1366 px and 375 px. It checks for console errors and horizontal overflow, the CSV export and the admin page, and saves screenshots.
+`tests/playthrough.mjs` plays the whole game 3 ways: `kb` (keyboard only, best answers), `rm` (prefers-reduced-motion, worst answers) and `back` (goes back to earlier steps and reloads mid-game, mixed answers). It checks for console errors, horizontal overflow, the hash routes and that a reload never loses progress or moves the clock. Waits run at 5% speed through `?delay=0.05`.
 
 ```powershell
 npx playwright install chromium
 ```
 
 ```powershell
-npm run build; node tests/playthrough.mjs all both screenshots
+npm run build; node tests/playthrough.mjs all 1366,390
 ```
 
-`tests/pages.mjs` screenshots the Guide, Change log, About and Admin pages. Screenshots are in `screenshots/`.
+With `SHOTS=dir` it also saves a screenshot of every screen and checks it: top bar on one row and at most 56 px, the step fits the screen, no grey text under 7:1, no middle-dot separators, the glossary callout on intake. The v1.3 shots are in `screenshots/after` (before: `screenshots/before`), with the results in `screenshots/CHECKS.md`.
+
+```powershell
+$env:SHOTS="screenshots/after"; node tests/playthrough.mjs kb 1440,1366,390
+```
 
 ## Stack
 
-Vite, React, TypeScript, Tailwind CSS v4, shadcn/ui (Radix), Recharts, Motion, lucide-react, DiceBear (Notionists and Initials, generated locally), unDraw illustrations, Be Vietnam Pro and Inter fonts (bundled). There is no backend, no API keys and no live AI: every character is scripted. Credits are in the app under "Giới thiệu & Ghi công".
+Vite, React, TypeScript, Tailwind CSS v4, shadcn/ui (Radix), dnd-kit, Sonner, NumberFlow, Recharts, Motion, lucide-react, DiceBear (Notionists and Initials, generated locally), unDraw illustrations. Fonts (bundled): Inter Variable for the interface, JetBrains Mono for Boolean strings, Source Serif 4 for the CVs. There is no backend, no API keys and no live AI: every character is scripted. Credits are in the app under "Ghi công".

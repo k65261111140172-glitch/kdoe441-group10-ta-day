@@ -1,19 +1,13 @@
 import { CircleCheck, CircleMinus, CircleX } from "lucide-react"
 import type { ReactNode } from "react"
 import { FACTS, type FactKey } from "@/content/facts"
-import { GLOSSARY, type TermKey } from "@/content/glossary"
 import { characterAvatar } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
-
-/** Small label naming one of the 6 course components (sentence case, secondary). */
-export function CourseLabel({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("text-sm font-medium text-muted-foreground", className)}>{children}</div>
-}
 
 /** Marks hypothetical (made-up) numbers. Neutral: it is information, not a warning. */
 export function HypoBadge({ className, children }: { className?: string; children?: ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-xs", className)}>
       {children ?? "Dữ liệu giả định"}
     </span>
   )
@@ -24,21 +18,12 @@ export function FactChip({ k, className }: { k: FactKey; className?: string }) {
   const f = FACTS[k]
   return (
     <figure className={cn("border-l-2 border-primary pl-3 text-sm", className)}>
-      <div className="text-xs font-medium text-primary">Thực tế nghề</div>
-      <blockquote className="mt-0.5">{f.text}</blockquote>
-      <figcaption className="text-xs text-muted-foreground">Nguồn: {f.source}</figcaption>
+      <blockquote>
+        <span className="font-semibold text-brand-800">Thực tế nghề: </span>
+        {f.text}
+      </blockquote>
+      <figcaption className="text-[13px]">Nguồn: {f.source}</figcaption>
     </figure>
-  )
-}
-
-/** Plain explanation of an HR term, shown the first time the term appears. */
-export function TermNote({ k, className, children }: { k: TermKey; className?: string; children?: ReactNode }) {
-  const t = GLOSSARY[k]
-  return (
-    <div className={cn("text-sm text-muted-foreground", className)} data-term={k}>
-      <span className="font-medium text-foreground">{t.term}:</span> {t.text}
-      {children}
-    </div>
   )
 }
 
@@ -101,7 +86,7 @@ export function OptionCard({
   className?: string
 }) {
   const revealed = result !== undefined
-  const whyVisible = revealed && why && (selected || showWhy || result === "good")
+  const whyVisible = revealed && why && (selected || showWhy)
   return (
     <button
       type="button"
@@ -110,10 +95,10 @@ export function OptionCard({
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "flex w-full items-start gap-3 rounded-md border bg-card px-3.5 py-3 text-left text-base transition-colors duration-150",
+        "flex w-full items-start gap-3 rounded-md border bg-card px-3 py-2.5 text-left transition-colors duration-150",
         "enabled:hover:border-strong enabled:hover:bg-hover disabled:cursor-default",
         selected && "border-primary bg-selected enabled:hover:border-primary enabled:hover:bg-selected",
-        revealed && !selected && "text-muted-foreground",
+        revealed && !selected && "",
         className,
       )}
     >
@@ -129,7 +114,7 @@ export function OptionCard({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block leading-snug">{children}</span>
-        {whyVisible && <span className="mt-1 block text-sm text-muted-foreground">{why}</span>}
+        {whyVisible && <span className="mt-1 block text-[13px]">{why}</span>}
       </span>
       {revealed && <QualityIcon q={result!} />}
     </button>
@@ -147,7 +132,7 @@ function CheckMark() {
 /** Small status/tag. Use only where it carries information. */
 export function Pill({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium", className)}>
       {children}
     </span>
   )
@@ -158,7 +143,7 @@ export function SectionTitle({ children, aside, className }: { children: ReactNo
   return (
     <div className={cn("mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1", className)}>
       <h2 className="text-lg font-semibold">{children}</h2>
-      {aside && <div className="text-sm text-muted-foreground">{aside}</div>}
+      {aside && <div className="text-sm">{aside}</div>}
     </div>
   )
 }

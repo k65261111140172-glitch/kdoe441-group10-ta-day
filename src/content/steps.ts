@@ -1,4 +1,3 @@
-import type { TermKey } from "./glossary"
 import type { StepBrief } from "./types"
 
 // Order of the game and the in-game clock (minutes since 00:00).
@@ -37,132 +36,119 @@ export interface StepMeta {
   clock: number
   progress?: number
   title: string
-  tool: string
+  /** the one instruction line under the title (max ~15 words) */
+  instruction?: string
+  /** the course's 6 components, behind "Xem thêm" */
   brief?: StepBrief
-  /** plain explanation under the step title: a glossary term or a custom sentence */
-  lead?: { term: TermKey } | { text: string }
 }
 
 const t = (h: number, m = 0) => h * 60 + m
 
+// Clock jumps when a step is completed: 09:00, 10:30, 13:00, 14:00, 15:45, 17:00, 17:45.
 export const STEPS: Record<StageKey, StepMeta> = {
-  welcome: { clock: t(8, 30), title: "Chào mừng", tool: "" },
-  pretest: { clock: t(8, 45), title: "Khởi động: 5 câu hỏi nhanh", tool: "Bài kiểm tra trước (pre-test)" },
+  welcome: { clock: t(8, 30), title: "Chào mừng" },
+  pretest: { clock: t(8, 45), title: "Khởi động: 5 câu hỏi", instruction: "Trả lời theo hiểu biết hiện tại. Nộp rồi thì không mở lại được." },
   intake: {
     clock: t(9, 0),
     progress: 1,
-    title: "Intake với Hiring Manager",
-    tool: "Chat nội bộ",
-    lead: { term: "intake" },
+    title: "[Intake](intake) với [Hiring Manager](hiringManager)",
+    instruction: "Chọn 3 câu hỏi để hiểu đúng nhu cầu và cập nhật [JD](jd).",
     brief: {
-      context:
-        "Ngày đầu tiên bạn tự phụ trách một vị trí. Chị Chi Lan (Supply Chain Manager) cần tuyển gấp 1 Import-Export Executive. Bạn có 30 phút intake trước khi chị vào họp.",
-      task: "Chọn 3 trong 6 câu hỏi để hỏi Hiring Manager. Mục tiêu: hiểu đúng nhu cầu thật trước khi đi tìm ứng viên.",
-      input: ["JD cũ của vị trí (bên dưới)", "6 câu hỏi gợi ý", "Thời gian: chỉ đủ hỏi 3 câu"],
-      output: "Bản tóm tắt nhu cầu tuyển dụng (intake note) với các yêu cầu đã được xác nhận.",
+      context: "Chị Chi Lan cần gấp 1 Import-Export Executive và chỉ có 30 phút.",
+      task: "Hỏi 3 trong 6 câu.",
+      input: ["JD cũ", "6 câu hỏi gợi ý"],
+      output: "Hồ sơ vị trí với các yêu cầu đã xác nhận.",
     },
   },
   sourcing: {
-    clock: t(10, 0),
+    clock: t(10, 30),
     progress: 2,
-    title: "Sourcing: tìm nguồn ứng viên",
-    tool: "Sourcing planner",
-    lead: { term: "sourcing" },
+    title: "[Sourcing](sourcing)",
+    instruction: "Chia 10 điểm cho các [kênh](channel), rồi viết một chuỗi tìm kiếm [Boolean](boolean).",
     brief: {
-      context:
-        "Bạn đã có intake note. Giờ cần đưa ứng viên vào pipeline. Nguồn lực có hạn: 10 điểm (thời gian + ngân sách đăng tin) cho hôm nay.",
-      task: "Phân bổ 10 điểm cho 5 kênh và chọn (hoặc tự viết) một chuỗi tìm kiếm Boolean.",
-      input: ["5 kênh tuyển dụng và đặc điểm của từng kênh", "Intake note", "10 điểm nguồn lực (giả định)"],
-      output: "Kế hoạch sourcing: số ứng viên dự kiến và tỷ lệ phù hợp của từng kênh.",
+      context: "Có hồ sơ vị trí, giờ cần đưa ứng viên vào pipeline.",
+      task: "Phân bổ 10 điểm và viết chuỗi Boolean.",
+      input: ["5 kênh tuyển dụng", "80 hồ sơ mẫu để thử tìm kiếm"],
+      output: "Kế hoạch sourcing và số ứng viên dự kiến.",
     },
   },
   screening: {
-    clock: t(11, 0),
+    clock: t(13, 0),
     progress: 3,
-    title: "Sàng lọc CV trên ATS",
-    tool: "ATS",
-    lead: { term: "ats" },
+    title: "Lọc CV trên [ATS](ats)",
+    instruction: "Đọc 6 CV, so với [must-have](mustHave), rồi chuyển thẻ sang [Shortlist](shortlist) hoặc Loại.",
     brief: {
-      context:
-        "ATS đã đẩy lên 6 CV có điểm cao nhất sáng nay. Hiring Manager chỉ muốn gặp những người thực sự đạt yêu cầu.",
-      task: "Đọc từng CV, chọn Shortlist hoặc Loại. Nếu loại, chọn lý do. So với must-have của JD, không chỉ dựa vào điểm ATS.",
-      input: ["6 CV (tạo ngẫu nhiên theo mã tester)", "Must-have và nice-to-have đã cập nhật", "Điểm match của ATS giả lập"],
-      output: "Shortlist gửi Hiring Manager, kèm lý do loại từng hồ sơ.",
+      context: "ATS đẩy lên 6 CV có điểm cao nhất sáng nay.",
+      task: "Quyết định từng CV theo must-have, không theo điểm ATS.",
+      input: ["6 CV", "Must-have đã cập nhật", "Điểm match của ATS"],
+      output: "Shortlist gửi Hiring Manager, kèm lý do loại.",
     },
   },
   phone: {
     clock: t(14, 0),
     progress: 4,
-    title: "Phone screen",
-    tool: "Cuộc gọi",
-    lead: { term: "phoneScreen" },
+    title: "[Phone screen](phoneScreen)",
+    instruction: "Hỏi 3 câu, từng câu một, để kiểm chứng claim trên CV.",
     brief: {
-      context:
-        "Bạn gọi 15 phút cho một ứng viên trong shortlist. CV có một câu rất ấn tượng (claim). Bạn cần kiểm tra nó trước khi giới thiệu ứng viên cho Hiring Manager.",
-      task: "Hỏi 3 trong 6 câu, từng câu một, để kiểm tra claim trên CV, rồi quyết định bước tiếp theo.",
-      input: ["CV của ứng viên", "Câu nói cần kiểm chứng (claim)", "6 câu hỏi gợi ý, mỗi câu một kiểu"],
-      output: "Ghi chú phone screen và quyết định: mời phỏng vấn hay dừng.",
+      context: "CV có một câu rất ấn tượng cần kiểm tra trước khi gửi Hiring Manager.",
+      task: "Hỏi 3 trong 6 câu, rồi quyết định bước tiếp theo.",
+      input: ["Trích CV", "Claim cần kiểm chứng", "6 kiểu câu hỏi"],
+      output: "Ghi chú phone screen và quyết định.",
     },
   },
   crisis: {
     clock: t(15, 45),
     progress: 5,
-    title: "Sự cố bất ngờ",
-    tool: "Thông báo",
-    lead: { text: "Lịch tuyển dụng thường bị xáo trộn: ứng viên hủy hẹn, Hiring Manager hối thúc. Việc của TA là giữ quan hệ tốt với cả hai bên mà không bỏ tiêu chí." },
+    title: "Sự cố",
+    instruction: "Xử lý lịch hủy, rồi trả lời Hiring Manager.",
     brief: {
-      context:
-        "Buổi chiều luôn có chuyện bất ngờ. Một ứng viên hủy lịch 15 phút trước giờ phỏng vấn, và Hiring Manager đang sốt ruột.",
-      task: "Chọn 2 hành động xử lý việc hủy lịch, sau đó trả lời yêu cầu “tuyển nhanh lên” của Hiring Manager.",
-      input: ["Tin nhắn hủy lịch của ứng viên", "Tin nhắn của Hiring Manager", "Pipeline hiện tại của bạn"],
+      context: "Ứng viên hủy lịch 15 phút trước giờ phỏng vấn, Hiring Manager đang sốt ruột.",
+      task: "Chọn 2 hành động, rồi trả lời Hiring Manager.",
+      input: ["Tin nhắn hủy lịch", "Tin nhắn của Hiring Manager"],
       output: "Phản hồi cho ứng viên và Hiring Manager.",
     },
   },
   offer: {
     clock: t(17, 0),
     progress: 6,
-    title: "Offer & thư từ chối",
-    tool: "Email",
-    lead: { term: "offer" },
+    title: "[Offer](offer) và thư từ chối",
+    instruction: "Soạn offer trong [khung lương](band), rồi gửi thư từ chối cho ứng viên còn lại.",
     brief: {
-      context:
-        "Ứng viên bạn giới thiệu đã qua vòng phỏng vấn với Hiring Manager, nhưng đang có một offer khác. Một ứng viên khác cần được thông báo kết quả.",
-      task: "Soạn offer trong band lương đã duyệt, chọn thời gian thử việc; sau đó chọn thư từ chối và cách xử lý dữ liệu ứng viên.",
-      input: ["Email của ứng viên", "Band lương (giả định)", "Quy định về thử việc và dữ liệu cá nhân"],
-      output: "Email offer, email từ chối và quyết định lưu/xóa dữ liệu.",
+      context: "Ứng viên của bạn qua phỏng vấn nhưng đang có offer khác.",
+      task: "Soạn offer, chọn thời gian thử việc, rồi soạn thư từ chối.",
+      input: ["Email ứng viên", "Khung lương (giả định)", "Quy định thử việc và dữ liệu cá nhân"],
+      output: "Email offer, email từ chối, quyết định về dữ liệu.",
     },
   },
   dashboard: {
     clock: t(17, 45),
     progress: 7,
     title: "Báo cáo cuối ngày",
-    tool: "Dashboard",
-    lead: { text: "Dashboard tổng hợp các chỉ số TA dùng để báo cáo với quản lý. Mọi con số ở đây được tính từ lựa chọn của bạn hôm nay." },
+    instruction: "Chọn 2 chỉ số quan trọng nhất để báo cáo TA Lead.",
     brief: {
-      context: "Cuối ngày, TA Lead muốn một báo cáo ngắn. Sau đó bạn xem kết quả cả ngày của mình.",
-      task: "Chọn 2 chỉ số quan trọng nhất để báo cáo, rồi đọc dashboard KPI và bảng năng lực.",
-      input: ["Số liệu cả ngày của bạn (giả định)", "Các chỉ số có thể báo cáo"],
-      output: "Dashboard KPI, bảng năng lực mạnh/yếu, Myth vs Reality.",
+      context: "TA Lead muốn một báo cáo ngắn cuối ngày.",
+      task: "Chọn 2 chỉ số, rồi xem kết quả cả ngày.",
+      input: ["Số liệu cả ngày (giả định)"],
+      output: "Dashboard KPI, năng lực, dòng thời gian quyết định.",
     },
   },
   reflection: {
     clock: t(18, 0),
-    title: "Suy ngẫm và 30 ngày tới",
-    tool: "",
-    lead: { text: "Viết lại điều bạn rút ra hôm nay và chọn việc nhỏ để làm trong 30 ngày tới." },
+    title: "Suy ngẫm",
+    instruction: "Viết ngắn điều bạn rút ra và chọn việc cho 30 ngày tới.",
   },
-  posttest: { clock: t(18, 10), title: "Kiểm tra sau & góp ý", tool: "Bài kiểm tra sau (post-test)" },
-  done: { clock: t(18, 15), title: "Hoàn thành", tool: "" },
+  posttest: { clock: t(18, 10), title: "Kiểm tra sau và góp ý", instruction: "Cùng 5 câu như lúc đầu, rồi cho nhóm xin góp ý." },
+  done: { clock: t(18, 15), title: "Hoàn thành" },
 }
 
 /** Labels of the 6 course components — shown on every step. */
 export const COURSE_LABELS = {
-  context: "Bối cảnh · Context",
-  task: "Nhiệm vụ · Learner's task",
-  input: "Dữ liệu đầu vào · Input data",
-  output: "Kết quả · Output",
-  feedback: "Tiêu chí phản hồi · Feedback criteria",
-  reflection: "Câu hỏi suy ngẫm · Reflection questions",
+  context: "Bối cảnh (Context)",
+  task: "Nhiệm vụ (Learner's task)",
+  input: "Dữ liệu đầu vào (Input data)",
+  output: "Kết quả (Output)",
+  feedback: "Tiêu chí phản hồi (Feedback criteria)",
+  reflection: "Câu hỏi suy ngẫm (Reflection questions)",
 }
 
 /** The 7 work steps shown in the top-bar step navigator. */

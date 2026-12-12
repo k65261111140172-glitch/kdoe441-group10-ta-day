@@ -25,15 +25,14 @@ export function Done() {
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 pt-8">
       <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-        <img src={completed} alt="" className="w-32 shrink-0" />
+        <img src={completed} alt="" className="w-24 shrink-0" />
         <div>
           <h1 className="text-2xl">Cảm ơn bạn đã chơi</h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-1">
             Mã tester <span className="num font-semibold text-foreground">{session.testerCode}</span>
             {minutes !== undefined && (
               <>
-                {" "}
-                · thời gian chơi khoảng <span className="num">{minutes}</span> phút
+                , thời gian chơi khoảng <span className="num">{minutes}</span> phút
               </>
             )}
             . Kết quả đã được lưu trên thiết bị này{session.formSent ? " và gửi lên Google Form của nhóm" : ""}.
@@ -61,7 +60,7 @@ export function Done() {
                 <div className="font-medium">
                   <span className="num">{i + 1}.</span> {q.q}
                 </div>
-                <div className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground">
+                <div className="flex shrink-0 items-center gap-3 text-sm">
                   <span className="flex items-center gap-1">
                     Trước <QualityIcon q={correctOf(q.id, session.pre)} className="size-4" />
                   </span>
@@ -77,7 +76,7 @@ export function Done() {
                   .map((o) => o.label)
                   .join("; ")}
               </div>
-              {!correctOf(q.id, session.post) && <div className="text-sm text-muted-foreground">{q.explain}</div>}
+              {!correctOf(q.id, session.post) && <div className="text-sm">{q.explain}</div>}
             </li>
           ))}
         </ul>
@@ -98,9 +97,9 @@ export function Done() {
 function Score({ label, value, sub, className }: { label: string; value: string; sub: string; className?: string }) {
   return (
     <div className="p-4 text-center">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dt className="text-sm">{label}</dt>
       <dd className={cn("num mt-1 text-3xl font-semibold", className)}>{value}</dd>
-      <dd className="text-sm text-muted-foreground">{sub}</dd>
+      <dd className="text-sm">{sub}</dd>
     </div>
   )
 }

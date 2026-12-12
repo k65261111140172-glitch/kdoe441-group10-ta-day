@@ -22,6 +22,14 @@ export interface Lever {
 
 export const LEVER_PICK = 2
 
+/** Sentence each lever adds to the offer email. */
+export const LEVER_SENTENCE: Record<string, string> = {
+  training: "Trong 3 tháng đầu, bạn tham gia chương trình đào tạo nghiệp vụ hải quan.",
+  path: "Sau 6 tháng, công ty review lương và vị trí theo tiêu chí rõ ràng.",
+  hybrid: "Bạn có thể làm hybrid 1 ngày mỗi tuần.",
+  pressure: "Nếu xác nhận trong 2 giờ tới, bạn nhận thêm một khoản thưởng.",
+}
+
 export const LEVERS: Lever[] = [
   {
     id: "training",
@@ -35,7 +43,7 @@ export const LEVERS: Lever[] = [
     label: "Lộ trình phát triển: review lương và vị trí sau 6 tháng, có tiêu chí rõ ràng",
     value: 0.35,
     quality: "good",
-    why: "Đáp ứng mong muốn “lộ trình phát triển rõ ràng” và giải thích được khoảng chênh lương.",
+    why: "Đúng mong muốn có lộ trình rõ ràng, bù được khoảng chênh lương.",
   },
   {
     id: "hybrid",
@@ -49,7 +57,7 @@ export const LEVERS: Lever[] = [
     label: "Thưởng thêm nếu ứng viên nhận offer trong vòng 2 giờ",
     value: -0.4,
     quality: "bad",
-    why: "Tạo áp lực khiến ứng viên khó chịu; dễ từ chối hoặc nhận rồi nghỉ sớm.",
+    why: "Gây áp lực, ứng viên dễ từ chối hoặc nghỉ sớm.",
   },
 ]
 
@@ -67,8 +75,8 @@ export const REJECTION_TEMPLATES: (Option & { body: string })[] = [
     id: "respectful",
     label: "Cảm ơn, nêu kết quả rõ ràng, một góp ý cụ thể, hỏi ý kiến lưu hồ sơ",
     body:
-      "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn. Nếu bạn đồng ý, chúng tôi muốn giữ hồ sơ của bạn cho các vị trí phù hợp sau này — bạn chỉ cần trả lời email này. Nếu không, hồ sơ sẽ được xóa. Chúc bạn thành công.",
-    why: "Tôn trọng, minh bạch, có góp ý cụ thể và xin đồng ý trước khi lưu dữ liệu.",
+      "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn. Nếu bạn đồng ý, chúng tôi muốn giữ hồ sơ của bạn cho các vị trí phù hợp sau này, bạn chỉ cần trả lời email này. Nếu không, hồ sơ sẽ được xóa. Chúc bạn thành công.",
+    why: "Tôn trọng, minh bạch và xin đồng ý trước khi lưu dữ liệu.",
     quality: "good",
     comp: { branding: 3, comms: 2, law: 1 },
     kpi: { cx: 0.3 },
@@ -78,15 +86,15 @@ export const REJECTION_TEMPLATES: (Option & { body: string })[] = [
     label: "Mẫu chung: “Rất tiếc, hồ sơ của bạn chưa phù hợp. Hồ sơ sẽ được lưu lại.”",
     body:
       "Chào bạn, rất tiếc hồ sơ của bạn chưa phù hợp với vị trí lần này. Hồ sơ của bạn sẽ được lưu lại trong hệ thống. Trân trọng.",
-    why: "Lịch sự nhưng lạnh lùng, không có góp ý, và tự ý lưu hồ sơ mà không hỏi ý kiến.",
+    why: "Lịch sự nhưng lạnh, và tự ý lưu hồ sơ mà không hỏi.",
     quality: "ok",
     comp: { branding: 1 },
   },
   {
     id: "ghost",
-    label: "Không gửi gì — ứng viên tự hiểu",
+    label: "Không gửi gì, ứng viên tự hiểu",
     body: "(Không có email nào được gửi.)",
-    why: "“Ghosting” làm tổn hại thương hiệu nhà tuyển dụng; ứng viên kể lại trải nghiệm này với người khác.",
+    why: "Ghosting làm hại thương hiệu nhà tuyển dụng.",
     quality: "bad",
     comp: { branding: -2, comms: -1 },
     kpi: { cx: -0.8 },
@@ -111,14 +119,14 @@ export const DATA_OPTIONS: Option[] = [
   {
     id: "keep",
     label: "Lưu hồ sơ vô thời hạn trên drive chung để dùng sau",
-    why: "Không đúng: phải xóa dữ liệu ứng viên không trúng tuyển trừ khi họ đồng ý khác.",
+    why: "Sai: phải xóa dữ liệu trừ khi ứng viên đồng ý.",
     quality: "bad",
     comp: { law: -1 },
   },
   {
     id: "share",
     label: "Chia sẻ hồ sơ cho công ty đối tác đang cần người",
-    why: "Vi phạm: chia sẻ dữ liệu cá nhân cho bên khác khi chưa có sự đồng ý.",
+    why: "Vi phạm: chia sẻ dữ liệu khi chưa được đồng ý.",
     quality: "bad",
     comp: { law: -2, branding: -1 },
   },
@@ -131,7 +139,7 @@ export const REPORT_METRICS: Option[] = [
   { id: "fulfillment", label: "Fulfillment rate so với kế hoạch headcount", why: "KPI chính của TA.", quality: "good", comp: { analytics: 2, workforce: 1 } },
   { id: "ttf", label: "Time-to-fill / lead time so với mục tiêu 15–20 ngày", why: "Cho biết tốc độ tuyển so với mục tiêu.", quality: "good", comp: { analytics: 2 } },
   { id: "conversion", label: "Tỷ lệ chuyển đổi giữa các vòng (stage conversion)", why: "Cho biết phễu bị “tắc” ở đâu.", quality: "ok", comp: { analytics: 1 } },
-  { id: "views", label: "Số lượt xem tin tuyển dụng", why: "Chỉ số “cho đẹp” (vanity metric), không cho biết đã tuyển được ai.", quality: "bad", comp: {} },
-  { id: "cvs", label: "Tổng số CV nhận được", why: "Nhiều CV chưa chắc là tốt — có thể chỉ là nhiều việc sàng lọc hơn.", quality: "bad", comp: {} },
+  { id: "views", label: "Số lượt xem tin tuyển dụng", why: "Chỉ số cho đẹp, không cho biết đã tuyển được ai.", quality: "bad", comp: {} },
+  { id: "cvs", label: "Tổng số CV nhận được", why: "Nhiều CV chưa chắc tốt, có thể chỉ thêm việc sàng lọc.", quality: "bad", comp: {} },
   { id: "overtime", label: "Số giờ bạn làm thêm hôm nay", why: "Không phải KPI tuyển dụng.", quality: "bad", comp: {} },
 ]

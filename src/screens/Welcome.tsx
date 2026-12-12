@@ -1,121 +1,96 @@
 import { ArrowRight } from "lucide-react"
-import { useMemo, useState } from "react"
+import { Switch } from "radix-ui"
+import { useId, useMemo, useState } from "react"
 import hero from "@/assets/illustrations/undraw_hr-presentation_uunk.svg"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { COMPANY, ROLE } from "@/content/company"
-import { HypoBadge } from "@/components/bits"
 import { useGame } from "@/game/store"
+import { setSettings, useSettings, type Settings } from "@/lib/settings"
 import { nextTesterCode } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 
-const TIMELINE = [
-  ["09:00", "Intake với Hiring Manager"],
-  ["10:00", "Sourcing đa kênh"],
-  ["11:00", "Sàng lọc 6 CV trên ATS"],
-  ["14:00", "Phone screen"],
-  ["15:45", "Xử lý sự cố"],
-  ["17:00", "Offer và thư từ chối"],
-  ["17:45", "Dashboard cuối ngày"],
-]
-
-const CONSENTS = [
-  "Tôi tự nguyện tham gia thử nghiệm và có thể dừng bất cứ lúc nào.",
-  "Tôi hiểu trò chơi không thu thập họ tên, email hay số điện thoại — chỉ dùng mã tester.",
-  "Tôi đồng ý để Nhóm 10 dùng câu trả lời ẩn danh cho báo cáo môn KDOE441.",
-]
-
 export function Welcome() {
   const { start } = useGame()
+  const settings = useSettings()
   const suggested = useMemo(() => nextTesterCode(), [])
   const [code, setCode] = useState(suggested)
-  const [checks, setChecks] = useState([false, false, false])
+  const [consent, setConsent] = useState(false)
   const valid = /^T\d{2,3}$/.test(code.trim().toUpperCase())
-  const ready = valid && checks.every(Boolean)
+  const ready = valid && consent
 
   return (
-    <div>
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 pt-8 sm:pt-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
-        <div>
-          <p className="mb-3 text-sm text-muted-foreground">
-            KDOE441 Career Decoder · Nhóm 10 · <HypoBadge>Công ty và nhân vật đều hư cấu</HypoBadge>
-          </p>
+    <div className="mx-auto flex min-h-[calc(100dvh-var(--topbar))] max-w-5xl flex-col px-4">
+      <div className="grid flex-1 content-center gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
+        <div className="self-center">
           <h1 className="text-balance text-[2rem] leading-tight">Một ngày làm Talent Acquisition Executive</h1>
-          <p className="mt-3 max-w-xl text-base text-muted-foreground">
-            Bạn là TA Executive mới của <strong className="text-foreground">{COMPANY.name}</strong>, một doanh nghiệp FDI
-            (hư cấu) ở Hà Nội. Hôm nay bạn tuyển một <strong className="text-foreground">{ROLE.title}</strong>. Tự ra
-            quyết định ở từng bước để thấy công việc TA thật sự gồm những gì.
-          </p>
-          <p className="mt-3 text-sm text-muted-foreground">15–20 phút · laptop hoặc điện thoại · không cần đăng nhập</p>
-          <p className="mt-3 max-w-xl text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">TA (Talent Acquisition):</span> người hoặc bộ phận tìm, sàng lọc và tuyển nhân sự cho công ty. Từ chuyên môn nào xuất hiện lần đầu sẽ được giải thích ngay bên cạnh; nút “Thuật ngữ” ở thanh trên cùng có đủ danh sách.
-          </p>
-
-          <h2 className="mt-8 text-base font-semibold">Lịch trong ngày</h2>
-          <ol className="mt-2 max-w-md divide-y border-y" aria-label="Lịch trình trong ngày">
-            {TIMELINE.map(([t, label], i) => (
-              <li key={t} className="flex items-center gap-3 py-2">
-                <span className="num w-12 text-sm font-medium text-accent-600">{t}</span>
-                <span>
-                  <span className="num text-muted-foreground">{i + 1}.</span> {label}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <p className="mt-3 max-w-lg text-base">Một ngày tuyển dụng ở công ty FDI tại Hà Nội, từ 09:00 đến 18:00. Khoảng 15–20 phút.</p>
+          <img src={hero} alt="" className="mt-8 hidden w-64 lg:block" />
         </div>
 
-        <div className="space-y-6">
-          <img src={hero} alt="" className="mx-auto hidden w-full max-w-sm lg:block" />
-          <form
-            className="rounded-lg border bg-card p-5 sm:p-6"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (ready) start(code.trim().toUpperCase())
-            }}
-          >
-            <h2 className="text-lg">Trước khi bắt đầu</h2>
-            <fieldset className="mt-3 space-y-2.5">
-              <legend className="sr-only">Đồng ý tham gia</legend>
-              {CONSENTS.map((c, i) => (
-                <label key={c} className="flex cursor-pointer items-start gap-3 rounded-md p-1.5 hover:bg-hover">
-                  <input
-                    type="checkbox"
-                    checked={checks[i]}
-                    onChange={() => setChecks(checks.map((v, j) => (j === i ? !v : v)))}
-                    className="mt-1 size-4 shrink-0 accent-primary"
-                  />
-                  <span>{c}</span>
-                </label>
-              ))}
-            </fieldset>
-            <div className="mt-4">
-              <Label htmlFor="tester" className="text-sm">
-                Mã tester (do nhóm cung cấp, ví dụ T01)
-              </Label>
-              <Input
-                id="tester"
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                maxLength={4}
-                autoComplete="off"
-                className={cn("num mt-1.5 h-10 text-base uppercase", !valid && code && "border-destructive")}
-                aria-invalid={!valid}
-                aria-describedby="tester-help"
-              />
-              <p id="tester-help" className="mt-1 text-xs text-muted-foreground">
-                Chữ T + 2–3 chữ số. Không nhập tên thật.
-              </p>
-            </div>
-            <Button type="submit" size="lg" disabled={!ready} className="mt-5 w-full gap-2">
-              Bắt đầu chơi <ArrowRight className="size-4" />
-            </Button>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Đầu tiên là 5 câu hỏi khởi động, khoảng 2 phút. Không có câu trả lời nào bị chấm “trượt”.
+        <form
+          className="rounded-lg border bg-card p-5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (ready) start(code.trim().toUpperCase())
+          }}
+        >
+          <label htmlFor="tester" className="text-sm font-medium">
+            Mã tester
+          </label>
+          <Input
+            id="tester"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            maxLength={4}
+            autoComplete="off"
+            className={cn("num mt-1.5 h-10 text-base uppercase", !valid && code && "border-destructive")}
+            aria-invalid={!valid}
+            aria-describedby={!valid ? "tester-err" : undefined}
+          />
+          {!valid && (
+            <p id="tester-err" className="mt-1 text-[13px] text-danger-700">
+              Chữ T và 2–3 chữ số, ví dụ T01.
             </p>
-          </form>
-        </div>
+          )}
+
+          <label className="mt-4 flex cursor-pointer items-center gap-2.5">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 shrink-0 accent-primary" />
+            <span>Tôi đồng ý tham gia ẩn danh và có thể dừng bất cứ lúc nào.</span>
+          </label>
+
+          <fieldset className="mt-4 space-y-1 border-t pt-3">
+            <legend className="sr-only">Cài đặt</legend>
+            <SettingRow k="sound" label="Âm thanh" settings={settings} />
+            <SettingRow k="instant" label="Tin nhắn hiện ngay" settings={settings} />
+            <SettingRow k="noTimeLimit" label="Không giới hạn thời gian" settings={settings} />
+          </fieldset>
+
+          <Button type="submit" size="lg" disabled={!ready} className="mt-4 w-full gap-2">
+            Bắt đầu <ArrowRight className="size-4" />
+          </Button>
+        </form>
       </div>
+      <p className="border-t py-3 text-[13px]">KDOE441 Career Decoder, Nhóm 10. Công ty và nhân vật trong game đều hư cấu.</p>
+    </div>
+  )
+}
+
+function SettingRow({ k, label, settings }: { k: keyof Settings; label: string; settings: Settings }) {
+  const id = useId()
+  return (
+    <div className="flex h-9 items-center justify-between gap-3 text-sm">
+      <label htmlFor={id} className="cursor-pointer">
+        {label}
+      </label>
+      <Switch.Root
+        id={id}
+        checked={settings[k]}
+        onCheckedChange={(v) => setSettings({ [k]: v })}
+        className="relative h-5 w-9 shrink-0 rounded-full border border-gray-450 bg-gray-200 transition-colors duration-150 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+        data-setting={k}
+      >
+        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-pop transition-transform duration-150 data-[state=checked]:translate-x-[17px]" />
+      </Switch.Root>
     </div>
   )
 }

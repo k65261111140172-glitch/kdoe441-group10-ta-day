@@ -18,7 +18,7 @@ function PageShell({ active, children }: { active: "guide" | "changelog" | "abou
   const tabs = [
     { id: "guide", label: "Hướng dẫn", icon: <BookOpen className="size-4" aria-hidden /> },
     { id: "changelog", label: "Change log", icon: <History className="size-4" aria-hidden /> },
-    { id: "about", label: "Giới thiệu và ghi công", icon: <Info className="size-4" aria-hidden /> },
+    { id: "about", label: "Ghi công", icon: <Info className="size-4" aria-hidden /> },
   ] as const
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6">
@@ -32,7 +32,7 @@ function PageShell({ active, children }: { active: "guide" | "changelog" | "abou
             href={`#${t.id}`}
             aria-current={active === t.id ? "page" : undefined}
             className={cn(
-              "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-0.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+              "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-0.5 py-2.5 text-sm font-medium transition-colors hover:text-foreground",
               active === t.id && "border-primary text-foreground",
             )}
           >
@@ -56,7 +56,7 @@ export function GuidePage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex-1">
           <h1 className="text-2xl">Hướng dẫn sử dụng</h1>
-          <p className="mt-1 text-muted-foreground">TA Day-in-Life · KDOE441 Career Decoder · Nhóm 10</p>
+          <p className="mt-1">Một ngày làm Talent Acquisition Executive, khoảng 15–20 phút.</p>
         </div>
         <img src={guideImg} alt="" className="w-36 self-center" />
       </div>
@@ -70,27 +70,27 @@ export function GuidePage() {
       </dl>
       <H2>Các bước</H2>
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Đồng ý tham gia, nhập mã tester, làm 5 câu khởi động.</li>
-        <li>09:00 Intake: chọn 3/6 câu hỏi cho Hiring Manager.</li>
-        <li>10:00 Sourcing: chia 10 điểm cho 5 kênh, chọn chuỗi Boolean.</li>
-        <li>11:00 Sàng lọc 6 CV: Shortlist hoặc Loại (kèm lý do).</li>
+        <li>Nhập mã tester, đồng ý tham gia, làm 5 câu khởi động.</li>
+        <li>09:00 Intake: chọn 3 trong 6 câu hỏi cho Hiring Manager.</li>
+        <li>10:30 Sourcing: chia 10 điểm cho 5 kênh, viết chuỗi Boolean và xem số hồ sơ khớp.</li>
+        <li>13:00 Lọc 6 CV trên bảng ATS: kéo thẻ hoặc dùng menu “Chuyển sang…”.</li>
         <li>14:00 Phone screen: hỏi 3 trong 6 câu, từng câu một, để kiểm chứng một dòng trên CV.</li>
         <li>15:45 Sự cố: ứng viên hủy lịch, Hiring Manager giục tuyển nhanh.</li>
-        <li>17:00 Offer trong band lương + thư từ chối + xử lý dữ liệu.</li>
-        <li>17:45 Dashboard, suy ngẫm, kế hoạch 30 ngày, kiểm tra sau và góp ý.</li>
+        <li>17:00 Soạn offer trong band, gửi thư từ chối, xử lý dữ liệu.</li>
+        <li>17:45 Báo cáo cuối ngày, suy ngẫm, kiểm tra sau và góp ý.</li>
       </ol>
       <H2>Thuật ngữ và xem lại</H2>
-      <p className="text-muted-foreground">
-        Mỗi thuật ngữ HR được giải thích ngay lần đầu xuất hiện. Nút “Thuật ngữ” trên thanh trên cùng mở danh sách đầy đủ. Thanh bước cho phép bấm vào
-        bước đã xong để xem lại (chỉ xem, không sửa); nút Back của trình duyệt cũng dùng được và không làm mất tiến độ.
+      <p>
+        Thuật ngữ có gạch chân chấm: rê chuột, bấm Tab hoặc chạm để xem giải thích. Nút “Thuật ngữ” trên thanh trên cùng mở danh sách đầy đủ. Bấm vào
+        bước đã xong trên thanh bước hoặc nút “Quay lại” để xem lại (chỉ xem, không sửa). Tải lại trang không làm mất tiến độ.
       </p>
       <H2>6 thành phần của bài tập (cho giảng viên)</H2>
-      <p className="text-muted-foreground">
-        Mỗi bước có khung “Brief” ghi rõ <b>{COURSE_LABELS.context}</b>, <b>{COURSE_LABELS.task}</b>, <b>{COURSE_LABELS.input}</b> và{" "}
+      <p>
+        Nút “Xem thêm” cạnh hướng dẫn của mỗi bước mở <b>{COURSE_LABELS.context}</b>, <b>{COURSE_LABELS.task}</b>, <b>{COURSE_LABELS.input}</b> và{" "}
         <b>{COURSE_LABELS.output}</b>. Sau khi làm, khung phản hồi ghi <b>{COURSE_LABELS.feedback}</b>. Cuối ngày có <b>{COURSE_LABELS.reflection}</b>.
       </p>
       <H2>Lưu ý</H2>
-      <p className="text-muted-foreground">
+      <p>
         Công ty, nhân vật, CV và mọi con số có nhãn “Dữ liệu giả định” đều là hư cấu cho mục đích học tập. Các thông tin có nhãn “Thực tế nghề”
         đến từ phỏng vấn và tài liệu nhóm thu thập. Trò chơi giúp khám phá nghề, không đảm bảo kết quả nghề nghiệp.
       </p>
@@ -101,7 +101,7 @@ export function GuidePage() {
 function Item({ t, children }: { t: string; children: ReactNode }) {
   return (
     <div className="rounded-md border p-3">
-      <dt className="text-sm font-medium text-muted-foreground">{t}</dt>
+      <dt className="text-sm font-medium">{t}</dt>
       <dd className="mt-1">{children}</dd>
     </div>
   )
@@ -145,16 +145,12 @@ function inline(s: string) {
 export function AboutPage() {
   return (
     <PageShell active="about">
-      <h1 className="text-2xl">Giới thiệu và ghi công (About/Credits)</h1>
-      <H2>Về dự án</H2>
-      <p>
-        Dự án sinh viên phi thương mại cho học phần KDOE441 Career Decoder (FTU), Nhóm 10. Vị trí nghiên cứu: HR-1 Talent Acquisition Executive tại một
-        doanh nghiệp FDI ở Hà Nội. Mọi người và công ty trong trò chơi đều là hư cấu.
-      </p>
+      <h1 className="text-2xl">Ghi công</h1>
+      <p className="mt-2">Dự án học tập phi thương mại, môn KDOE441, Nhóm 10. Mọi người và công ty trong game đều là hư cấu.</p>
       <H2>Sử dụng AI</H2>
       <p>
         Prototype được xây dựng với sự hỗ trợ của Claude Code (Anthropic). Toàn bộ dữ liệu tin tuyển dụng, phỏng vấn và khảo sát dùng làm cơ sở cho
-        kịch bản đều do nhóm tự thu thập. Các nhân vật “AI” trong trò chơi đều là kịch bản viết sẵn — trò chơi không gọi bất kỳ dịch vụ AI nào.
+        kịch bản đều do nhóm tự thu thập. Mọi lời thoại trong trò chơi đều là kịch bản viết sẵn, trò chơi không gọi dịch vụ AI nào.
       </p>
       <H2>Nguồn dữ liệu thực tế</H2>
       <p>Chỉ những thông tin có nhãn “Thực tế nghề” là dữ liệu thật; mọi số liệu khác là giả định cho bài tập.</p>
@@ -165,20 +161,24 @@ export function AboutPage() {
           </li>
         ))}
       </ul>
-      <H2>Ghi công</H2>
-      <ul className="list-disc space-y-1.5 pl-5">
-        <li>Illustrations: unDraw by Katerina Limpitsouni (undraw.co), unDraw License</li>
-        <li>Avatars: “Notionists” by Zoish, CC0 1.0, generated with DiceBear (MIT); ATS list uses DiceBear “Initials” (CC0 1.0)</li>
-        <li>Icons: Lucide (ISC)</li>
-        <li>UI: shadcn/ui, Radix UI, Recharts, Motion, tw-animate-css (MIT)</li>
-        <li>Fonts: Be Vietnam Pro and Inter, SIL Open Font License 1.1</li>
-        <li>Sound effects: Mixkit, Mixkit Sound Effects Free License</li>
+      <H2>Phông chữ</H2>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>Inter và JetBrains Mono, SIL Open Font License 1.1</li>
+        <li>Source Serif 4 (CV), SIL Open Font License 1.1</li>
       </ul>
-      <p className="mt-5 rounded-md border bg-subtle p-3 text-sm">
-        Non-commercial student project for FTU course KDOE441, Group 10. All people and companies in this game are fictional. Built with the help of Claude
-        Code.
+      <H2>Hình ảnh và biểu tượng</H2>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>DiceBear Notionists (CC0), ảnh đại diện nhân vật</li>
+        <li>unDraw, hình minh họa (unDraw License)</li>
+        <li>Lucide (ISC), biểu tượng</li>
+      </ul>
+      <H2>Thư viện (MIT)</H2>
+      <p>shadcn/ui, Radix, Recharts, Motion, dnd-kit, Sonner, NumberFlow, tw-animate-css</p>
+      <H2>Âm thanh</H2>
+      <p>Một tiếng báo tin ngắn từ Mixkit (Mixkit Sound Effects Free License). Mặc định tắt, không có nhạc nền.</p>
+      <p className="mt-6 border-t pt-3 text-sm" lang="vi">
+        Kiểm tra phông chữ: Trường, thương, tưởng tượng, Đặng, Nguyễn, ữ, ự, ặ, ỗ, <span className="num">0123456789</span>
       </p>
-      <p className="mt-4 text-sm text-muted-foreground">Kiểm tra phông chữ: Đăng nhập ữ ặ ỗ · <span className="num">0123456789</span></p>
     </PageShell>
   )
 }
@@ -194,9 +194,9 @@ export function AdminPage() {
       </a>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl">Quản trị · phiên chơi trên thiết bị này</h1>
-          <p className="text-sm text-muted-foreground">
-            <span className="num">{sessions.length}</span> phiên · <span className="num">{done}</span> hoàn thành · Google Form:{" "}
+          <h1 className="text-2xl">Quản trị: phiên chơi trên thiết bị này</h1>
+          <p className="text-sm">
+            <span className="num">{sessions.length}</span> phiên, <span className="num">{done}</span> hoàn thành. Google Form:{" "}
             {cfg.FORM_URL ? "đã cấu hình" : "chưa cấu hình (bỏ qua)"}
           </p>
         </div>
@@ -240,7 +240,7 @@ export function AdminPage() {
       {sessions.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border bg-card p-10 text-center">
           <img src={emptyImg} alt="" className="w-40" />
-          <p className="text-muted-foreground">Chưa có phiên chơi nào trên thiết bị này.</p>
+          <p>Chưa có phiên chơi nào trên thiết bị này.</p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border bg-card">

@@ -15,8 +15,8 @@ export interface Character {
 }
 
 export const PEOPLE = {
-  hm: { name: "Chị Chi Lan", role: "Supply Chain Manager · Hiring Manager", seed: "Chi Lan - Hiring Manager", bg: "teal" },
-  lead: { name: "Anh Quân", role: "TA Lead · quản lý trực tiếp của bạn", seed: "Quan - TA Lead", bg: "amber" },
+  hm: { name: "Chị Chi Lan", role: "Supply Chain Manager, Hiring Manager", seed: "Chi Lan - Hiring Manager", bg: "teal" },
+  lead: { name: "Anh Quân", role: "TA Lead, quản lý trực tiếp của bạn", seed: "Quan - TA Lead", bg: "amber" },
   cb: { name: "Chị Hạnh", role: "C&B Specialist", seed: "Hanh - C&B", bg: "teal" },
   cancel: { name: "Phạm Gia Hân", role: "Ứng viên Customer Service Executive", seed: "Gia Han - Candidate", bg: "amber" },
 } satisfies Record<string, Character>
@@ -24,7 +24,7 @@ export const PEOPLE = {
 export const ROLE = {
   title: "Import-Export Executive",
   vi: "Nhân viên Xuất nhập khẩu",
-  level: "Staff · entry-level (0–1 năm kinh nghiệm)",
+  level: "Staff, entry-level (0–1 năm kinh nghiệm)",
   why: "Nhân viên hiện tại sẽ nghỉ việc; mùa cao điểm đơn hàng quý 1 sắp tới nên vị trí này ảnh hưởng trực tiếp đến doanh thu.",
 }
 
@@ -41,7 +41,7 @@ export interface Requirement {
 export const MUST_HAVES: Requirement[] = [
   { key: "degree", label: "Tốt nghiệp đại học khối kinh tế / kinh doanh / logistics", origin: "jd" },
   { key: "english", label: "IELTS 6.0 trở lên (có chứng chỉ)", origin: "jd" },
-  { key: "excel", label: "Excel: Pivot Table, VLOOKUP — để làm báo cáo shipment hằng tuần", origin: "intake-change" },
+  { key: "excel", label: "Excel: Pivot Table, VLOOKUP, để làm báo cáo shipment hằng tuần", origin: "intake-change" },
   { key: "start", label: "Nhận việc trong vòng 30 ngày", origin: "intake-hidden" },
 ]
 

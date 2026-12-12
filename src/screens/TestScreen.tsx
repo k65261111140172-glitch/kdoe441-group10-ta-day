@@ -26,45 +26,36 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
     next()
   }
 
-  const hint = !allAnswered ? "Trả lời đủ 5 câu để tiếp tục." : !fbDone ? "Chọn mức đánh giá cho 2 câu góp ý." : ""
+  const left = TEST_QUESTIONS.filter((q) => !(ans[q.id] ?? []).length).length
+  const hint = left ? `Còn ${left} câu` : !fbDone ? "Chọn mức cho 2 câu góp ý" : ""
 
   return (
     <StepShell
       stage={mode === "pre" ? "pretest" : "posttest"}
       primary={
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+          {hint && <span className="text-sm">{hint}</span>}
           <NextButton label={mode === "pre" ? "Nộp bài, bắt đầu 09:00" : "Nộp bài, xem kết quả"} disabled={!allAnswered || !fbDone} onClick={submit} />
         </div>
       }
     >
-      <p className="mb-6 max-w-2xl text-muted-foreground">
-        {mode === "pre"
-          ? "Trả lời theo hiểu biết hiện tại, không cần tra cứu. Đáp án được giải thích ở cuối trò chơi. Sau khi nộp, bạn không mở lại bài này được."
-          : "Cùng 5 câu hỏi như lúc đầu. Trả lời theo những gì bạn hiểu bây giờ, rồi cho nhóm xin 3 góp ý ngắn."}
-      </p>
-      <div className="max-w-3xl divide-y border-y">
+      <div className="grid gap-x-8 lg:grid-cols-2">
         {TEST_QUESTIONS.map((q, i) => (
-          <fieldset key={q.id} className="py-6">
+          <fieldset key={q.id} className="border-t py-4">
             <legend className="sr-only">Câu {i + 1}</legend>
-            <h2 className="mb-3 text-base font-semibold leading-snug">
-              <span className="num mr-1.5 text-muted-foreground">{i + 1}.</span>
+            <h2 className="mb-2 text-base font-semibold leading-snug">
+              <span className="num mr-1.5">{i + 1}.</span>
               {q.q}
             </h2>
             {q.case && (
-              <div className="mb-3 rounded-md border bg-subtle p-3 text-sm">
-                <p className="mb-2">{q.case.intro}</p>
-                <ul className="space-y-1">
-                  {q.case.rows.map((r) => (
-                    <li key={r.who} className="flex gap-2">
-                      <span className="num w-5 shrink-0 font-semibold">{r.who}</span>
-                      <span>{r.facts}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="mb-2 rounded-md border bg-subtle px-3 py-2 text-sm">
+                <p className="mb-1">{q.case.intro}</p>
+                {q.case.rows.map((r) => (
+                  <p key={r.who}>{r.facts}</p>
+                ))}
               </div>
             )}
-            <div className="grid gap-2" role={q.type === "multi" ? "group" : "radiogroup"} aria-label={q.q}>
+            <div className="grid gap-1.5" role={q.type === "multi" ? "group" : "radiogroup"} aria-label={q.q}>
               {q.options.map((o) => (
                 <OptionCard
                   key={o.id}
@@ -80,9 +71,9 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
         ))}
 
         {mode === "post" && (
-          <fieldset className="py-6">
+          <fieldset className="border-t py-4">
             <legend className="sr-only">Góp ý</legend>
-            <h2 className="mb-4 text-base font-semibold">Góp ý cho nhóm</h2>
+            <h2 className="mb-3 text-base font-semibold">Góp ý cho nhóm</h2>
             <Rating label={FEEDBACK_QUESTIONS.usefulness} value={fb.usefulness} onChange={(v) => setFb({ ...fb, usefulness: v })} lo="Không hữu ích" hi="Rất hữu ích" />
             <Rating label={FEEDBACK_QUESTIONS.intention} value={fb.intention} onChange={(v) => setFb({ ...fb, intention: v })} lo="Không muốn" hi="Rất muốn" />
             <label className="mt-4 block text-sm font-medium" htmlFor="comment">
@@ -93,9 +84,12 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
               value={fb.comment}
               onChange={(e) => setFb({ ...fb, comment: e.target.value })}
               className="mt-1.5 min-h-24"
-              placeholder="Vui lòng không ghi tên hay thông tin liên lạc."
+              aria-describedby="comment-help"
               maxLength={800}
             />
+            <p id="comment-help" className="mt-1 text-[13px]">
+              Không ghi tên hay thông tin liên lạc.
+            </p>
           </fieldset>
         )}
       </div>
@@ -127,7 +121,7 @@ function Rating({ label, value, onChange, lo, hi }: { label: string; value: numb
           </button>
         ))}
       </div>
-      <div className="mt-1 flex max-w-[15rem] justify-between text-xs text-muted-foreground">
+      <div className="mt-1 flex max-w-[15rem] justify-between text-[13px]">
         <span>1 = {lo}</span>
         <span>5 = {hi}</span>
       </div>

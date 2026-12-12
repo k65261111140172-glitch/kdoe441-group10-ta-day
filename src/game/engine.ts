@@ -286,6 +286,8 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
   if (s.crisis) {
     pickOptions(acc, CANCEL_ACTIONS, s.crisis.actions, CANCEL_PICK)
     pickOptions(acc, HM_REPLIES, [s.crisis.hmReply], 1)
+    // soft consequence when the optional crisis timer ran out
+    if (s.crisis.timedOut) acc.kpi.cx -= 0.2
   }
 
   // Backup candidate needed for the HM interview (phone screen did not lead to a qualified invite)

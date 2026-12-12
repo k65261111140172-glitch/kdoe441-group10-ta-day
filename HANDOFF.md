@@ -1,4 +1,4 @@
-# Handoff · TA Day-in-Life (KDOE441 Group 10)
+# Handoff: TA Day-in-Life (KDOE441 Group 10)
 
 **Live URL:** https://k65261111140172-glitch.github.io/kdoe441-group10-ta-day/
 **Repo:** https://github.com/k65261111140172-glitch/kdoe441-group10-ta-day
@@ -26,17 +26,21 @@ You can edit everything directly on GitHub (pencil icon → Commit changes). The
 | Fictional company, people, JD and must-haves | `src/content/company.ts` |
 | **Real facts and sources (only these may be shown as real)** | `src/content/facts.ts` |
 | Change log page | `CHANGELOG.md` |
+| Sourcing: the 80 sample profiles searched by the Boolean box | `src/content/profiles.ts` |
+| Dashboard: “So với TA có kinh nghiệm” notes in the decision timeline | `src/content/timeline.ts` |
+| Wait times (typing dots, call connect) | `src/lib/timing.ts` (`DELAY_SCALE`) |
 | **Colours, font sizes, radii, shadows, motion** (design tokens) | `src/styles/tokens.css` |
 
 Rules:
 - Glossary entries: keep each explanation under 30 words and specific to this game. To show a term next to new text, use `<TermNote k="key" />` with a key from `glossary.ts`.
 - Phone scripts: each script needs a reply for all 6 types. Which script a player gets depends on the tester code (`scriptFor` in `phone.ts`); with the current codes T01 gets “50+ lô hàng”, T02 gets “Excel”, T03 gets “tiếng Anh”.
-- Colours: only use the tokens in `tokens.css` (Tailwind classes like `bg-brand-600`, `text-accent-700`, `text-muted-foreground`). Amber (`accent-*`) is only for the in-game clock, warnings and the ATS match badge. Check new colour pairs with `.claude/skills/professional-web-ui/scripts/contrast.py`.
+- Colours: only use the tokens in `tokens.css` (Tailwind classes like `bg-brand-600`, `text-accent-700`, `text-foreground`). Secondary text stays near-black (7:1 or more); never use light grey text or opacity on text. Amber (`accent-*`) is only for the in-game clock, warnings and the ATS match badge. Check new colour pairs with `.claude/skills/professional-web-ui/scripts/contrast.py`.
 - Every option has a `quality` (`good` / `ok` / `bad`) and a `why` shown after the player chooses it.
 - `comp` gives points to competencies and `kpi` changes lead time, candidate experience (cx) or probation risk.
 - Only add a real-world number to `facts.ts` if the group has a source. Anything else must stay labelled as hypothetical.
 - Keep Vietnamese text in normal Unicode (NFC). Typing in VS Code or on GitHub is fine.
-- After each test round, add a `## v2 — date` section at the top of `CHANGELOG.md` (`###` for sub-headings).
+- No middle-dot separators, no exclamation marks, buttons start with a verb, sentence case. “Nhóm 10” only on the Welcome footer and the Ghi công page.
+- After each test round, add a `## v2 – date` section at the top of `CHANGELOG.md` (`###` for sub-headings).
 
 ## Google Form setup
 

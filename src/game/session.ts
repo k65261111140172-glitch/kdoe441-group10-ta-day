@@ -19,9 +19,10 @@ export interface Session {
   post?: TestAnswers
   intake?: { asked: string[] }
   sourcing?: { alloc: Record<string, number>; booleanId: string; booleanText: string }
-  screening?: { decisions: Record<string, ScreenDecision> }
+  /** `columns` = kanban column per CV (display only; scoring uses `decisions`) */
+  screening?: { decisions: Record<string, ScreenDecision>; columns?: Record<string, string> }
   phone?: { candidateId: string; asked: string[]; decision: string }
-  crisis?: { actions: string[]; hmReply: string }
+  crisis?: { actions: string[]; hmReply: string; timedOut?: boolean }
   offer?: {
     salary: number
     overBand: boolean
@@ -34,6 +35,10 @@ export interface Session {
   reflection?: { answers: string[]; checklist: boolean[] }
   feedback?: { usefulness: number; intention: number; comment: string }
   formSent?: boolean
+  /** glossary terms introduced (callout shown) and opened in the glossary */
+  terms?: { introduced: string[]; opened: string[] }
+  /** scripted interruptions already shown as toasts */
+  interrupts?: string[]
 }
 
 export function newSession(testerCode: string): Session {

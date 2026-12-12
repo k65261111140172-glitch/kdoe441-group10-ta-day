@@ -7,3 +7,4 @@ playwright-report
 
 # Raw source sound (the trimmed copy in public/sounds is what ships)
 src/assets/illustrations/*.wav
+tests/tmp/

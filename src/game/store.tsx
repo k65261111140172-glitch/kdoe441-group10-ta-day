@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { STAGE_ORDER, STEPS, type StageKey } from "@/content/steps"
-import { clearCurrent, currentSession, saveSession, sendToForm, setSoundPref, soundPref } from "@/lib/storage"
-import { setSoundEnabled } from "@/lib/sound"
+import { clearCurrent, currentSession, saveSession, sendToForm } from "@/lib/storage"
 import { generateCVs, type CV } from "./cvgen"
 import { computeOutcome, type Outcome } from "./engine"
 import { newSession, type Session } from "./session"
@@ -17,8 +16,6 @@ interface GameCtx {
   /** extra in-game minutes used inside the current step (e.g. each intake question) */
   clockExtra: number
   setClockExtra: (m: number) => void
-  sound: boolean
-  setSound: (on: boolean) => void
   /** set when this subtree shows a completed step read-only (review mode) */
   review?: StageKey
 }
@@ -28,7 +25,6 @@ const Ctx = createContext<GameCtx | null>(null)
 export function GameProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | undefined>(() => currentSession())
   const [clockExtra, setClockExtra] = useState(0)
-  const [sound, setSoundState] = useState(soundPref())
 
   const cvs = useMemo(() => (session ? generateCVs(session.testerCode) : []), [session?.testerCode])
   const outcome = useMemo(() => (session ? computeOutcome(session, cvs) : undefined), [session, cvs])
@@ -104,13 +100,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 })
   }, [])
 
-  const setSound = useCallback((on: boolean) => {
-    setSoundState(on)
-    setSoundPref(on)
-    setSoundEnabled(on)
-  }, [])
-
-  const value: GameCtx = { session, cvs, outcome, start, update, next, restart, clockExtra, setClockExtra, sound, setSound }
+  const value: GameCtx = { session, cvs, outcome, start, update, next, restart, clockExtra, setClockExtra }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

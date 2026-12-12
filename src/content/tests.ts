@@ -44,10 +44,10 @@ export const TEST_QUESTIONS: TestQuestion[] = [
       intro:
         "Vị trí giả định: Purchasing Executive. Must-have: tốt nghiệp đại học, IELTS ≥ 6.0, dùng được Excel, nhận việc trong 30 ngày. Nice-to-have: IELTS ≥ 7.0.",
       rows: [
-        { who: "A", facts: "Đã tốt nghiệp · IELTS 7.5 · Excel · HĐ không xác định thời hạn, phải báo trước 45 ngày" },
-        { who: "B", facts: "Đã tốt nghiệp · IELTS 7.0 · Chưa dùng Excel · Nhận việc ngay" },
-        { who: "C", facts: "Đã tốt nghiệp · IELTS 6.5 · Excel · Nhận việc sau 2 tuần" },
-        { who: "D", facts: "Còn 2 năm nữa mới tốt nghiệp · IELTS 7.0 · Excel · Nhận việc ngay" },
+        { who: "A", facts: "Ứng viên A: đã tốt nghiệp, IELTS 7.5, dùng được Excel, đang có hợp đồng không xác định thời hạn nên phải báo trước 45 ngày." },
+        { who: "B", facts: "Ứng viên B: đã tốt nghiệp, IELTS 7.0, chưa dùng Excel, nhận việc ngay." },
+        { who: "C", facts: "Ứng viên C: đã tốt nghiệp, IELTS 6.5, dùng được Excel, nhận việc sau 2 tuần." },
+        { who: "D", facts: "Ứng viên D: còn 2 năm nữa mới tốt nghiệp, IELTS 7.0, dùng được Excel, nhận việc ngay." },
       ],
     },
     options: [

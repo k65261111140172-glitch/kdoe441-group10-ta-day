@@ -29,19 +29,19 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     ],
     quality: "good",
     reveals: "start",
-    why: "Lộ ra yêu cầu ẩn: nhận việc trong 30 ngày. Thiếu nó, bạn dễ shortlist người không đến kịp.",
+    why: "Lộ ra yêu cầu ẩn: nhận việc trong 30 ngày.",
     comp: { workforce: 3, hmPartner: 2 },
   },
   {
     id: "jdChange",
     ask: "JD hiện tại còn điểm nào cần cập nhật so với công việc thực tế không ạ?",
     reply: [
-      "À đúng rồi, may em hỏi. Từ tháng sau văn phòng khu vực yêu cầu báo cáo shipment hằng tuần.",
+      "Đúng rồi, may em hỏi. Từ tháng sau văn phòng khu vực yêu cầu báo cáo shipment hằng tuần.",
       "Nên Excel (Pivot Table, VLOOKUP) giờ là bắt buộc. Còn Incoterms thì vào học cũng được, chuyển sang nice-to-have nhé.",
     ],
     quality: "good",
     reveals: "jdChange",
-    why: "JD thường lỗi thời. Câu này làm lộ thay đổi: Excel thành must-have, Incoterms thành nice-to-have.",
+    why: "JD cũ đã lỗi thời: Excel thành must-have.",
     comp: { hmPartner: 3, screening: 1 },
   },
   {
@@ -53,7 +53,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     ],
     quality: "good",
     reveals: "band",
-    why: "Biết band lương từ đầu giúp bạn sàng lọc đúng và đàm phán offer mà không phải chờ phê duyệt.",
+    why: "Biết band lương sớm, offer không phải chờ duyệt.",
     comp: { rigor: 2, workforce: 1 },
   },
   {
@@ -65,23 +65,23 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     ],
     quality: "ok",
     reveals: "context",
-    why: "Câu hỏi tốt về tiêu chí thành công, nhưng không làm lộ yêu cầu ẩn nào.",
+    why: "Hữu ích, nhưng không lộ yêu cầu ẩn nào.",
     comp: { hmPartner: 1, comms: 2 },
   },
   {
     id: "vague",
     ask: "Chị muốn tuyển một bạn như thế nào ạ?",
-    reply: ["Thì… một bạn giỏi, chăm chỉ, nhanh nhẹn, có trách nhiệm là được em ạ."],
+    reply: ["Thì một bạn giỏi, chăm chỉ, nhanh nhẹn, có trách nhiệm là được em ạ."],
     quality: "bad",
-    why: "Câu hỏi quá chung chung nhận về câu trả lời chung chung. Hãy hỏi điều cụ thể, kiểm chứng được.",
+    why: "Hỏi chung chung thì nhận câu trả lời chung chung.",
     comp: {},
   },
   {
     id: "where",
     ask: "Chị thấy em nên đăng tin ở kênh nào ạ?",
-    reply: ["Ơ, cái này em là TA mà, em tư vấn cho chị chứ."],
+    reply: ["Cái này em là TA mà, em tư vấn cho chị chứ."],
     quality: "bad",
-    why: "Chọn kênh là việc của TA — hỏi câu này làm Hiring Manager kém tin bạn.",
+    why: "Chọn kênh là việc của TA, hỏi vậy làm Hiring Manager kém tin bạn.",
     comp: { hmPartner: -1 },
   },
 ]
@@ -90,8 +90,8 @@ export const INTAKE_PICK = 3
 
 /** Shown when the player missed a key question — the information arrives late. */
 export const INTAKE_LATE: Record<"start" | "jdChange", string> = {
-  start: "13:30 — Chị Chi Lan nhắn bổ sung: “À chị quên, bạn mới phải nhận việc trong 30 ngày nhé.” (bạn biết muộn → phải lọc lại hồ sơ, +2 ngày lead time)",
-  jdChange: "13:30 — Chị Chi Lan nhắn bổ sung: “Excel Pivot/VLOOKUP giờ là bắt buộc nhé em.” (JD thay đổi muộn → +2 ngày lead time)",
+  start: "13:30 chị Chi Lan mới báo: phải nhận việc trong 30 ngày. Bạn lọc lại hồ sơ, lead time thêm 2 ngày.",
+  jdChange: "13:30 chị Chi Lan mới báo: Excel là bắt buộc. Lead time thêm 2 ngày.",
 }
 
 export const INTAKE_CLOSING = "Ok em, chị đi họp đây. Có gì nhắn chị nhé."

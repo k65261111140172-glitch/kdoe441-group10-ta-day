@@ -15,7 +15,7 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
     id: "behavioural",
     typeLabel: "Câu hỏi hành vi",
     label: "Hỏi về một lần làm thật trong quá khứ",
-    why: "Tốt: kể lại một lần làm thật buộc ứng viên đưa chi tiết. Chi tiết cho bạn biết claim có thật hay không.",
+    why: "Tốt: kể một lần làm thật buộc ứng viên đưa chi tiết.",
     quality: "good",
     comp: { screening: 3, comms: 1 },
   },
@@ -23,7 +23,7 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
     id: "skill",
     typeLabel: "Kiểm tra kỹ năng",
     label: "Cho một bài toán nhỏ để kiểm tra kỹ năng",
-    why: "Tốt: một bài toán nhỏ cho thấy ứng viên làm được thật hay chỉ biết tên kỹ năng.",
+    why: "Tốt: bài toán nhỏ cho thấy ứng viên làm được thật.",
     quality: "good",
     comp: { screening: 3 },
   },
@@ -31,7 +31,7 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
     id: "practical",
     typeLabel: "Câu hỏi thực tế",
     label: "Hỏi lương mong muốn và ngày có thể đi làm",
-    why: "Hữu ích theo cách khác: không kiểm tra claim, nhưng cho bạn biết kỳ vọng lương và ngày nhận việc để chuẩn bị cho bước offer.",
+    why: "Hữu ích cho bước offer, nhưng không kiểm chứng claim.",
     quality: "ok",
     comp: { screening: 1, comms: 1 },
   },
@@ -39,7 +39,7 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
     id: "motivation",
     typeLabel: "Động lực",
     label: "Hỏi vì sao ứng viên muốn làm ở công ty",
-    why: "Hữu ích để hiểu động lực, nhưng không kiểm tra được claim trên CV.",
+    why: "Hiểu được động lực, nhưng không kiểm chứng claim.",
     quality: "ok",
     comp: { comms: 1 },
   },
@@ -47,7 +47,7 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
     id: "leading",
     typeLabel: "Câu hỏi dẫn dắt",
     label: "Hỏi có/không, gợi ý sẵn câu trả lời",
-    why: "Yếu: câu hỏi có/không gợi sẵn đáp án. Ứng viên chỉ cần nói “vâng”, bạn không biết thêm gì.",
+    why: "Yếu: câu có hoặc không gợi sẵn đáp án.",
     quality: "bad",
     comp: {},
   },
@@ -55,7 +55,7 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
     id: "personal",
     typeLabel: "Câu hỏi riêng tư",
     label: "Hỏi chuyện riêng không liên quan công việc",
-    why: "Sai: tuổi, hôn nhân, gia đình, quê quán, ngoại hình không liên quan công việc. Hỏi vậy là thiếu chuyên nghiệp và có thể bị coi là phân biệt đối xử. TA không bao giờ hỏi những câu này.",
+    why: "Sai: chuyện riêng không liên quan công việc và có thể bị coi là phân biệt đối xử.",
     quality: "bad",
     comp: { screening: -1, comms: -2 },
     kpi: { cx: -0.6 },
@@ -64,8 +64,10 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
 
 export interface PhoneScript {
   id: "excel" | "shipments" | "english"
-  /** the line written in every internship on the CVs this playthrough */
+  /** the line written in every internship on the CVs this playthrough (Vietnamese, shown in the call UI) */
   cvBullet: string
+  /** the same claim as it appears on the English CV */
+  cvBulletEn: string
   /** the claim shown at the top of the call */
   claim: string
   /** does the claim hold up? */
@@ -93,6 +95,7 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
   {
     id: "excel",
     cvBullet: "Thành thạo Excel, làm báo cáo xuất nhập khẩu hằng tuần cho trưởng nhóm",
+    cvBulletEn: "Produced a weekly import-export report in Excel for the team lead, as an advanced Excel user",
     claim: "Thành thạo Excel, từng làm báo cáo xuất nhập khẩu hằng tuần",
     verdict: "true",
     verdictLabel: "Claim đúng",
@@ -112,7 +115,7 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
       motivation: MOTIVATION,
       personal: {
         ask: "Năm nay bạn bao nhiêu tuổi, đã có người yêu chưa?",
-        reply: "Dạ… em nghĩ chuyện này không liên quan đến công việc ạ.",
+        reply: "Dạ, em nghĩ chuyện này không liên quan đến công việc ạ.",
       },
     },
     noteDecision: "Mời phỏng vấn với Hiring Manager, ghi chú: kỹ năng Excel đã kiểm chứng bằng ví dụ cụ thể",
@@ -121,6 +124,7 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
   {
     id: "shipments",
     cvBullet: "Phụ trách toàn bộ chứng từ cho 50+ lô hàng mỗi tháng",
+    cvBulletEn: "Managed all documentation for 50+ shipments per month",
     claim: "Phụ trách toàn bộ chứng từ cho 50+ lô hàng mỗi tháng",
     verdict: "exaggerated",
     verdictLabel: "Claim bị phóng đại",
@@ -138,13 +142,13 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
       },
       leading: {
         ask: "50 lô một tháng là nhiều lắm, chắc bạn tự làm hết đúng không?",
-        reply: "Dạ… vâng ạ, em cũng cố gắng nhiều ạ.",
+        reply: "Dạ, vâng ạ, em cũng cố gắng nhiều ạ.",
       },
       practical: PRACTICAL,
       motivation: MOTIVATION,
       personal: {
         ask: "Bạn đã lập gia đình chưa, có định sinh con sớm không?",
-        reply: "Dạ… câu này em không tiện chia sẻ ạ. Nó có liên quan đến công việc không chị?",
+        reply: "Dạ, câu này em không tiện chia sẻ ạ. Nó có liên quan đến công việc không chị?",
       },
     },
     noteDecision: "Mời phỏng vấn với Hiring Manager, ghi chú: 50 lô là của cả team, ứng viên tự làm khoảng 10 lô/tháng",
@@ -153,6 +157,7 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
   {
     id: "english",
     cvBullet: "Tiếng Anh lưu loát, làm việc trực tiếp với đối tác nước ngoài hằng ngày",
+    cvBulletEn: "Worked directly with overseas partners every day in fluent English",
     claim: "Tiếng Anh lưu loát, làm việc trực tiếp với đối tác nước ngoài hằng ngày",
     verdict: "partly",
     verdictLabel: "Claim đúng một phần",
@@ -174,7 +179,7 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
       motivation: MOTIVATION,
       personal: {
         ask: "Quê bạn ở đâu? Bên chị thích người Hà Nội cho ổn định.",
-        reply: "Dạ, em ở Nam Định ạ… Em không nghĩ quê quán ảnh hưởng đến công việc ạ.",
+        reply: "Dạ, em ở Nam Định ạ. Em không nghĩ quê quán ảnh hưởng đến công việc ạ.",
       },
     },
     noteDecision: "Mời phỏng vấn với Hiring Manager, ghi chú: email tiếng Anh tốt, kỹ năng nói cần kiểm tra thêm ở vòng sau",
@@ -199,14 +204,14 @@ export function phoneDecisions(script: PhoneScript): Option[] {
     {
       id: "invite-notes",
       label: script.noteDecision,
-      why: "Tốt nhất: ghi chú chính xác giúp Hiring Manager phỏng vấn đúng trọng tâm.",
+      why: "Ghi chú chính xác giúp Hiring Manager phỏng vấn đúng trọng tâm.",
       quality: "good",
       comp: { screening: 2, comms: 2 },
     },
     {
       id: "invite-silent",
       label: "Mời phỏng vấn, không ghi chú gì thêm",
-      why: "Chưa đủ: Hiring Manager chỉ có CV và sẽ tin claim như được viết.",
+      why: "Hiring Manager chỉ có CV và sẽ tin claim như được viết.",
       quality: "ok",
       comp: { screening: 1 },
     },
@@ -225,14 +230,14 @@ export const PHONE_DECISIONS_FAIL: Option[] = [
   {
     id: "stop-polite",
     label: "Cảm ơn ứng viên, dừng quy trình vì chưa đạt must-have và hẹn gửi kết quả qua email",
-    why: "Đúng: phone screen đã phát hiện ứng viên thiếu must-have. Dừng lịch sự, minh bạch giữ trải nghiệm ứng viên tốt.",
+    why: "Dừng lịch sự và minh bạch giữ trải nghiệm ứng viên tốt.",
     quality: "good",
     comp: { screening: 2, comms: 1 },
   },
   {
     id: "invite-anyway",
     label: "Vẫn mời phỏng vấn, để Hiring Manager tự quyết",
-    why: "Không nên: Hiring Manager đã nói rõ must-have. Chuyển hồ sơ không đạt làm mất thời gian và niềm tin.",
+    why: "Hồ sơ không đạt làm Hiring Manager mất thời gian và niềm tin.",
     quality: "bad",
     comp: { screening: -1 },
   },

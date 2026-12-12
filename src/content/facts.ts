@@ -10,8 +10,8 @@ export interface Fact {
 
 // Short labels shown under each fact; full descriptions are in SOURCE_DETAILS (About page).
 export const SOURCES = {
-  P02: "Phỏng vấn P02 · Senior TA",
-  P04: "Phỏng vấn P04 · Junior TA",
+  P02: "Phỏng vấn P02, Senior TA",
+  P04: "Phỏng vấn P04, Junior TA",
   RW: "Robert Walters Vietnam (2025)",
   LC: "Bộ luật Lao động 2019",
   PDPL: "Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15, Điều 25",

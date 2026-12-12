@@ -1,15 +1,15 @@
 import { ArrowLeft, ArrowRight, ChevronDown, Info } from "lucide-react"
 import { motion } from "motion/react"
 import { useState, type ReactNode } from "react"
-import { GLOSSARY } from "@/content/glossary"
 import { COURSE_LABELS, NAV_STEPS, STEPS, prevReviewable, type StageKey } from "@/content/steps"
 import type { Criterion } from "@/content/types"
 import type { FactKey } from "@/content/facts"
-import { clockLabel, useGame } from "@/game/store"
+import { useGame } from "@/game/store"
 import { Button } from "@/components/ui/button"
+import { RichText } from "@/components/glossary"
 import { gotoStage } from "@/lib/nav"
 import { cn } from "@/lib/utils"
-import { CourseLabel, FactChip, QualityIcon } from "./bits"
+import { FactChip, QualityIcon } from "./bits"
 
 /** Label for the button that returns from review mode to the step in progress. */
 export function continueLabel(stage: StageKey) {
@@ -21,116 +21,106 @@ export function continueLabel(stage: StageKey) {
   return "Tiếp tục"
 }
 
+/**
+ * Every step: title + one instruction line ("Xem thêm" opens the brief), the
+ * task area, and a footer that sticks to the bottom of the window with
+ * "Quay lại" on the left and the primary action on the right.
+ */
 export function StepShell({
   stage,
   children,
   aside,
   primary,
   asideFirst = true,
+  asideWidth = 320,
+  wide,
 }: {
   stage: StageKey
   /** on narrow screens, show the aside above the main column */
   asideFirst?: boolean
+  asideWidth?: number
+  /** use the full 7xl container (kanban, two-column composers) */
+  wide?: boolean
   children: ReactNode
   aside?: ReactNode
-  /** the step's main action, shown bottom-right (e.g. "Sang bước Sourcing") */
+  /** the step's main action, shown bottom-right */
   primary?: ReactNode
 }) {
   const meta = STEPS[stage]
-  const { session, clockExtra, review } = useGame()
+  const { session, review } = useGame()
   const [open, setOpen] = useState(false)
   const prev = prevReviewable(stage)
-  const lead = meta.lead ? ("term" in meta.lead ? GLOSSARY[meta.lead.term].text : meta.lead.text) : undefined
-  const leadTerm = meta.lead && "term" in meta.lead ? GLOSSARY[meta.lead.term].term : undefined
+  const seen = new Set<string>()
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-10 pt-6 sm:pt-8">
-      {review && (
-        <div className="mb-5 flex items-start gap-2.5 rounded-md border bg-subtle px-3.5 py-2.5 text-sm" role="status">
-          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span>Bạn đang xem lại bước này. Lựa chọn đã được ghi nhận.</span>
-        </div>
-      )}
-
-      <header className="mb-5 max-w-3xl">
-        <div className="text-sm text-muted-foreground">
-          <span className="num font-medium text-accent-600">{clockLabel(stage, clockExtra)}</span>
-          {meta.progress ? (
-            <>
-              {" "}
-              · Bước <span className="num">{meta.progress}</span>/7 · {meta.tool}
-            </>
-          ) : meta.tool ? (
-            <> · {meta.tool}</>
-          ) : null}
-        </div>
-        <h1 className="mt-1 text-2xl">{meta.title}</h1>
-        {lead && (
-          <p className="mt-1.5 text-base text-muted-foreground" data-term={"term" in (meta.lead ?? {}) ? (meta.lead as { term: string }).term : undefined}>
-            {leadTerm && <span className="font-medium text-foreground">{leadTerm}: </span>}
-            {lead}
-          </p>
+    <div className={cn("mx-auto flex min-h-[calc(100dvh-var(--topbar))] flex-col px-4", wide ? "max-w-7xl" : "max-w-6xl")}>
+      <div className="flex-1 pb-6 pt-4">
+        {review && (
+          <div className="mb-3 flex items-center gap-2 rounded-md border bg-subtle px-3 py-2 text-sm" role="status">
+            <Info className="size-4 shrink-0" aria-hidden />
+            <span>Bạn đang xem lại bước này. Lựa chọn đã được ghi nhận.</span>
+          </div>
         )}
-      </header>
 
-      {meta.brief && (
-        <section aria-label="Thông tin nhiệm vụ" className="mb-6 rounded-lg border bg-card">
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            className="flex w-full items-center justify-between gap-2 rounded-lg px-4 py-2.5 text-left text-sm hover:bg-hover sm:px-5"
-          >
-            <span>
-              <span className="font-medium">Brief của bước này</span>
-{!open && <span className="text-muted-foreground"> · bối cảnh, nhiệm vụ, dữ liệu đầu vào, kết quả</span>}
-            </span>
-            <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-200", open && "rotate-180")} aria-hidden />
-          </button>
-          {open && (
-            <div className="grid gap-x-6 gap-y-4 border-t px-4 py-4 sm:px-5 md:grid-cols-2">
-              <div>
-                <CourseLabel>{COURSE_LABELS.context}</CourseLabel>
-                <p className="mt-0.5">{meta.brief.context}</p>
-              </div>
-              <div>
-                <CourseLabel>{COURSE_LABELS.task}</CourseLabel>
-                <p className="mt-0.5">{meta.brief.task}</p>
-              </div>
-              <div>
-                <CourseLabel>{COURSE_LABELS.input}</CourseLabel>
-                <ul className="mt-0.5 list-disc space-y-0.5 pl-5">
-                  {meta.brief.input.map((i) => (
-                    <li key={i}>{i}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <CourseLabel>{COURSE_LABELS.output}</CourseLabel>
-                <p className="mt-0.5">{meta.brief.output}</p>
-              </div>
-            </div>
+        <header className="mb-4">
+          <h1 className="text-xl">
+            <RichText text={meta.title} seen={seen} />
+          </h1>
+          {(meta.instruction || meta.brief) && (
+            <p className="mt-0.5">
+              {meta.instruction && <RichText text={meta.instruction} seen={seen} />}
+              {meta.brief && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(!open)}
+                  aria-expanded={open}
+                  aria-controls={`brief-${stage}`}
+                  className="ml-2 inline-flex items-center gap-0.5 rounded-sm text-sm font-medium text-primary hover:underline"
+                >
+                  {open ? "Thu gọn" : "Xem thêm"}
+                  <ChevronDown className={cn("size-3.5 transition-transform duration-150", open && "rotate-180")} aria-hidden />
+                </button>
+              )}
+            </p>
           )}
-        </section>
-      )}
+          {meta.brief && open && (
+            <dl id={`brief-${stage}`} className="mt-2 grid gap-x-6 gap-y-1.5 rounded-md border bg-card px-3 py-2.5 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="font-semibold">{COURSE_LABELS.context}</dt>
+                <dd>{meta.brief.context}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">{COURSE_LABELS.task}</dt>
+                <dd>{meta.brief.task}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">{COURSE_LABELS.input}</dt>
+                <dd>{meta.brief.input.join(", ")}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">{COURSE_LABELS.output}</dt>
+                <dd>{meta.brief.output}</dd>
+              </div>
+            </dl>
+          )}
+        </header>
 
-      {aside ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0">{children}</div>
-          <aside className={cn("min-w-0 space-y-5", asideFirst && "order-first lg:order-none")}>{aside}</aside>
-        </div>
-      ) : (
-        children
-      )}
+        {aside ? (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5" style={{ ["--aside" as string]: `${asideWidth}px` }}>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_var(--aside)]">
+              <div className="min-w-0">{children}</div>
+              <aside className={cn("min-w-0 space-y-4", asideFirst && "order-first lg:order-none")}>{aside}</aside>
+            </div>
+          </div>
+        ) : (
+          children
+        )}
+      </div>
 
-      <nav aria-label="Điều hướng bước" className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+      <nav aria-label="Điều hướng bước" className="sticky bottom-0 z-30 -mx-4 flex min-h-14 items-center justify-between gap-3 border-t bg-card px-4 py-2">
         {prev ? (
-          <button
-            type="button"
-            onClick={() => gotoStage(prev)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-primary hover:bg-hover"
-          >
-            <ArrowLeft className="size-4" aria-hidden /> Quay lại bước trước
+          <button type="button" onClick={() => gotoStage(prev)} className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-primary hover:bg-hover" data-back>
+            <ArrowLeft className="size-4" aria-hidden /> Quay lại
           </button>
         ) : (
           <span />
@@ -156,6 +146,7 @@ export function NextButton({ label, onClick, disabled }: { label: string; onClic
   )
 }
 
+/** Feedback after a step: what came out (max 2 sentences), the criteria, and the real-world facts. */
 export function FeedbackPanel({
   headline,
   output,
@@ -176,46 +167,39 @@ export function FeedbackPanel({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       aria-live="polite"
-      className="mt-6 rounded-lg border bg-card"
+      className="mt-5 rounded-lg border bg-card"
       id="feedback"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-5 py-3.5">
-        <h2 className="text-lg">{headline}</h2>
-        <span className="num text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-4 py-3">
+        <h2 className="text-base">{headline}</h2>
+        <span className="num text-sm">
+          <span className="font-semibold">
             {met}/{criteria.length}
           </span>{" "}
           tiêu chí đạt
         </span>
       </div>
-      <div className="grid gap-6 p-5 md:grid-cols-2">
-        <div className="min-w-0 space-y-4">
-          {output && (
-            <div>
-              <CourseLabel>{COURSE_LABELS.output}</CourseLabel>
-              <div className="mt-1.5">{output}</div>
-            </div>
-          )}
+      <div className="grid gap-5 p-4 md:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+          {output && <div>{output}</div>}
           {children}
-        </div>
-        <div className="min-w-0 space-y-4">
-          <div>
-            <CourseLabel>{COURSE_LABELS.feedback}</CourseLabel>
-            <ul className="mt-1.5 space-y-2">
-              {criteria.map((c) => (
-                <li key={c.label} className="flex gap-2.5">
-                  <QualityIcon q={c.met} className="mt-0.5" />
-                  <div>
-                    <div className="leading-snug">{c.label}</div>
-                    {c.note && !c.met && <div className="text-sm text-muted-foreground">{c.note}</div>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
           {facts.map((f) => (
             <FactChip key={f} k={f} />
           ))}
+        </div>
+        <div className="min-w-0">
+          <h3 className="mb-1.5 text-sm font-semibold">{COURSE_LABELS.feedback}</h3>
+          <ul className="space-y-1.5">
+            {criteria.map((c) => (
+              <li key={c.label} className="flex gap-2">
+                <QualityIcon q={c.met} className="mt-0.5 size-4.5" />
+                <div className="leading-snug">
+                  {c.label}
+                  {c.note && !c.met && <div className="text-[13px]">{c.note}</div>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </motion.section>

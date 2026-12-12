@@ -1,4 +1,7 @@
+import { MotionConfig } from "motion/react"
 import { useEffect, useRef } from "react"
+import { GlossaryProvider } from "@/components/glossary"
+import { InboxProvider, Interruptions } from "@/components/inbox"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TopBar } from "@/components/TopBar"
@@ -81,6 +84,7 @@ function Game({ hidden, hash }: { hidden: boolean; hash: string }) {
   if (!session || !current) return hidden ? null : <Welcome />
   return (
     <>
+      {!hidden && <Interruptions />}
       <div hidden={hidden || review} key={current}>
         {screenFor(current)}
       </div>
@@ -97,16 +101,15 @@ function Footer() {
   const { session, restart } = useGame()
   return (
     <footer className="border-t bg-card">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-sm text-muted-foreground">
-        <span>KDOE441 · Nhóm 10 · Dự án sinh viên phi thương mại</span>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-sm">
         <a href="#guide" className="hover:text-foreground hover:underline">
           Hướng dẫn
         </a>
         <a href="#changelog" className="hover:text-foreground hover:underline">
           Change log
         </a>
-        <a href="#about" className="hover:text-foreground hover:underline">
-          Giới thiệu và ghi công
+        <a href="#credits" className="hover:text-foreground hover:underline">
+          Ghi công
         </a>
         {session && session.stage !== "done" && (
           <button
@@ -119,7 +122,6 @@ function Footer() {
             Bắt đầu lại
           </button>
         )}
-        <span className="lg:ml-auto">Công ty, nhân vật và số liệu có nhãn “giả định” đều hư cấu.</span>
       </div>
     </footer>
   )
@@ -149,10 +151,16 @@ function Router() {
 export default function App() {
   return (
     <GameProvider>
-      <TooltipProvider>
-        <Router />
-        <Toaster position="top-center" />
-      </TooltipProvider>
+      <MotionConfig reducedMotion="user" transition={{ duration: 0.2, ease: "easeOut" }}>
+        <TooltipProvider delayDuration={150}>
+          <GlossaryProvider>
+            <InboxProvider>
+              <Router />
+              <Toaster position="top-right" offset={64} visibleToasts={1} />
+            </InboxProvider>
+          </GlossaryProvider>
+        </TooltipProvider>
+      </MotionConfig>
     </GameProvider>
   )
 }

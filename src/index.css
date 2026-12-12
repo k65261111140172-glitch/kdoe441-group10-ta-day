@@ -8,6 +8,8 @@
 @theme inline {
   --font-sans: var(--font-body);
   --font-num: var(--font-figures);
+  --font-mono: var(--font-code);
+  --font-cv: var(--font-resume);
 
   --radius-xs: var(--r-sm);
   --radius-sm: var(--r-sm);
@@ -40,6 +42,7 @@
   --color-gray-200: var(--gray-200);
   --color-gray-300: var(--gray-300);
   --color-gray-400: var(--gray-400);
+  --color-gray-450: var(--gray-450);
   --color-gray-500: var(--gray-500);
   --color-gray-600: var(--gray-600);
   --color-gray-700: var(--gray-700);
@@ -63,6 +66,7 @@
   --color-accent-500: var(--accent-500);
   --color-accent-600: var(--accent-600);
   --color-accent-700: var(--accent-700);
+  --color-accent-800: var(--accent-800);
   --color-success-50: var(--success-50);
   --color-success-600: var(--success-600);
   --color-success-700: var(--success-700);
@@ -118,7 +122,8 @@
     background: var(--bg-page);
     color: var(--text);
     font-family: var(--font-body);
-    font-size: var(--fs-16);
+    font-size: var(--fs-15);
+    font-feature-settings: "cv05" 1;
     line-height: var(--lh-body);
     -webkit-font-smoothing: antialiased;
   }
@@ -141,9 +146,17 @@
 }
 
 @utility num {
-  font-family: var(--font-figures);
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1, "cv11" 1;
+  font-feature-settings: "tnum" 1, "cv05" 1;
+}
+
+/* Dotted underline for glossary terms in step text */
+@utility term {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--brand-600);
 }
 
 @media (prefers-reduced-motion: reduce) {

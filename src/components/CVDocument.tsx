@@ -1,129 +1,89 @@
-import { CalendarCheck2, GraduationCap, Languages, Sparkles, Wrench } from "lucide-react"
-import type { CV } from "@/game/cvgen"
+import type { ReactNode } from "react"
+import type { CV, CVEntry } from "@/game/cvgen"
 import { cn } from "@/lib/utils"
 
-/** A fake CV rendered in code: white A4-ratio sheet, teal header rule, amber ATS badge. */
-export function CVDocument({ cv, className }: { cv: CV; className?: string }) {
-  const polished = cv.layout === "polished"
-  const plain = cv.layout === "plain"
+/** Words compared with the JD must-haves when "Đối chiếu JD" is on. */
+const JD_TERMS =
+  /(IELTS \d\.\d|Fluent English \(no certificate\)|Pivot Table|VLOOKUP|Excel|45 days' notice required|Available (?:immediately|in \d (?:week|weeks))|International Economics|Logistics and Supply Chain Management|International Business|Business Administration)/g
+
+function mark(text: string, on: boolean): ReactNode {
+  if (!on) return text
+  const parts = text.split(JD_TERMS)
+  return parts.map((p, i) =>
+    i % 2 === 1 ? (
+      <mark key={i} className="rounded-[2px] bg-brand-100 px-0.5 text-inherit" data-jd>
+        {p}
+      </mark>
+    ) : (
+      p
+    ),
+  )
+}
+
+/**
+ * A fictional CV in Harvard style: name centred, one contact line, then
+ * Education, Experience, Leadership & Activities, Skills & Interests.
+ * Serif type on a white A4-ratio sheet with a 1px border. Text is in English.
+ */
+export function CVDocument({ cv, jd = false, className }: { cv: CV; jd?: boolean; className?: string }) {
+  const m = (t: string) => mark(t, jd)
   return (
     <article
       aria-label={`CV của ${cv.name}`}
       data-archetype={cv.archetype}
-      className={cn(
-        "relative mx-auto w-full max-w-[560px] rounded-md border bg-card p-6 text-sm leading-relaxed text-gray-800 sm:p-8",
-        "sm:aspect-[1/1.414]",
-        className,
-      )}
+      lang="en"
+      className={cn("mx-auto w-full max-w-[600px] border border-gray-300 bg-white px-6 py-7 font-cv text-[13.5px] leading-[1.45] text-gray-900 sm:aspect-[1/1.414] sm:px-10 sm:py-9", className)}
     >
-      <div className="absolute right-4 top-4 flex flex-col items-end gap-0.5 sm:right-6 sm:top-6">
-        <span className="num rounded-sm border border-accent-200 bg-accent-50 px-2 py-0.5 text-sm font-semibold text-accent-700">
-          ATS match {cv.ats}%
-        </span>
-        <span className="text-xs text-muted-foreground">chỉ để tham khảo</span>
-      </div>
-
-      <header className={cn("pr-28", polished && "pb-1")}>
-        <h3 className={cn("font-semibold tracking-tight text-gray-900", polished ? "text-2xl" : "text-xl")}>{cv.name}</h3>
-        <p className={cn("mt-0.5 text-sm", polished ? "font-medium text-primary" : "text-gray-600")}>{cv.headline}</p>
+      <header className="text-center">
+        <h3 className="font-cv text-[22px] font-semibold tracking-[0.01em]" lang="vi">
+          {cv.name}
+        </h3>
+        <p className="mt-0.5 text-[13px]">{cv.contact}</p>
       </header>
-      <div className={cn("my-3 h-[3px] rounded-full", plain ? "bg-gray-300" : "bg-primary")} />
 
-      {!plain && <p className="mb-3 text-sm italic text-gray-600">{cv.summary}</p>}
-      {plain && <p className="mb-3 text-sm text-gray-600">{cv.summary}</p>}
-
-      <dl className="mb-4 grid gap-1.5 text-sm">
-        <Row icon={<GraduationCap className="size-3.5" />} label="Học vấn">
-          {cv.major} · {cv.school} · tốt nghiệp {cv.grad} · GPA {cv.gpa}
-        </Row>
-        <Row icon={<Languages className="size-3.5" />} label="Tiếng Anh">
-          {cv.english}
-        </Row>
-        <Row icon={<CalendarCheck2 className="size-3.5" />} label="Nhận việc">
-          {cv.availability}
-        </Row>
-        {cv.expectedSalary && (
-          <Row icon={<Sparkles className="size-3.5" />} label="Lương">
-            {cv.expectedSalary}
-          </Row>
-        )}
-      </dl>
-
-      <Section title="Kinh nghiệm" polished={polished}>
-        <div className="space-y-2.5">
-          {cv.experience.map((e) => (
-            <div key={e.role + e.period}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <span className="font-semibold text-gray-900">{e.role}</span>
-                <span className="num text-xs text-gray-500">{e.period}</span>
-              </div>
-              <div className="text-sm text-gray-600">{e.org}</div>
-              <ul className="mt-0.5 list-disc pl-4 text-sm">
-                {e.bullets.map((b) => (
-                  <li key={b}>{b}</li>
-                ))}
-              </ul>
-            </div>
+      <Section title="Education">{cv.education.map((e) => <Entry key={e.org + e.dates} e={e} m={m} />)}</Section>
+      <Section title="Experience">{cv.experience.map((e) => <Entry key={e.org + e.dates} e={e} m={m} />)}</Section>
+      {cv.activities.length > 0 && <Section title="Leadership & Activities">{cv.activities.map((e) => <Entry key={e.org + e.dates} e={e} m={m} />)}</Section>}
+      <Section title="Skills & Interests">
+        <ul className="space-y-0.5">
+          {cv.skills.map(([k, v]) => (
+            <li key={k}>
+              <span className="font-semibold">{k}:</span> {m(v)}
+            </li>
           ))}
-          {cv.gap && <div className="rounded bg-gray-50 px-2 py-1 text-sm text-gray-600">{cv.gap}</div>}
-        </div>
+        </ul>
       </Section>
-
-      <Section title="Kỹ năng" polished={polished} icon={<Wrench className="size-3.5" />}>
-        <div className="flex flex-wrap gap-1.5">
-          {cv.skills.map((s) => (
-            <span
-              key={s}
-              className={cn(
-                "rounded px-2 py-0.5 text-xs",
-                polished ? "bg-brand-50 text-brand-800" : "bg-gray-100 text-gray-700",
-              )}
-            >
-              {s}
-            </span>
-          ))}
-        </div>
-      </Section>
-      <p className="mt-4 text-xs text-gray-400">CV hư cấu, tạo tự động cho bài tập. Mọi tên người, trường, công ty đều là giả định.</p>
     </article>
   )
 }
 
-function Row({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex gap-2">
-      <dt className="flex w-24 shrink-0 items-center gap-1 font-medium text-gray-500">
-        <span aria-hidden className="text-primary">{icon}</span>
-        {label}
-      </dt>
-      <dd className="min-w-0 text-gray-800">{children}</dd>
-    </div>
+    <section className="mt-4">
+      <h4 className="border-b border-gray-900 pb-0.5 text-center font-cv text-[13px] font-semibold uppercase tracking-[0.08em]">{title}</h4>
+      <div className="mt-1.5 space-y-2.5">{children}</div>
+    </section>
   )
 }
 
-function Section({
-  title,
-  children,
-  polished,
-  icon,
-}: {
-  title: string
-  children: React.ReactNode
-  polished?: boolean
-  icon?: React.ReactNode
-}) {
+function Entry({ e, m }: { e: CVEntry; m: (t: string) => ReactNode }) {
   return (
-    <section className="mb-3">
-      <h4
-        className={cn(
-          "mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide",
-          polished ? "text-primary" : "text-gray-500",
-        )}
-      >
-        {icon}
-        {title}
-      </h4>
-      {children}
-    </section>
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-semibold">{e.org}</span>
+        <span className="shrink-0">{e.location}</span>
+      </div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="italic">{m(e.role)}</span>
+        <span className="num shrink-0">{e.dates}</span>
+      </div>
+      {e.bullets.length > 0 && (
+        <ul className="mt-0.5 list-disc space-y-0.5 pl-5">
+          {e.bullets.map((b) => (
+            <li key={b}>{m(b)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

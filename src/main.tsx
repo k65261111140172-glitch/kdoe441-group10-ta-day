@@ -1,18 +1,9 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
-import "@fontsource/be-vietnam-pro/vietnamese-400.css"
-import "@fontsource/be-vietnam-pro/vietnamese-500.css"
-import "@fontsource/be-vietnam-pro/vietnamese-600.css"
-import "@fontsource/be-vietnam-pro/vietnamese-700.css"
-import "@fontsource/be-vietnam-pro/latin-400.css"
-import "@fontsource/be-vietnam-pro/latin-500.css"
-import "@fontsource/be-vietnam-pro/latin-600.css"
-import "@fontsource/be-vietnam-pro/latin-700.css"
-import "@fontsource/be-vietnam-pro/latin-ext-400.css"
-import "@fontsource/be-vietnam-pro/latin-ext-500.css"
-import "@fontsource/be-vietnam-pro/latin-ext-600.css"
-import "@fontsource/be-vietnam-pro/latin-ext-700.css"
-import "./fonts-inter.css"
+// Inter Variable (UI), JetBrains Mono Variable (Boolean strings) and Source Serif 4 Variable (CV sheet only).
+// fonts.css self-hosts the latin, latin-ext and vietnamese subsets of @fontsource-variable/inter,
+// @fontsource-variable/jetbrains-mono and @fontsource-variable/source-serif-4.
+import "./fonts.css"
 import "./index.css"
 import App from "./App"
 

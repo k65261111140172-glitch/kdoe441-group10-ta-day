@@ -1,6 +1,38 @@
 # Change log
 
-## v1.1 – góp ý nội bộ của nhóm (team review, before user testing) · 2026-12-12
+## v1.3 – góp ý nội bộ của nhóm (trước khi test với người dùng), 2026-12-12
+
+### Đọc ít hơn, nhìn rõ hơn
+- Mỗi bước còn khoảng 15 chữ hướng dẫn, phản hồi tối đa 2 câu. Chữ trên các màn hình chơi giảm khoảng một nửa (đo bằng Playwright: khoảng 5.600 xuống khoảng 3.000 chữ, không tính 2 bài kiểm tra).
+- Mỗi bước vừa một màn hình laptop 1366×768 và 1440×900; trên điện thoại nút chính luôn ở thanh dưới.
+- Chữ phụ đổi sang gần đen (tương phản từ 7:1), bỏ chữ xám nhạt, bỏ dấu chấm giữa dùng làm dấu phân cách, bỏ dấu chấm than; nút bắt đầu bằng động từ.
+- “Nhóm 10” chỉ còn ở chân trang Welcome và trang Ghi công.
+- Font: Inter Variable cho giao diện, JetBrains Mono cho chuỗi Boolean, Source Serif 4 cho CV; bỏ Be Vietnam Pro. Chữ thân 15–16px, số dạng bảng.
+
+### Thanh trên cùng và điều hướng
+- Một hàng cao 56px: đồng hồ bên trái, 7 chấm bước ở giữa, KPI, Thuật ngữ, hộp thư và âm thanh bên phải. Điện thoại: menu “Bước n/7”.
+- Đồng hồ nhảy theo mốc 09:00, 10:30, 13:00, 14:00, 15:45, 17:00 (có hiệu ứng số chạy). KPI có chip +/− khi thay đổi.
+- Nút “Quay lại” góc dưới bên trái; xem lại bước cũ ở chế độ chỉ đọc. Tải lại trang giữa chừng không mất lựa chọn đang làm dở.
+
+### Thuật ngữ
+- Bảng thuật ngữ dạng side sheet, mỗi mục dưới 30 chữ. Thuật ngữ mới có số đếm trên nút, thông báo 4 giây và nhãn “Mới”; từ có gạch chân chấm mở giải thích, dùng được bằng bàn phím.
+
+### Các bước chơi
+- Intake: avatar, dấu “đang gõ”, nút “Bỏ qua chờ”, hồ sơ vị trí tự điền khi hỏi đúng.
+- Sourcing: thanh trượt với số ứng viên cập nhật ngay; ô Boolean chạy thật trên 80 hồ sơ mẫu (AND, OR, NOT, ngoặc kép, ngoặc đơn), báo “N hồ sơ khớp”, 5 kết quả đầu, lỗi cú pháp dễ hiểu.
+- Lọc CV: CV tiếng Anh kiểu Harvard trên trang A4; bảng kanban Mới, Sàng lọc, Phone screen, Shortlist, Loại kéo thả được bằng chuột, bàn phím hoặc menu “Chuyển”; CV mở bên cạnh với “Đối chiếu JD” và phiếu chấm. Bẫy và đáp án giữ nguyên.
+- Phone screen: màn hình cuộc gọi (“Đang gọi…”, “Đã kết nối” và đồng hồ), 3 thước đo Trải nghiệm ứng viên, Thông tin thu được, Thời gian.
+- 3–5 tin nhắn chen ngang trong ngày, lưu lại trong hộp thư.
+- Sự cố: hộp thoại có đồng hồ 90 giây (xin thêm thời gian, hoặc tắt ở cài đặt); hết giờ chỉ trừ nhẹ trải nghiệm ứng viên.
+- Offer: soạn email từ các khối, checklist tự đánh dấu, Gửi → Đang gửi… → Đã gửi, ứng viên trả lời.
+- Tổng kết: thêm “Dòng thời gian quyết định”, mỗi bước mở ra “So với TA có kinh nghiệm”.
+- Âm thanh tắt sẵn; tôn trọng cài đặt giảm chuyển động của máy.
+
+### Khác
+- Trang “Ghi công” liệt kê font, hình, thư viện và âm thanh.
+- 3 bài chơi thử tự động: chỉ dùng bàn phím, giảm chuyển động, quay lại và tải lại giữa chừng. Script chụp màn hình kiểm tra thanh trên một hàng, vừa màn hình, không chữ xám.
+
+## v1.1 – góp ý nội bộ của nhóm (team review, before user testing), 2026-12-12
 
 ### Giao diện chuyên nghiệp hơn, ít “giống AI”
 - Gom toàn bộ màu, cỡ chữ, bo góc, đổ bóng vào một file token (`src/styles/tokens.css`); thang màu teal #0F766E và amber #F59E0B được sinh tự động và đã kiểm tra độ tương phản. Lý do: màu sắc nhất quán, dễ sửa ở một chỗ.
@@ -30,7 +62,7 @@
 - Rút ngắn thời gian chờ “đang gõ” trong chat còn dưới 0,7 giây.
 - Sửa lỗi: trình duyệt Chromium mới khiến màn hình bị treo sau khi bấm “Bắt đầu chơi”.
 
-## v1 — 2026-12-11 · Bản thử nghiệm đầu tiên (prototype)
+## v1 – 2026-12-11, bản thử nghiệm đầu tiên (prototype)
 
 - Kịch bản 7 bước “Một ngày làm TA Executive”: Intake (chat với Hiring Manager), Sourcing (phân bổ 10 điểm cho 5 kênh + chuỗi Boolean), Sàng lọc 6 CV trên ATS giả lập, Phone screen, Xử lý sự cố, Offer & thư từ chối, Dashboard cuối ngày.
 - 6 CV được tạo ngẫu nhiên theo mã tester từ bộ dữ liệu giả định, có 3 “bẫy”: CV đẹp nhưng thiếu must-have, CV nhiều buzzword, CV đơn giản nhưng đạt mọi must-have.

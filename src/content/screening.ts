@@ -12,25 +12,25 @@ export const NAME_POOL = [
 ]
 
 export const SCHOOL_POOL = [
-  "Đại học Kinh tế Hồ Gươm",
-  "Học viện Thương mại Sông Hồng",
-  "Đại học Kinh doanh Tây Hồ",
-  "Đại học Quốc tế Ba Đình",
-  "Học viện Logistics Thăng Hoa",
+  "Ho Guom University of Economics",
+  "Song Hong Academy of Commerce",
+  "Tay Ho Business University",
+  "Ba Dinh International University",
+  "Thang Hoa Logistics Academy",
 ]
 
 export const MAJOR_POOL = [
-  "Kinh tế đối ngoại",
-  "Logistics & Quản lý chuỗi cung ứng",
-  "Kinh doanh quốc tế",
-  "Quản trị kinh doanh",
+  "B.A. in International Economics",
+  "B.Sc. in Logistics and Supply Chain Management",
+  "B.A. in International Business",
+  "B.A. in Business Administration",
 ]
 
 export const FORWARDER_POOL = [
-  "Công ty Giao nhận Hưng Phát",
+  "Hung Phat Forwarding Co.",
   "Sao Mai Freight",
-  "Bảo Tín Logistics",
-  "Cảng cạn An Khánh",
+  "Bao Tin Logistics",
+  "An Khanh Dry Port",
 ]
 
 export const BUZZWORDS = [
@@ -59,7 +59,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     ats: [86, 91],
     layout: "polished",
     misses: "seeded",
-    lesson: "CV đẹp, IELTS 7.5 nhưng thiếu một must-have. Đẹp không thay được yêu cầu bắt buộc.",
+    lesson: "CV ấn tượng, IELTS 7.5 nhưng thiếu một must-have.",
   },
   {
     id: "buzzword",
@@ -67,7 +67,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     ats: [90, 95],
     layout: "standard",
     misses: ["english"],
-    lesson: "Nhiều từ khóa nên ATS chấm rất cao, nhưng “tiếng Anh lưu loát” mà không có chứng chỉ thì chưa đạt must-have IELTS 6.0.",
+    lesson: "ATS chấm cao vì nhiều từ khóa, nhưng không có chứng chỉ IELTS.",
   },
   {
     id: "plain",
@@ -75,7 +75,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     ats: [68, 74],
     layout: "plain",
     misses: [],
-    lesson: "Trình bày đơn giản, điểm ATS thấp nhất nhóm — nhưng đạt mọi must-have. Đây là ứng viên nên shortlist.",
+    lesson: "Điểm ATS thấp nhất nhưng đạt mọi must-have, nên shortlist.",
   },
   {
     id: "gap",
@@ -83,7 +83,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     ats: [72, 78],
     layout: "standard",
     misses: [],
-    lesson: "Khoảng trống 8 tháng có lý do rõ ràng không phải lý do để loại. Ứng viên đạt mọi must-have.",
+    lesson: "Khoảng trống có lý do rõ không phải lý do để loại.",
   },
   {
     id: "senior",
@@ -91,7 +91,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     ats: [82, 87],
     layout: "standard",
     misses: ["start"],
-    lesson: "5 năm kinh nghiệm, HĐ không xác định thời hạn nên phải báo trước 45 ngày — không kịp nhận việc trong 30 ngày.",
+    lesson: "Phải báo trước 45 ngày nên không kịp nhận việc trong 30 ngày.",
   },
   {
     id: "lowEnglish",
@@ -99,7 +99,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     ats: [76, 82],
     layout: "standard",
     misses: ["english"],
-    lesson: "Các điểm khác tốt, nhưng IELTS 5.5 chưa đạt must-have 6.0.",
+    lesson: "IELTS 5.5 chưa đạt must-have 6.0.",
   },
 ]
 
@@ -116,8 +116,8 @@ export interface RejectReason {
 }
 
 export const REJECT_REASONS: RejectReason[] = [
-  { id: "english", label: "Chưa đạt must-have: IELTS 6.0 (hoặc không có chứng chỉ)", valid: true, must: "english" },
-  { id: "excel", label: "Chưa đạt must-have: Excel (Pivot, VLOOKUP)", valid: true, must: "excel" },
+  { id: "english", label: "Thiếu IELTS 6.0 hoặc không có chứng chỉ", valid: true, must: "english" },
+  { id: "excel", label: "Thiếu Excel (Pivot, VLOOKUP)", valid: true, must: "excel" },
   { id: "start", label: "Không thể nhận việc trong 30 ngày", valid: true, must: "start" },
   { id: "degree", label: "Không đúng khối ngành yêu cầu", valid: true, must: "degree" },
   { id: "gap", label: "Có khoảng trống thời gian trong CV", valid: false, note: "Khoảng trống không phải must-have; loại vì gap dễ là thiên kiến." },
