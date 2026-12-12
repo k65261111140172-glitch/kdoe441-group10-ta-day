@@ -1,6 +1,6 @@
 import { ArrowLeft, Check } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { NextButton, StepShell } from "@/components/StepShell"
 import { TEST_QUESTIONS, type TestAnswers } from "@/content/tests"
 import { useGame } from "@/game/store"
@@ -146,38 +146,5 @@ export function TestScreen({ mode }: { mode: "pre" }) {
         </AnimatePresence>
       </div>
     </StepShell>
-  )
-}
-
-export function Rating({ label, value, onChange, lo, hi }: { label: string; value: number; onChange: (v: number) => void; lo: string; hi: string }) {
-  const id = useId()
-  return (
-    <div className="mb-4">
-      <div className="mb-2 text-[15px] font-medium" id={id}>
-        {label}
-      </div>
-      <div role="radiogroup" aria-labelledby={id} className="flex gap-2" data-next-action={value === 0 ? "" : undefined}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            aria-label={`${n} trên 5`}
-            onClick={() => onChange(n)}
-            className={cn(
-              "num flex size-11 items-center justify-center rounded-md border text-base font-semibold transition-colors duration-150",
-              value === n ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-hover",
-            )}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="mt-1 flex max-w-[15rem] justify-between text-[13px]">
-        <span>1 = {lo}</span>
-        <span>5 = {hi}</span>
-      </div>
-    </div>
   )
 }

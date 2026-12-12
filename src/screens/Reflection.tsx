@@ -5,22 +5,18 @@ import { NextButton, StepShell, Task } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { COMP_BY_KEY } from "@/content/competencies"
-import { FEEDBACK_QUESTIONS, REACH_OUT, REFLECTION_QUESTIONS } from "@/content/reflection"
+import { REACH_OUT, REFLECTION_QUESTIONS } from "@/content/reflection"
 import { COURSE_LABELS, nextLabel } from "@/content/steps"
 import { useGame } from "@/game/store"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
 import { cn } from "@/lib/utils"
-import { Rating } from "@/screens/TestScreen"
-
-type Feedback = { usefulness: number; intention: number; comment: string }
 
 export function Reflection() {
   const { session, outcome, update, next, review } = useGame()
-  const [draft] = useState(() => (session?.reflection ? undefined : loadDraft<{ answers: string[]; checks: boolean[]; fb?: Feedback }>(session?.id, "reflection")))
+  const [draft] = useState(() => (session?.reflection ? undefined : loadDraft<{ answers: string[]; checks: boolean[] }>(session?.id, "reflection")))
   const [answers, setAnswers] = useState<string[]>(session?.reflection?.answers ?? draft?.answers ?? REFLECTION_QUESTIONS.map(() => ""))
   const [checks, setChecks] = useState<boolean[]>(session?.reflection?.checklist ?? draft?.checks ?? REACH_OUT.checklist.map(() => false))
-  const [fb, setFb] = useState<Feedback>(session?.feedback ?? draft?.fb ?? { usefulness: 0, intention: 0, comment: "" })
-  useDraft(session?.id, "reflection", { answers, checks, fb }, !review)
+  useDraft(session?.id, "reflection", { answers, checks }, !review)
   const [copied, setCopied] = useState(false)
   const [showTpl, setShowTpl] = useState(false)
   const weakest = outcome?.weakest ? COMP_BY_KEY[outcome.weakest] : undefined
@@ -49,7 +45,6 @@ export function Reflection() {
             answers: answers.map((a) => a.trim().normalize("NFC")),
             checklist: checks,
           },
-          feedback: { ...fb, comment: fb.comment.trim().normalize("NFC") },
         })
         clearDraft(session?.id, "reflection")
         next()
@@ -91,17 +86,6 @@ export function Reflection() {
               </div>
             ))}
           </div>
-
-          <fieldset className="mt-5 rounded-lg border bg-card p-4" disabled={!!review} data-feedback>
-            <legend className="px-1 text-[15px] font-semibold">Góp ý cho nhóm</legend>
-            <Rating label={FEEDBACK_QUESTIONS.usefulness} value={fb.usefulness} onChange={(v) => setFb({ ...fb, usefulness: v })} lo="Không hữu ích" hi="Rất hữu ích" />
-            <Rating label={FEEDBACK_QUESTIONS.intention} value={fb.intention} onChange={(v) => setFb({ ...fb, intention: v })} lo="Không muốn" hi="Rất muốn" />
-            <label htmlFor="comment" className="text-sm font-medium">
-              {FEEDBACK_QUESTIONS.comment}
-            </label>
-            <Textarea id="comment" value={fb.comment} readOnly={!!review} onChange={(e) => setFb({ ...fb, comment: e.target.value })} className="mt-1 min-h-14" maxLength={800} />
-            <p className="mt-1 text-[13px]">Không ghi tên hay thông tin liên lạc.</p>
-          </fieldset>
         </section>
 
         <section aria-labelledby="next30-h">

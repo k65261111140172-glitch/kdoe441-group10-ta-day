@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { migrateStage, nextStage, STEPS, type StageKey } from "@/content/steps"
 import type { TestAnswers } from "@/content/tests"
-import { clearCurrent, currentSession, saveSession, sendToForm } from "@/lib/storage"
+import { buildPayload, queueResult, startResultsSync } from "@/lib/results"
+import { clearCurrent, currentSession, saveSession } from "@/lib/storage"
 import { generateCVs, type CV } from "./cvgen"
 import { computeOutcome, type Outcome } from "./engine"
 import { newSession, type Session } from "./session"
@@ -13,8 +14,8 @@ interface GameCtx {
   start: (testerCode: string) => void
   update: (patch: Partial<Session>) => void
   next: () => void
-  /** saves the final-test answers and marks the run finished (stays on the final test to show the result) */
-  finish: (post: TestAnswers) => void
+  /** saves the final-test answers and ratings, marks the run finished and queues the result for the sheet */
+  finish: (post: TestAnswers, feedback: NonNullable<Session["feedback"]>) => void
   restart: () => void
   /** extra in-game minutes used inside the current step (e.g. each intake question) */
   clockExtra: number
@@ -80,13 +81,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setClockExtra(0)
   }, [stored])
 
-  // Retry an unsent Google Form row (e.g. Showcase wifi was down).
-  useEffect(() => {
-    if (stored?.finishedAt && !stored.formSent) {
-      void sendToForm(stored).then((ok) => ok && persist({ ...stored, formSent: true }))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // Send queued results (e.g. Showcase wifi was down) now and whenever the browser comes back online.
+  useEffect(() => startResultsSync(), [])
 
   const start = useCallback(
     (code: string) => {
@@ -131,21 +127,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0, behavior: "smooth" })
   }, [])
 
-  const finish = useCallback((post: TestAnswers) => {
+  // Saves first, then the result goes to the queue and is sent in the background; nothing waits for the network.
+  const finish = useCallback((post: TestAnswers, feedback: NonNullable<Session["feedback"]>) => {
     setSession((prev) => {
       if (!prev) return prev
-      const s: Session = { ...prev, post, finishedAt: prev.finishedAt ?? Date.now() }
+      const s: Session = { ...prev, post, feedback, finishedAt: prev.finishedAt ?? Date.now() }
       saveSession(s)
-      void sendToForm(s).then((ok) => {
-        if (ok) {
-          setSession((cur) => {
-            if (cur?.id !== s.id) return cur
-            const sent = { ...cur, formSent: true }
-            saveSession(sent)
-            return sent
-          })
-        }
-      })
+      queueResult(buildPayload(s))
       return s
     })
   }, [])

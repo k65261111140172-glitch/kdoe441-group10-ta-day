@@ -25,8 +25,9 @@ Em cảm ơn anh/chị nhiều ạ.`,
   ],
 }
 
+/** The 2 ratings and the comment at the end of "Kiểm tra cuối" (sent to the Google Sheet). */
 export const FEEDBACK_QUESTIONS = {
-  usefulness: "Trò chơi này hữu ích thế nào trong việc giúp bạn hiểu công việc TA?",
-  intention: "Bạn muốn tìm hiểu thêm về nghề TA đến mức nào sau khi chơi?",
-  comment: "Bạn có góp ý gì để nhóm cải thiện trò chơi không? (không bắt buộc)",
+  usefulness: "Trải nghiệm này hữu ích với bạn ở mức nào?",
+  intention: "Bạn muốn tìm hiểu thêm về nghề TA ở mức nào?",
+  comment: "Góp ý ngắn (không bắt buộc, đừng ghi tên)",
 }

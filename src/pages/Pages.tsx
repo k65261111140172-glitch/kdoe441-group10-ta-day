@@ -1,5 +1,5 @@
-import { ArrowLeft, BookOpen, Download, History, Info, Trash2 } from "lucide-react"
-import { useState, type ReactNode } from "react"
+import { ArrowLeft, BookOpen, Download, History, Info, Send, Trash2 } from "lucide-react"
+import { useEffect, useState, type ReactNode } from "react"
 import changelog from "../../CHANGELOG.md?raw"
 import guideImg from "@/assets/illustrations/undraw_real-time-collaboration_bchs.svg"
 import emptyImg from "@/assets/illustrations/undraw_empty-mailbox_ef0e.svg"
@@ -9,7 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SOURCE_DETAILS } from "@/content/facts"
 import { COURSE_LABELS } from "@/content/steps"
 import { scoreTest } from "@/content/tests"
-import { allSessions, deleteAllSessions, downloadCSV, formConfig, toCSV } from "@/lib/storage"
+import { RESULTS_ENDPOINT } from "@/config.js"
+import { flushResults, onResultsChange, queueMissing, resultsQueue, sendStatus } from "@/lib/results"
+import { allSessions, deleteAllSessions, downloadCSV, toCSV } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 
 export const LIVE_URL = "https://k65261111140172-glitch.github.io/kdoe441-group10-ta-day/"
@@ -245,8 +247,23 @@ export function AboutPage() {
 
 export function AdminPage() {
   const [sessions, setSessions] = useState(() => allSessions())
-  const cfg = formConfig()
+  const [queue, setQueue] = useState(() => resultsQueue())
+  const [sending, setSending] = useState(false)
   const done = sessions.filter((s) => s.finishedAt).length
+  const sent = sessions.filter((s) => sendStatus(s, queue) === "sent").length
+  useEffect(() => {
+    // finished games from before v1.6d join the queue so "Gửi lại tất cả" covers them too
+    queueMissing(allSessions())
+    setQueue(resultsQueue())
+    return onResultsChange(() => setQueue(resultsQueue()))
+  }, [])
+  const resendAll = async () => {
+    setSending(true)
+    queueMissing(allSessions())
+    await flushResults({ all: true })
+    setQueue(resultsQueue())
+    setSending(false)
+  }
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6">
       <a href="#" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
@@ -256,11 +273,14 @@ export function AdminPage() {
         <div>
           <h1 className="text-2xl">Quản trị: phiên chơi trên thiết bị này</h1>
           <p className="text-sm">
-            <span className="num">{sessions.length}</span> phiên, <span className="num">{done}</span> hoàn thành. Google Form:{" "}
-            {cfg.FORM_URL ? "đã cấu hình" : "chưa cấu hình (bỏ qua)"}
+            <span className="num">{sessions.length}</span> phiên, <span className="num">{done}</span> hoàn thành, <span className="num">{sent}</span> đã gửi về Google Sheet
+            {RESULTS_ENDPOINT ? "" : " (chưa cấu hình địa chỉ gửi)"}.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={!done || sending || !RESULTS_ENDPOINT} onClick={resendAll} className="gap-2" data-resend>
+            <Send className="size-4" /> {sending ? "Đang gửi…" : "Gửi lại tất cả"}
+          </Button>
           <Button disabled={!sessions.length} onClick={() => downloadCSV(`ta-day-all-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(sessions))} className="gap-2">
             <Download className="size-4" /> Xuất tất cả (CSV)
           </Button>
@@ -313,7 +333,7 @@ export function AdminPage() {
                 <TableHead className="text-right">Hữu ích</TableHead>
                 <TableHead className="text-right">Ý định</TableHead>
                 <TableHead className="text-right">Phút</TableHead>
-                <TableHead>Form</TableHead>
+                <TableHead>Google Sheet</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -327,7 +347,9 @@ export function AdminPage() {
                   <TableCell className="text-right">{s.feedback?.usefulness ?? "–"}</TableCell>
                   <TableCell className="text-right">{s.feedback?.intention ?? "–"}</TableCell>
                   <TableCell className="text-right">{(((s.finishedAt ?? new Date(s.updatedAt).getTime()) - s.startedAt) / 60000).toFixed(1)}</TableCell>
-                  <TableCell className="font-sans">{s.formSent ? "đã gửi" : "–"}</TableCell>
+                  <TableCell className="font-sans" data-status={sendStatus(s, queue)}>
+                    {{ sent: "Đã gửi", queued: "Chưa gửi", unfinished: "Chưa xong" }[sendStatus(s, queue)]}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

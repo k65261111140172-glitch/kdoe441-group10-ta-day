@@ -47,7 +47,11 @@ Rules:
 - No middle-dot separators, no exclamation marks, buttons start with a verb, sentence case. “Nhóm 10” only on the Welcome footer and the Ghi công page.
 - After each test round, add a `## v2 – date` section at the top of `CHANGELOG.md` (`###` for sub-headings).
 
-## Google Form setup
+## Google Sheet results
+
+Each finished game sends one row to the team's Google Sheet (Apps Script address: `RESULTS_ENDPOINT` in `src/config.js`). Rows are queued on the device first and resent automatically when the network is back; `#admin` shows Đã gửi / Chưa gửi and has "Gửi lại tất cả". Team test runs use codes starting with TEAM (the sheet marks them Include = N). See README.md → "Google Sheet results".
+
+## Google Form setup (switched off since v1.6d)
 
 See README.md → "Google Form setup". In short:
 1. Make the form and get the pre-filled link.
@@ -61,7 +65,7 @@ If `FORM_URL` is empty, nothing is sent.
 
 - **Each player:** the "Tải kết quả" button (CSV) on the thank-you screen (`#/thank-you`).
 - **On a shared testing laptop:** open `<live URL>#admin` and use "Xuất tất cả (CSV)". It lists every session played in that browser on that device. Export before clearing the browser data or switching devices.
-- **Google Form** (if set up): responses sheet in Google Drive.
+- **Google Sheet:** one row per finished game, sent automatically (see above).
 - CSV columns cover the tester code, timestamps, time spent, pre/post answers and scores, ratings, comment, every in-game choice, KPIs, the % for each of the 11 competencies, strongest/weakest and seconds per step. The file opens in Excel with Vietnamese intact (UTF-8 with BOM).
 
 ## Running a test session

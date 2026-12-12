@@ -1,5 +1,25 @@
 # Change log
 
+## v1.6d – gửi kết quả trước–sau về Google Sheet, 2026-12-12
+
+### Kiểm tra cuối
+- Sau 5 câu hỏi, trước nút "Nộp bài": 2 câu đánh giá (mỗi câu 5 nút 1–5) "Trải nghiệm này hữu ích với bạn ở mức nào?" và "Bạn muốn tìm hiểu thêm về nghề TA ở mức nào?", cùng ô "Góp ý ngắn (không bắt buộc, đừng ghi tên)", tối đa 300 ký tự. Hai câu này chuyển từ màn Suy ngẫm về đây.
+- "Nộp bài" bấm được khi đủ 5 câu và 2 câu đánh giá; dòng chữ đậm bên cạnh ghi phần còn thiếu, ví dụ "Còn thiếu câu 4, 5 và 2 câu đánh giá".
+
+### Gửi kết quả về Google Sheet
+- Khi bấm "Nộp bài", trò chơi tạo một dòng kết quả: mã phiên ngẫu nhiên, mã tester (T01…, hoặc TEAM01… cho lượt nhóm chạy thử), phiên bản, giờ bắt đầu và nộp bài, số phút, đúng/sai từng câu trước và sau (câu 4 chỉ đúng khi chọn đúng 2 nhận định đúng), đáp án đã chọn, 2 điểm đánh giá, góp ý, loại thiết bị (desktop hoặc mobile). Không gửi tên, email hay số điện thoại.
+- Dòng kết quả luôn được lưu trên máy trước ("hàng chờ kết quả"), rồi gửi ngầm. Mất mạng thì giữ lại và tự gửi lại khi mở lại trò chơi hoặc khi có mạng trở lại. Trang cảm ơn hiện ngay, không chờ mạng.
+- Địa chỉ gửi nằm trong src/config.js (RESULTS_ENDPOINT). Phần gửi Google Form cũ vẫn còn trong mã nhưng đã tắt (FORM_ENABLED = false).
+- Màn chào mừng nhận mã TEAM01… cho nhóm chạy thử.
+
+### Trang quản trị (#admin)
+- Mỗi phiên có trạng thái Đã gửi, Chưa gửi hoặc Chưa xong; nút "Gửi lại tất cả" gửi lại mọi lượt đã xong (Sheet bỏ qua mã phiên đã có).
+- CSV có thêm các cột giống dòng gửi đi: session_uuid, app_version, duration_min, pre_correct, post_correct, device, sheet_status.
+
+### Kiểm tra tự động
+- Bài chơi thử bắt mọi yêu cầu gửi tới Google Sheet và kiểm tra dòng gửi đi: đúng các trường, mã phiên dạng UUID, đúng/sai từng câu, đánh giá, thiết bị theo bề rộng màn hình, đúng một lần gửi. Mặc định không gửi thật; SHEET=live mới gửi vào Sheet.
+- Chạy thật: TEAM01 (chỉ bàn phím, 1366, nộp bài khi mất mạng rồi có mạng lại: gửi đúng 1 lần) và T99 (390). Sheet xác nhận đã có dòng TEAM01.
+
 ## v1.6c – kiểm tra cuối và trang cảm ơn, 2026-12-12
 
 ### Cuối game, đúng thứ tự này

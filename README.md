@@ -43,15 +43,25 @@ npm run build
 
 `npm run build` writes `dist/`:
 - `index.html`: the whole app in one file (fonts, images and code inlined).
-- `config.js`: the Google Form settings.
+- `config.js`: the old Google Form settings (switched off since v1.6d; results go to the Google Sheet, see below).
 - `sfx/` and `music/`: sound effects and the background loop (all CC0, listed in `public/SOURCES.md`). Music and sound are on by default after "Bắt đầu" and can be turned off in the top bar. If the files are missing the game generates simple sounds with the Web Audio API.
 - `favicon.svg`.
 
 The game runs fully offline. Copy `dist/` to any computer and double-click `index.html`.
 
-## Google Form setup (optional)
+## Google Sheet results (v1.6d)
 
-Results are always saved on the device and can be downloaded as CSV. Sending to a Google Form is optional; when `FORM_URL` is empty the game skips it silently.
+On "Nộp bài" in "Kiểm tra cuối" the game builds one row and sends it to a Google Apps Script web app that appends it to the team's sheet. The address is `RESULTS_ENDPOINT` in `src/config.js` (bundled; change it and push). Set it to `""` to stop sending.
+
+- Row fields: `sessionId` (crypto.randomUUID), `testerCode` (T01…, or TEAM01… for team test runs), `appVersion` (`APP_VERSION` in `src/config.js`), `startedAt`, `finishedAt`, `durationMin` (1 decimal), `pre` and `post` (5 × 1/0; Q4 counts only when exactly the two true statements are chosen), `preAnswers` and `postAnswers` (option ids, e.g. `"a,c"`), `usefulness`, `intention` (1–5), `comment` (max 300), `device` (`desktop` or `mobile`). No names, emails or phone numbers.
+- Sent as `text/plain` with `mode: "no-cors"` (no CORS preflight; the reply cannot be read, so a resolved fetch counts as sent).
+- Every row is saved in localStorage first (`taday.v1.resultsQueue`). A failed send (offline) stays queued and is retried on the next load and on the browser's "online" event. The thank-you screen never waits.
+- `#admin` shows Đã gửi / Chưa gửi per session and "Gửi lại tất cả" (the sheet ignores a `sessionId` it already has).
+- Tests: `tests/playthrough.mjs` stubs the endpoint by default. `SHEET=live CODE=TEAM01 OFFLINE=1 node tests/playthrough.mjs kb 1366` sends a real row after an offline submit.
+
+## Google Form setup (switched off)
+
+Kept for reference; `FORM_ENABLED = false` in `src/config.js` turns it off. Results are always saved on the device and can be downloaded as CSV.
 
 1. Create a Google Form with one **Short answer** question per field you want to collect. Suggested fields: `tester_code`, `started_at`, `time_spent_min`, `pre_answers`, `pre_score`, `post_answers`, `post_score`, `usefulness`, `intention`, `comment` and `all_data`. Make `all_data` a **Paragraph** question; it receives the whole result row as JSON.
 2. In the form editor, open ⋮ → **Get pre-filled link**. Type a recognisable value in each field (for example the field name), then click **Get link** and copy it.

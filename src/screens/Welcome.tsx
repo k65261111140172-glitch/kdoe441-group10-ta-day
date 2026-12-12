@@ -18,7 +18,8 @@ export function Welcome() {
   const suggested = useMemo(() => nextTesterCode(), [])
   const [code, setCode] = useState(suggested)
   const [consent, setConsent] = useState(false)
-  const valid = /^T\d{2,3}$/.test(code.trim().toUpperCase())
+  // T01… for testers; TEAM01… for the team's own test runs (the sheet marks them Include = N)
+  const valid = /^(T\d{2,3}|TEAM\d{1,3})$/.test(code.trim().toUpperCase())
   const ready = valid && consent
 
   return (
@@ -59,7 +60,7 @@ export function Welcome() {
               id="tester"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              maxLength={4}
+              maxLength={7}
               autoComplete="off"
               className={cn("num mt-1.5 h-10 text-base uppercase", !valid && code && "border-destructive")}
               aria-invalid={!valid}
@@ -67,7 +68,7 @@ export function Welcome() {
             />
             {!valid && (
               <p id="tester-err" className="mt-1 text-[13px] text-danger-700">
-                Chữ T và 2–3 chữ số, ví dụ T01.
+                Chữ T và 2–3 chữ số, ví dụ T01. Nhóm chạy thử dùng TEAM01.
               </p>
             )}
 

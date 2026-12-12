@@ -35,7 +35,7 @@ export function Thanks() {
         <p className="mt-4 text-base">
           <span className="font-semibold">Trong 30 ngày tới:</span> {REACH_OUT.title.charAt(0).toLowerCase() + REACH_OUT.title.slice(1)}.
         </p>
-        <p className="mt-2 text-sm">Kết quả đã được lưu trên thiết bị này{session.formSent ? " và gửi cho nhóm" : ""}.</p>
+        <p className="mt-2 text-sm">Kết quả đã được lưu trên thiết bị này và gửi cho nhóm khi có mạng.</p>
       </div>
     </StepShell>
   )

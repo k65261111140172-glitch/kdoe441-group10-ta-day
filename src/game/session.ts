@@ -1,10 +1,13 @@
 import type { StageKey } from "@/content/steps"
 import type { TestAnswers } from "@/content/tests"
+import { newSessionId } from "@/lib/results"
 
 export type ScreenDecision = { decision: "shortlist" | "reject"; reason?: string }
 
 export interface Session {
   id: string
+  /** random id per playthrough (crypto.randomUUID), the "sessionId" sent to the Google Sheet */
+  uuid?: string
   testerCode: string
   consent: boolean
   createdAt: string
@@ -34,6 +37,7 @@ export interface Session {
   report?: { metrics: string[] }
   reflection?: { answers: string[]; checklist: boolean[] }
   feedback?: { usefulness: number; intention: number; comment: string }
+  /** old Google Form flag (the form is switched off since v1.6d) */
   formSent?: boolean
   /** glossary terms introduced (callout shown) and opened in the glossary */
   terms?: { introduced: string[]; opened: string[] }
@@ -45,6 +49,7 @@ export function newSession(testerCode: string): Session {
   const now = Date.now()
   return {
     id: `${testerCode}-${now.toString(36)}`,
+    uuid: newSessionId(),
     testerCode,
     consent: true,
     createdAt: new Date(now).toISOString(),

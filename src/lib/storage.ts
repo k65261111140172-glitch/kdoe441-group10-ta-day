@@ -2,6 +2,8 @@ import { COMPETENCIES } from "@/content/competencies"
 import { scoreTest, TEST_QUESTIONS, type TestAnswers } from "@/content/tests"
 import { computeOutcome } from "@/game/engine"
 import type { Session } from "@/game/session"
+import { FORM_ENABLED } from "@/config.js"
+import { correctVector, resultsQueue, sendStatus } from "@/lib/results"
 
 const KEY_SESSIONS = "taday.v1.sessions"
 const KEY_CURRENT = "taday.v1.current"
@@ -80,24 +82,66 @@ function fmtAnswers(a?: TestAnswers) {
 }
 
 export const CSV_COLUMNS = [
-  "tester_code", "session_id", "started_at", "finished_at", "completed", "time_spent_min",
-  "pre_answers", "pre_score", "post_answers", "post_score", "score_change",
-  "usefulness", "intention", "comment",
-  "intake_questions", "sourcing_alloc", "boolean_choice", "boolean_text",
-  "screening_decisions", "screening_correct_of_6",
-  "phone_candidate", "phone_questions", "phone_decision",
-  "crisis_actions", "hm_reply",
-  "offer_salary", "offer_over_band", "offer_levers", "probation_days", "offer_accepted",
-  "rejection_template", "data_handling", "report_metrics",
-  "reflection_1", "reflection_2", "reflection_3", "reach_out_checklist",
-  "kpi_fulfillment_pct", "kpi_lead_time_days", "kpi_candidate_experience", "kpi_probation_risk",
+  "tester_code",
+  "session_id",
+  "started_at",
+  "finished_at",
+  "completed",
+  "time_spent_min",
+  "pre_answers",
+  "pre_score",
+  "post_answers",
+  "post_score",
+  "score_change",
+  "usefulness",
+  "intention",
+  "comment",
+  "intake_questions",
+  "sourcing_alloc",
+  "boolean_choice",
+  "boolean_text",
+  "screening_decisions",
+  "screening_correct_of_6",
+  "phone_candidate",
+  "phone_questions",
+  "phone_decision",
+  "crisis_actions",
+  "hm_reply",
+  "offer_salary",
+  "offer_over_band",
+  "offer_levers",
+  "probation_days",
+  "offer_accepted",
+  "rejection_template",
+  "data_handling",
+  "report_metrics",
+  "reflection_1",
+  "reflection_2",
+  "reflection_3",
+  "reach_out_checklist",
+  "kpi_fulfillment_pct",
+  "kpi_lead_time_days",
+  "kpi_candidate_experience",
+  "kpi_probation_risk",
   ...COMPETENCIES.map((c) => `comp_${c.key}_pct`),
-  "strongest", "weakest", "step_times_sec",
+  "strongest",
+  "weakest",
+  "step_times_sec",
+  // the same fields as the row sent to the Google Sheet
+  "session_uuid",
+  "app_version",
+  "duration_min",
+  "pre_correct",
+  "post_correct",
+  "device",
+  "sheet_status",
 ] as const
 
 export type CsvRow = Record<(typeof CSV_COLUMNS)[number], string>
 
-export function sessionRow(s: Session): CsvRow {
+export function sessionRow(s: Session, queue = resultsQueue()): CsvRow {
+  const queued = queue.find((it) => it.payload.sessionId === (s.uuid ?? s.id))
+  const status = sendStatus(s, queue)
   const o = computeOutcome(s)
   const pre = scoreTest(s.pre)
   const post = scoreTest(s.post)
@@ -120,7 +164,11 @@ export function sessionRow(s: Session): CsvRow {
     intention: s.feedback ? String(s.feedback.intention) : "",
     comment: s.feedback?.comment ?? "",
     intake_questions: s.intake?.asked.join("|") ?? "",
-    sourcing_alloc: s.sourcing ? Object.entries(s.sourcing.alloc).map(([k, v]) => `${k}:${v}`).join("|") : "",
+    sourcing_alloc: s.sourcing
+      ? Object.entries(s.sourcing.alloc)
+          .map(([k, v]) => `${k}:${v}`)
+          .join("|")
+      : "",
     boolean_choice: s.sourcing?.booleanId ?? "",
     boolean_text: s.sourcing?.booleanId === "custom" ? s.sourcing.booleanText : "",
     screening_decisions: s.screening
@@ -154,6 +202,13 @@ export function sessionRow(s: Session): CsvRow {
     strongest: s.report ? (o.strongest ?? "") : "",
     weakest: s.report ? (o.weakest ?? "") : "",
     step_times_sec: JSON.stringify(times),
+    session_uuid: s.uuid ?? s.id,
+    app_version: queued?.payload.appVersion ?? "",
+    duration_min: s.finishedAt ? String(Math.round((s.finishedAt - s.startedAt) / 6000) / 10) : "",
+    pre_correct: s.pre ? correctVector(s.pre).join("") : "",
+    post_correct: s.post ? correctVector(s.post).join("") : "",
+    device: queued?.payload.device ?? "",
+    sheet_status: status === "sent" ? "Đã gửi" : status === "queued" ? "Chưa gửi" : "",
   } as CsvRow
 }
 
@@ -195,8 +250,9 @@ export function formConfig(): FormConfig {
   return ((window as unknown as { TA_DAY_CONFIG?: FormConfig }).TA_DAY_CONFIG ?? {}) as FormConfig
 }
 
-/** Sends one row to Google Forms. Silently does nothing if not configured. */
+/** Sends one row to Google Forms. Switched off since v1.6d (FORM_ENABLED in src/config.js); results go to the Google Sheet instead. */
 export async function sendToForm(s: Session): Promise<boolean> {
+  if (!FORM_ENABLED) return false
   const cfg = formConfig()
   const url = (cfg.FORM_URL ?? "").trim()
   if (!url || !cfg.ENTRY) return false

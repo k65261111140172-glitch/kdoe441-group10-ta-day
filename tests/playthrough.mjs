@@ -8,6 +8,9 @@
 // Env: URL=... to test the live site, DUMP=dir to save the text of each step.
 //   STATE_OUT=file saves the finished runs on this "device" at the end; STATE_IN=file starts with them,
 //   so two runs (e.g. kb then 390) end up in one admin CSV like two testers on one laptop.
+//   CODE=TEAM01 overrides the tester code. Results go to a local stub of the Google Sheet endpoint unless
+//   SHEET=live (then the row really reaches the sheet). OFFLINE=1 submits the final test offline, then
+//   reconnects and checks the queued row is sent exactly once.
 import { chromium } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
@@ -84,9 +87,11 @@ const REASON = { english: "Thiếu IELTS", excel: "Thiếu Excel", start: "Khôn
 const MISS = { buzzword: "english", senior: "start", lowEnglish: "english" }
 
 const results = []
+const ENDPOINT = "https://script.google.com/macros/s/"
+const PAYLOAD_KEYS = "sessionId testerCode appVersion startedAt finishedAt durationMin pre post preAnswers postAnswers usefulness intention comment device".split(" ")
 
 async function run(mode, w) {
-  const s = PLANS[mode]
+  const s = { ...PLANS[mode], ...(process.env.CODE ? { code: process.env.CODE } : {}) }
   const kb = mode === "kb"
   let startUrl = url
   if (mode === "noaudio") {
@@ -106,6 +111,17 @@ async function run(mode, w) {
       sessionStorage.setItem("__seeded", "1")
     }, seeded)
   const earlier = seeded ? Object.values(JSON.parse(seeded["taday.v1.sessions"] ?? "{}")).map((x) => x.testerCode) : []
+  // the Google Sheet endpoint: every POST is recorded; it only reaches the real sheet with SHEET=live
+  const posts = []
+  let netOff = false
+  await ctx.route(ENDPOINT + "**", async (route) => {
+    const req = route.request()
+    // routes run before the offline emulation, so refuse here too while "offline"
+    if (netOff) return route.abort("internetdisconnected")
+    if (req.method() === "POST") posts.push({ body: req.postData(), ct: req.headers()["content-type"] })
+    if (process.env.SHEET === "live") await route.continue()
+    else await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' })
+  })
   const page = await ctx.newPage()
   page.setDefaultTimeout(12000)
   const errors = []
@@ -118,6 +134,8 @@ async function run(mode, w) {
     if (m.type() !== "error") return
     // a missing audio file is logged by the browser itself; the game falls back to generated sound
     if (mode === "noaudio" && /ERR_FILE_NOT_FOUND|Failed to load resource/.test(m.text())) missingFiles.push(m.text().slice(0, 80))
+    // the browser's own log line for the send refused while the test is offline
+    else if (process.env.OFFLINE === "1" && /ERR_INTERNET_DISCONNECTED/.test(m.text())) return
     else errors.push(m.text())
   })
   page.on("requestfailed", (r) => mode === "noaudio" && missingFiles.push(r.url().split("/").slice(-2).join("/")))
@@ -667,9 +685,6 @@ async function run(mode, w) {
     await page.goBack()
     await page.waitForTimeout(300)
   }
-  // the 2 ratings for the team are optional and now live on this step
-  await act(page.locator("[data-feedback]").getByRole("radio", { name: `${s.ratings[0]} trên 5` }).first(), "Space")
-  await act(page.locator("[data-feedback]").getByRole("radio", { name: `${s.ratings[1]} trên 5` }).nth(1), "Space")
   await record("reflection")
   await next("Tiếp tục: Kiểm tra cuối")
 
@@ -691,7 +706,7 @@ async function run(mode, w) {
   check((await page.locator("[data-answered]").innerText()).includes("Đã trả lời 3/5"), "final test: progress text is not 'Đã trả lời 3/5'")
   check(await submitBtn.isDisabled(), "final test: Nộp bài enabled with 2 questions missing")
   const hint = page.locator("[data-reason-hint]")
-  check((await hint.innerText()).includes("câu 4, 5"), `final test: missing line says "${await hint.innerText()}"`)
+  check((await hint.innerText()).includes("câu 4, 5 và 2 câu đánh giá"), `final test: missing line says "${await hint.innerText()}"`)
   check((await page.locator('[data-final-q=q1] [aria-checked="true"]').count()) === 1, "final test: q1 not shown as selected")
   await record("posttest")
   await act(hint)
@@ -703,8 +718,26 @@ async function run(mode, w) {
   check(q4box.inView, "final test: the missing line did not scroll to question 4")
   check(q4box.focus, "final test: focus not moved to question 4")
   for (const q of ["q4", "q5"]) await pick(q)
-  check(!(await submitBtn.isDisabled()), "final test: Nộp bài still disabled with all 5 answered")
+  check(await submitBtn.isDisabled(), "final test: Nộp bài enabled without the 2 ratings")
+  check((await hint.innerText()).trim() === "Còn thiếu 2 câu đánh giá", `final test: missing line says "${await hint.innerText()}"`)
+  // the 2 ratings (5 buttons each) and the optional comment, after the questions
+  const rate = page.locator("[data-rate-block]")
+  await act(rate.locator('[data-rating="rate-usefulness"]').getByRole("radio", { name: `${s.ratings[0]} trên 5` }), "Space")
+  await act(rate.locator('[data-rating="rate-intention"]').getByRole("radio", { name: `${s.ratings[1]} trên 5` }), "Space")
+  const comment = "Hay, nên có thêm ví dụ.".padEnd(320, ".")
+  if (kb) {
+    await page.locator("[data-comment]").focus()
+    await page.keyboard.type(comment.slice(0, 40))
+  } else await page.locator("[data-comment]").fill(comment)
+  if (!kb) check((await page.locator("[data-comment]").inputValue()).length === 300, "final test: comment not capped at 300 characters")
+  check(!(await submitBtn.isDisabled()), "final test: Nộp bài still disabled with all 5 answered and rated")
   if (process.env.SHOTS) await shoot("posttest-filled")
+  const offline = process.env.OFFLINE === "1"
+  if (offline) {
+    netOff = true
+    await ctx.setOffline(true)
+  }
+  const postsBefore = posts.length
   await next("Nộp bài")
   await page.locator("[data-result=final]").waitFor()
   await page.waitForFunction(() => scrollY < 5, null, { timeout: 3000 }).catch(() => {})
@@ -721,6 +754,17 @@ async function run(mode, w) {
     return !!(x.post && x.finishedAt)
   })
   check(savedPost, "final test: answers not saved with finishedAt after Nộp bài")
+  const queueNow = () => page.evaluate(() => JSON.parse(localStorage.getItem("taday.v1.resultsQueue") ?? "[]"))
+  const mineQueued = async () => (await queueNow()).filter((it) => it.payload.testerCode === s.code)
+  check((await mineQueued()).length === 1, `results queue: ${(await mineQueued()).length} items for ${s.code}, expected 1`)
+  if (offline) {
+    await page.waitForTimeout(800)
+    check((await mineQueued())[0]?.sent === false, "offline: result marked sent while offline")
+  } else {
+    await page.waitForFunction((code) => JSON.parse(localStorage.getItem("taday.v1.resultsQueue") ?? "[]").some((it) => it.payload.testerCode === code && it.sent), s.code, { timeout: 15000 }).catch(() => {})
+    check((await mineQueued())[0]?.sent === true, "results queue: not marked sent after the send")
+    check(posts.length - postsBefore === 1, `sheet: ${posts.length - postsBefore} POSTs after Nộp bài, expected 1`)
+  }
   await record("posttest-result")
   if (kb) await next("Hoàn thành")
   else {
@@ -729,8 +773,41 @@ async function run(mode, w) {
     await page.waitForTimeout(1000)
   }
 
-  // ---------- thank-you: the true end
-  await page.locator("[data-thanks]").waitFor()
+  // ---------- thank-you: the true end (never waits for the network)
+  await page.locator("[data-thanks]").waitFor({ timeout: 3000 })
+  if (offline) {
+    check((await mineQueued())[0]?.sent === false, "offline: queued row not kept on the thank-you screen")
+    const n0 = posts.length
+    netOff = false
+    await ctx.setOffline(false)
+    await page.waitForFunction((code) => JSON.parse(localStorage.getItem("taday.v1.resultsQueue") ?? "[]").some((it) => it.payload.testerCode === code && it.sent), s.code, { timeout: 20000 }).catch(() => {})
+    await page.waitForTimeout(2500)
+    check((await mineQueued())[0]?.sent === true, "offline: queued row not sent after going back online")
+    check(posts.length - n0 === 1, `offline: ${posts.length - n0} POSTs after going back online, expected exactly 1`)
+  }
+  // the row itself: exactly the agreed fields, nothing personal
+  const sentRows = posts.map((p) => JSON.parse(p.body)).filter((p) => p.testerCode === s.code)
+  const row = sentRows.at(-1)
+  check(!!row, "sheet: no row sent for this tester")
+  if (row) {
+    check(posts.at(-1).ct === "text/plain;charset=utf-8", `sheet: content-type ${posts.at(-1).ct}`)
+    check(JSON.stringify(Object.keys(row)) === JSON.stringify(PAYLOAD_KEYS), `sheet: fields ${Object.keys(row).join(",")}`)
+    check(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(row.sessionId), `sheet: sessionId ${row.sessionId}`)
+    const bits = (a) => Array.isArray(a) && a.length === 5 && a.every((x) => x === 0 || x === 1)
+    check(bits(row.pre) && bits(row.post), `sheet: pre ${row.pre} post ${row.post}`)
+    const want = (plan) => ["q1", "q2", "q3", "q4", "q5"].map((q) => (plan === "correct" ? 1 : 0))
+    if (s.post === "correct") check(row.post.join("") === "11111", `sheet: all-correct post sent as ${row.post}`)
+    if (s.pre === "correct") check(row.pre.join("") === "11111", `sheet: all-correct pre sent as ${row.pre}`)
+    if (typeof s.pre === "object" && mode === "kb") check(row.pre.join("") === want().join(""), `sheet: all-wrong pre sent as ${row.pre}`)
+    check(row.preAnswers.length === 5 && row.postAnswers.length === 5 && row.postAnswers.every((x) => typeof x === "string" && x), `sheet: answers ${row.preAnswers} / ${row.postAnswers}`)
+    check(row.usefulness === s.ratings[0] && row.intention === s.ratings[1], `sheet: ratings ${row.usefulness}/${row.intention}`)
+    check(typeof row.comment === "string" && row.comment.length <= 300 && row.comment.startsWith("Hay"), `sheet: comment (${row.comment.length} chars)`)
+    check(row.device === (w < 768 ? "mobile" : "desktop"), `sheet: device ${row.device} at ${w}px`)
+    check(typeof row.durationMin === "number" && Math.abs(row.durationMin * 10 - Math.round(row.durationMin * 10)) < 1e-9, `sheet: durationMin ${row.durationMin}`)
+    check(row.appVersion === "1.6d" && row.testerCode === s.code, `sheet: appVersion ${row.appVersion}, code ${row.testerCode}`)
+    check(!/@|\d{9,}/.test(row.comment) && !/name|email|phone/i.test(Object.keys(row).join(" ")), "sheet: something personal in the row")
+    check(new Date(row.finishedAt) > new Date(row.startedAt), "sheet: finishedAt not after startedAt")
+  }
   check((await hash()) === "#/thank-you", `thank-you: hash is ${await hash()}`)
   if (mode !== "noaudio") {
     const playing = (await audio()).musicPlaying
@@ -770,10 +847,20 @@ async function run(mode, w) {
   check(doneCodes.includes(s.code), `admin CSV: this run (${s.code}) missing, finished rows ${doneCodes.join(" ")}`)
   for (const c of earlier) check(doneCodes.includes(c), `admin CSV: earlier run ${c} missing`)
   check(rows.some((r) => r[0] === code2 && r[4] === "no"), "admin CSV: the new run in progress missing")
+  for (const c of earlier) check((await page.locator("tr", { hasText: c }).first().locator("[data-status]").innerText()) === "Đã gửi", `admin: earlier run ${c} not shown as Đã gửi`)
+  check((await page.locator("tr", { hasText: s.code }).locator("[data-status]").innerText()) === "Đã gửi", "admin: this run not shown as Đã gửi")
+  check((await page.locator("tr", { hasText: code2 }).locator("[data-status]").innerText()) === "Chưa xong", "admin: the run in progress not shown as Chưa xong")
+  if (process.env.SHEET !== "live") {
+    // "Gửi lại tất cả" sends every finished run again (the sheet ignores a sessionId it already has)
+    const n0 = posts.length
+    await act(page.locator("[data-resend]"))
+    await page.waitForFunction(() => !document.querySelector("[data-resend]")?.textContent?.includes("Đang gửi"), null, { timeout: 15000 })
+    check(posts.length - n0 === 1 + earlier.length, `admin: Gửi lại tất cả sent ${posts.length - n0} rows, expected ${1 + earlier.length}`)
+  }
   if (process.env.STATE_OUT) fs.writeFileSync(process.env.STATE_OUT, finished)
 
   if (mode === "mute") check(!(await audio()).lastSfx, `mute: a sound effect played (${(await audio()).lastSfx})`)
-  results.push({ mode, w, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(shots.length ? { shots } : {}) })
+  results.push({ mode, w, code: s.code, posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
 }
 
