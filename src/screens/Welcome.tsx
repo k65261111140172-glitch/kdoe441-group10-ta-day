@@ -97,7 +97,7 @@ export function Welcome() {
 
 /** Shown when this device has a saved game that this tab has not resumed (new visit, shared laptop). */
 function ResumeCard({ s, onResume }: { s: Session; onResume: () => void }) {
-  const done = s.stage === "done" || s.stage === "thanks"
+  const done = s.stage === "thanks"
   const idx = NAV_STEPS.findIndex((n) => n.stage === s.stage)
   const where = idx >= 0 ? `bước ${idx + 1}/7, ${NAV_STEPS[idx].label}` : STEPS[s.stage].title.replace(/\[([^\]]+)\]\(\w+\)/g, "$1")
   return (

@@ -1,7 +1,7 @@
 import { REVIEWABLE, STAGE_ORDER, type StageKey } from "@/content/steps"
 
-/** Hash route for a game stage, e.g. "#/intake". */
-export const stageHash = (s: StageKey) => `#/${s}`
+/** Hash route for a game stage, e.g. "#/intake". The end screen is "#/thank-you". */
+export const stageHash = (s: StageKey) => (s === "thanks" ? "#/thank-you" : `#/${s}`)
 
 /** Navigate (adds a browser history entry, so Back works). */
 export function gotoStage(s: StageKey) {
@@ -11,6 +11,7 @@ export function gotoStage(s: StageKey) {
 /** Parse the current hash into a stage, if it names one. */
 export function hashStage(hash: string): StageKey | undefined {
   const h = hash.replace(/^#\/?/, "").toLowerCase()
+  if (h === "thank-you") return "thanks"
   return (STAGE_ORDER as string[]).includes(h) ? (h as StageKey) : undefined
 }
 

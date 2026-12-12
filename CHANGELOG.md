@@ -1,5 +1,33 @@
 # Change log
 
+## v1.6c – kiểm tra cuối và trang cảm ơn, 2026-12-12
+
+### Cuối game, đúng thứ tự này
+- Báo cáo cuối ngày → Suy ngẫm → Kiểm tra cuối → Cảm ơn. Bỏ màn "Kết quả" riêng. Nhãn nút lấy từ danh sách bước: "Tiếp tục: Suy ngẫm", "Tiếp tục: Kiểm tra cuối".
+- Hai câu chấm điểm và góp ý cho nhóm (không bắt buộc) chuyển sang màn Suy ngẫm, vẫn lưu vào CSV như trước.
+
+### Kiểm tra cuối: một trang
+- Cả 5 câu trên cùng một trang, đánh số, mỗi đáp án là một ô rộng hết khung; ô đã chọn có viền teal, nền teal nhạt và dấu tích. Câu hỏi, đáp án và đáp án đúng giữ nguyên như bài khởi động.
+- "Đã trả lời 3/5" ở thẻ nhiệm vụ. "Nộp bài" (góc dưới bên phải) chỉ bấm được khi đủ 5 câu; nếu chưa đủ, dòng chữ đậm bên cạnh ghi "Còn thiếu câu 4, 5", bấm vào sẽ cuộn tới câu thiếu đầu tiên.
+- Sau khi nộp, ngay trên trang: "Trước: X/5" và "Sau: Y/5" cạnh nhau, các câu đúng hơn lúc đầu, các câu còn sai kèm đáp án đúng trong một dòng. Kết quả lưu ngay (máy này, CSV, Google Form nếu có). Rồi một nút "Hoàn thành".
+
+### Trang cảm ơn
+- "Cảm ơn bạn đã trải nghiệm một ngày làm Talent Acquisition Executive.", một dòng việc nên làm trong 30 ngày tới, nút "Về màn hình chính" (chính) và "Tải kết quả" (CSV). Nhạc vẫn chạy.
+- Địa chỉ riêng #/thank-you. Tải lại trang vẫn ở trang cảm ơn.
+
+### Lỗi: chơi xong lại quay về đầu
+- Nguyên nhân 1: các nút chính ở cuối game nằm cùng một chỗ (góc dưới bên phải). Bấm đúp vào nút "Nộp bài" hoặc "Tiếp tục" thì lần bấm thứ hai rơi vào nút của màn sau; ở trang cảm ơn nút đó là "Về màn hình chính", nên người chơi bị đưa về màn đầu mà không thấy trang cảm ơn. Nay ở các màn cuối, lần bấm thứ hai của một cú bấm đúp bị bỏ qua, nên không thể "lỡ tay" qua trang cảm ơn. Bấm một lần hoặc dùng bàn phím vẫn chạy ngay.
+- Nguyên nhân 2: hàm sang bước sau tính "vị trí hiện tại + 1". Với một bước không còn trong danh sách (lượt chơi lưu từ bản cũ), vị trí là −1 nên bước sau là bước đầu tiên: trò chơi tự chạy lại từ bài khởi động. Nay hàm chỉ đi tới, ở bước cuối thì không làm gì, và bước cũ được chuyển sang bước mới tương ứng khi mở lại.
+- Nguyên nhân 3: tải lại trang cảm ơn trong một thẻ mới đưa về màn chào mừng. Nay #/thank-you luôn mở lại lượt đã xong.
+- Sửa thêm: ngay sau mỗi nút "Tiếp tục", trong một khoảnh khắc trò chơi hiện lại bước vừa xong ở chế độ xem lại và ẩn bước mới, nên người dùng bàn phím có thể mất con trỏ (gõ phím không vào ô trả lời). Nay bước mới hiện ngay.
+- "Về màn hình chính" chỉ bỏ lượt đang chơi; mọi lượt đã lưu vẫn còn cho trang quản trị xuất CSV. Lượt mới chỉ bắt đầu khi người chơi sau bấm "Bắt đầu". Lượt đã xong không còn hiện thẻ "Xem kết quả" cho người chơi sau.
+
+### Sourcing trên điện thoại
+- Số "ứng viên, phù hợp" của mỗi kênh có lúc chồng lên tên kênh ở màn hình 390. Nay luôn nằm ở cột bên phải.
+
+### Kiểm tra tự động
+- Chơi từ màn chào mừng tới trang cảm ơn hai lần trên cùng một "máy" (một lần chỉ dùng bàn phím ở 1366, một lần ở 390 có bấm đúp "Hoàn thành"), tải lại ở trang cảm ơn, về màn hình chính, bắt đầu lượt mới, rồi xuất CSV ở trang quản trị: có cả hai lượt đã xong.
+
 ## v1.6b – sửa lỗi, 2026-12-12
 
 ### Phần v1.5 còn thiếu, nay đã làm

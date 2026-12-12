@@ -3,35 +3,29 @@ import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useId, useRef, useState } from "react"
 import { NextButton, StepShell } from "@/components/StepShell"
 import { TEST_QUESTIONS, type TestAnswers } from "@/content/tests"
-import { FEEDBACK_QUESTIONS } from "@/content/reflection"
 import { useGame } from "@/game/store"
-import { Textarea } from "@/components/ui/textarea"
 import { loadDraft, clearDraft, useDraft } from "@/lib/draft"
 import { cn } from "@/lib/utils"
 
-type Feedback = { usefulness: number; intention: number; comment: string }
-
 /**
- * Pre-test and post-test, one question per screen ("Câu 2/5" + progress bar).
- * The post-test adds one last screen for the 2 ratings and the comment.
+ * Pre-test, one question per screen ("Câu 2/5" + progress bar). The final test
+ * (FinalTest) asks the same questions on one page.
  * Questions, options and answer keys come unchanged from content/tests.ts.
  */
-export function TestScreen({ mode }: { mode: "pre" | "post" }) {
+export function TestScreen({ mode }: { mode: "pre" }) {
   const { session, update, next } = useGame()
   const key = `${mode}test`
-  const [draft] = useState(() => loadDraft<{ ans: TestAnswers; fb: Feedback; i: number }>(session?.id, key))
-  const [ans, setAns] = useState<TestAnswers>(() => (mode === "pre" ? session?.pre : session?.post) ?? draft?.ans ?? {})
-  const [fb, setFb] = useState<Feedback>(session?.feedback ?? draft?.fb ?? { usefulness: 0, intention: 0, comment: "" })
-  const pages = TEST_QUESTIONS.length + (mode === "post" ? 1 : 0)
+  const [draft] = useState(() => loadDraft<{ ans: TestAnswers; i: number }>(session?.id, key))
+  const [ans, setAns] = useState<TestAnswers>(() => session?.pre ?? draft?.ans ?? {})
+  const pages = TEST_QUESTIONS.length
   const [i, setI] = useState(() => Math.min(draft?.i ?? 0, pages - 1))
   const [dir, setDir] = useState(1)
-  useDraft(session?.id, key, { ans, fb, i }, true)
+  useDraft(session?.id, key, { ans, i }, true)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   const q = TEST_QUESTIONS[i]
-  const picked = q ? (ans[q.id] ?? []) : []
-  const fbDone = fb.usefulness > 0 && fb.intention > 0
-  const answered = q ? picked.length > 0 : fbDone
+  const picked = ans[q.id] ?? []
+  const answered = picked.length > 0
   const last = i === pages - 1
 
   // move focus to the new question so keyboard and screen-reader users start there
@@ -42,7 +36,6 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
   }, [i])
 
   const toggle = (oid: string) => {
-    if (!q) return
     const multi = q.type === "multi"
     const nextVals = multi ? (picked.includes(oid) ? picked.filter((x) => x !== oid) : [...picked, oid]) : [oid]
     setAns({ ...ans, [q.id]: nextVals })
@@ -55,17 +48,12 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
   }
 
   const submit = () => {
-    if (mode === "pre") update({ pre: ans })
-    else
-      update({
-        post: ans,
-        feedback: { ...fb, comment: fb.comment.normalize("NFC") },
-      })
+    update({ pre: ans })
     clearDraft(session?.id, key)
     next()
   }
 
-  const reason = q ? (q.type === "multi" ? "Chọn ít nhất 1 đáp án để tiếp tục" : "Chọn 1 đáp án để tiếp tục") : "Chọn mức cho 2 câu góp ý để nộp bài"
+  const reason = q.type === "multi" ? "Chọn ít nhất 1 đáp án để tiếp tục" : "Chọn 1 đáp án để tiếp tục"
   const primary = <NextButton label={last ? "Nộp bài" : "Tiếp"} disabled={!answered} reason={reason} onClick={last ? submit : () => go(1)} arrow={!last} data-test-next />
   const back =
     i > 0 ? (
@@ -78,21 +66,21 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
     <div className="w-full">
       <div className="flex items-center gap-3">
         <span className="num shrink-0 text-sm font-semibold text-brand-800" aria-live="polite">
-          {q ? `Câu ${i + 1}/${TEST_QUESTIONS.length}` : "Góp ý cho nhóm"}
+          {`Câu ${i + 1}/${TEST_QUESTIONS.length}`}
         </span>
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-brand-100" role="progressbar" aria-label="Tiến độ" aria-valuemin={0} aria-valuemax={pages} aria-valuenow={i + 1}>
           <div className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out" style={{ width: `${((i + 1) / pages) * 100}%` }} />
         </div>
       </div>
       <h2 ref={headingRef} tabIndex={-1} className="mt-2 text-lg font-semibold leading-snug outline-none sm:text-xl" data-question-text>
-        {q ? q.q : "Hai câu cuối: trò chơi có giúp gì cho bạn không?"}
+        {q.q}
       </h2>
-      {q?.type === "multi" && <p className="mt-0.5 text-sm">Có thể chọn nhiều đáp án.</p>}
+      {q.type === "multi" && <p className="mt-0.5 text-sm">Có thể chọn nhiều đáp án.</p>}
     </div>
   )
 
   return (
-    <StepShell stage={mode === "pre" ? "pretest" : "posttest"} primary={primary} task={task} back={back}>
+    <StepShell stage="pretest" primary={primary} task={task} back={back}>
       <div className="mx-auto max-w-3xl">
         <AnimatePresence mode="wait" initial={false} custom={dir}>
           <motion.div
@@ -110,7 +98,7 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
               transition: { duration: 0.15, ease: "easeIn" },
             }}
           >
-            {q ? (
+            {
               <fieldset>
                 <legend className="sr-only">{q.q}</legend>
                 {q.case && (
@@ -153,27 +141,7 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
                   })}
                 </div>
               </fieldset>
-            ) : (
-              <fieldset>
-                <legend className="sr-only">Góp ý</legend>
-                <Rating label={FEEDBACK_QUESTIONS.usefulness} value={fb.usefulness} onChange={(v) => setFb({ ...fb, usefulness: v })} lo="Không hữu ích" hi="Rất hữu ích" />
-                <Rating label={FEEDBACK_QUESTIONS.intention} value={fb.intention} onChange={(v) => setFb({ ...fb, intention: v })} lo="Không muốn" hi="Rất muốn" />
-                <label className="mt-4 block text-sm font-medium" htmlFor="comment">
-                  {FEEDBACK_QUESTIONS.comment}
-                </label>
-                <Textarea
-                  id="comment"
-                  value={fb.comment}
-                  onChange={(e) => setFb({ ...fb, comment: e.target.value })}
-                  className="mt-1.5 min-h-20"
-                  aria-describedby="comment-help"
-                  maxLength={800}
-                />
-                <p id="comment-help" className="mt-1 text-[13px]">
-                  Không bắt buộc. Không ghi tên hay thông tin liên lạc.
-                </p>
-              </fieldset>
-            )}
+            }
           </motion.div>
         </AnimatePresence>
       </div>
@@ -181,7 +149,7 @@ export function TestScreen({ mode }: { mode: "pre" | "post" }) {
   )
 }
 
-function Rating({ label, value, onChange, lo, hi }: { label: string; value: number; onChange: (v: number) => void; lo: string; hi: string }) {
+export function Rating({ label, value, onChange, lo, hi }: { label: string; value: number; onChange: (v: number) => void; lo: string; hi: string }) {
   const id = useId()
   return (
     <div className="mb-4">

@@ -59,7 +59,7 @@ If `FORM_URL` is empty, nothing is sent.
 
 ## Exporting results
 
-- **Each player:** the "Tải kết quả của tôi (CSV)" button on the last screen.
+- **Each player:** the "Tải kết quả" button (CSV) on the thank-you screen (`#/thank-you`).
 - **On a shared testing laptop:** open `<live URL>#admin` and use "Xuất tất cả (CSV)". It lists every session played in that browser on that device. Export before clearing the browser data or switching devices.
 - **Google Form** (if set up): responses sheet in Google Drive.
 - CSV columns cover the tester code, timestamps, time spent, pre/post answers and scores, ratings, comment, every in-game choice, KPIs, the % for each of the 11 competencies, strongest/weakest and seconds per step. The file opens in Excel with Vietnamese intact (UTF-8 with BOM).
@@ -72,7 +72,7 @@ If `FORM_URL` is empty, nothing is sent.
 
 ## How navigation works (v1.1)
 
-- Each step has its own address (`#/intake`, `#/sourcing`, … `#/done`). Progress is saved in the browser after every step, so Back, reload and closing the tab never lose finished steps.
+- Each step has its own address (`#/intake`, `#/sourcing`, … `#/posttest`, `#/thank-you`). Progress is saved in the browser after every step, so Back, reload and closing the tab never lose finished steps. The game only moves forward and never restarts by itself; "Về màn hình chính" forgets only the game in progress, and every run stays for the admin CSV.
 - Finished steps open read-only (review mode) from the step bar or “Quay lại bước trước”. The step in progress stays open in the background, so choices not yet submitted survive a review. Choices inside a step that was not submitted yet are lost on reload.
 - The pre-test cannot be reopened after it is submitted; the post-test and future steps cannot be reached by typing an address. This logic is in `src/lib/nav.ts` and `src/App.tsx`.
 

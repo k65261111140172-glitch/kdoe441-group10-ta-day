@@ -13,7 +13,8 @@ import { setMusicStage } from "@/lib/sound"
 import { AboutPage, AdminPage, ChangelogPage, GuidePage } from "@/pages/Pages"
 import { Crisis } from "@/screens/Crisis"
 import { Dashboard } from "@/screens/Dashboard"
-import { Done, Thanks } from "@/screens/Done"
+import { Thanks } from "@/screens/Done"
+import { FinalTest } from "@/screens/FinalTest"
 import { Intake } from "@/screens/Intake"
 import { Offer } from "@/screens/Offer"
 import { Phone } from "@/screens/Phone"
@@ -45,9 +46,7 @@ function screenFor(stage: StageKey) {
     case "reflection":
       return <Reflection />
     case "posttest":
-      return <TestScreen mode="post" key="post" />
-    case "done":
-      return <Done />
+      return <FinalTest />
     case "thanks":
       return <Thanks />
   }
@@ -70,7 +69,18 @@ function Game({ hidden, hash }: { hidden: boolean; hash: string }) {
   const { session } = useGame()
   const lastStage = useRef<StageKey | undefined>(undefined)
   const current = session?.stage
-  const { view, review } = current ? resolveView(hashStage(hash), current) : { view: undefined, review: false }
+  // Right after "Tiếp tục" the stage has changed but the hash still names the step just left, for one
+  // render. Without this, that render showed the old step in review mode and hid the new one, so focus
+  // (a keyboard player's next field) was lost. The old hash is ignored until the URL catches up.
+  const seenStage = useRef<StageKey | undefined>(undefined)
+  const movedFrom = useRef<StageKey | undefined>(undefined)
+  if (current && seenStage.current !== current) {
+    movedFrom.current = seenStage.current
+    seenStage.current = current
+  }
+  const requested = hashStage(hash)
+  if (requested === current) movedFrom.current = undefined
+  const { view, review } = current ? resolveView(requested && requested === movedFrom.current ? current : requested, current) : { view: undefined, review: false }
 
   // Keep the URL in step with the game: canonicalise on load / invalid routes,
   // and add a history entry whenever the player moves to a new stage.
@@ -120,7 +130,7 @@ function Footer() {
         <a href="#credits" className="hover:text-foreground hover:underline">
           Ghi công
         </a>
-        {session && session.stage !== "done" && session.stage !== "thanks" && (
+        {session && session.stage !== "thanks" && (
           <button
             type="button"
             className="hover:text-foreground hover:underline"

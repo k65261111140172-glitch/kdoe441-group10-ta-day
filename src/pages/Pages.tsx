@@ -79,7 +79,7 @@ export function GuidePage() {
         <li>14:00 Phone screen: hỏi 3 trong 6 câu, từng câu một, để kiểm chứng một dòng trên CV.</li>
         <li>15:45 Sự cố: ứng viên hủy lịch, Hiring Manager giục tuyển nhanh.</li>
         <li>17:00 Soạn offer trong band, gửi thư từ chối, xử lý dữ liệu.</li>
-        <li>17:45 Báo cáo cuối ngày, suy ngẫm, bài kiểm tra cuối và góp ý.</li>
+        <li>17:45 Báo cáo cuối ngày, suy ngẫm và góp ý, kiểm tra cuối (5 câu trên một trang), lời cảm ơn.</li>
       </ol>
       <H2>Thuật ngữ và xem lại</H2>
       <p>

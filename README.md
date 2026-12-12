@@ -19,7 +19,7 @@ Non-commercial student project. All people and companies in the game are fiction
 | 6 Offer | 17:00 | Two numbered sub-steps: the offer (salary on a number line with the band, competing offer and ask; 2 levers; probation) with a live email preview, then the rejection and the data choice; the candidate's reply replaces the task card |
 | 7 Dashboard | 17:45 | One-line result, 4 KPI cards vs target, "Quyết định của bạn" (misses first, with what an experienced TA would do), competency bars, funnel and Myth vs Reality under "Xem thêm" |
 | Reflection | 18:00 | 3 reflection questions and a 30-day plan (action 1: reach out to a TA) |
-| Final test | — | Entered from the reflection via "Xem bạn đã hiểu thêm bao nhiêu": the same 5 questions, 2 ratings and a comment; then results (pre vs post), a thank-you screen and "Về màn hình chính" |
+| Kiểm tra cuối | — | Entered from the reflection (which now also holds the optional 2 ratings and comment) via "Tiếp tục: Kiểm tra cuối": the same 5 questions on one page, "Nộp bài", the before/after result on the same page, "Hoàn thành" to #/thank-you (thank-you screen: "Về màn hình chính", "Tải kết quả") |
 
 Each step labels the six course components: Context, Learner's task, Input data, Output, Feedback criteria and Reflection questions.
 
@@ -65,7 +65,7 @@ The game sends one response when a player finishes. If the device is offline, it
 
 ## Exporting results
 
-- **Player:** "Tải kết quả của tôi (CSV)" on the final screen.
+- **Player:** "Tải kết quả" (CSV) on the thank-you screen.
 - **Team:** open `…/#admin` on the testing device to see every session stored on that device and export them all as one CSV. Data lives in that browser's localStorage only, so export before clearing the browser.
 
 ## Editing content

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
-import { STAGE_ORDER, STEPS, type StageKey } from "@/content/steps"
+import { migrateStage, nextStage, STEPS, type StageKey } from "@/content/steps"
+import type { TestAnswers } from "@/content/tests"
 import { clearCurrent, currentSession, saveSession, sendToForm } from "@/lib/storage"
 import { generateCVs, type CV } from "./cvgen"
 import { computeOutcome, type Outcome } from "./engine"
@@ -12,6 +13,8 @@ interface GameCtx {
   start: (testerCode: string) => void
   update: (patch: Partial<Session>) => void
   next: () => void
+  /** saves the final-test answers and marks the run finished (stays on the final test to show the result) */
+  finish: (post: TestAnswers) => void
   restart: () => void
   /** extra in-game minutes used inside the current step (e.g. each intake question) */
   clockExtra: number
@@ -44,11 +47,22 @@ function markTab(id?: string) {
   }
 }
 
+/** The saved current game, with stages from older versions mapped onto today's steps. */
+function loadCurrent(): Session | undefined {
+  const s = currentSession()
+  if (!s) return undefined
+  const stage = migrateStage(s.stage, !!s.finishedAt)
+  return stage === s.stage ? s : { ...s, stage }
+}
+
 export function GameProvider({ children }: { children: ReactNode }) {
-  const [stored, setSession] = useState<Session | undefined>(() => currentSession())
-  const [resumed, setResumed] = useState(() => !!stored && tabSession() === stored.id)
+  const [stored, setSession] = useState<Session | undefined>(loadCurrent)
+  // Resume straight away on a reload of this tab, and always on the thank-you route of a finished
+  // game, so reloading the last screen never sends the player back to the start.
+  const [resumed, setResumed] = useState(() => !!stored && (tabSession() === stored.id || (stored.stage === "thanks" && /^#\/?thank-you$/i.test(window.location.hash))))
   const session = resumed ? stored : undefined
-  const saved = resumed ? undefined : stored
+  // A finished game is never offered to the next tester; the admin page still has it.
+  const saved = resumed || stored?.stage === "thanks" ? undefined : stored
   const [clockExtra, setClockExtra] = useState(0)
 
   const cvs = useMemo(() => (stored ? generateCVs(stored.testerCode) : []), [stored?.testerCode])
@@ -85,23 +99,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [persist],
   )
 
-  const update = useCallback(
-    (patch: Partial<Session>) => {
-      setSession((prev) => {
-        if (!prev) return prev
-        const s = { ...prev, ...patch }
-        saveSession(s)
-        return s
-      })
-    },
-    [],
-  )
+  const update = useCallback((patch: Partial<Session>) => {
+    setSession((prev) => {
+      if (!prev) return prev
+      const s = { ...prev, ...patch }
+      saveSession(s)
+      return s
+    })
+  }, [])
 
+  // Only ever moves forward. At the last step (or an unknown one) it does nothing,
+  // so the game can never wrap around to the start by itself.
   const next = useCallback(() => {
     setSession((prev) => {
       if (!prev) return prev
-      const idx = STAGE_ORDER.indexOf(prev.stage)
-      const stage = STAGE_ORDER[Math.min(idx + 1, STAGE_ORDER.length - 1)] as StageKey
+      const stage = nextStage(prev.stage)
+      if (!stage) return prev
       const now = Date.now()
       const spent = (prev.stepTimes[prev.stage] ?? 0) + (now - prev.stageEnteredAt)
       const s: Session = {
@@ -109,34 +122,47 @@ export function GameProvider({ children }: { children: ReactNode }) {
         stage,
         stageEnteredAt: now,
         stepTimes: { ...prev.stepTimes, [prev.stage]: spent },
-        finishedAt: stage === "done" ? now : prev.finishedAt,
+        finishedAt: prev.finishedAt ?? (stage === "thanks" ? now : undefined),
       }
       saveSession(s)
-      if (stage === "done") {
-        void sendToForm(s).then((ok) => {
-          if (ok) {
-            const sent = { ...s, formSent: true }
-            saveSession(sent)
-            setSession((cur) => (cur?.id === s.id ? sent : cur))
-          }
-        })
-      }
       return s
     })
     setClockExtra(0)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }, [])
 
+  const finish = useCallback((post: TestAnswers) => {
+    setSession((prev) => {
+      if (!prev) return prev
+      const s: Session = { ...prev, post, finishedAt: prev.finishedAt ?? Date.now() }
+      saveSession(s)
+      void sendToForm(s).then((ok) => {
+        if (ok) {
+          setSession((cur) => {
+            if (cur?.id !== s.id) return cur
+            const sent = { ...cur, formSent: true }
+            saveSession(sent)
+            return sent
+          })
+        }
+      })
+      return s
+    })
+  }, [])
+
+  // Back to Welcome: forgets only which game is in progress. Every saved run stays for the admin export,
+  // and a new run starts only when the next tester presses "Bắt đầu".
   const restart = useCallback(() => {
     clearCurrent()
     markTab()
     setSession(undefined)
     setResumed(false)
     setClockExtra(0)
+    if (window.location.hash) window.location.hash = "#/"
     window.scrollTo({ top: 0 })
   }, [])
 
-  const value: GameCtx = { session, cvs, outcome, start, update, next, restart, clockExtra, setClockExtra, saved, resume }
+  const value: GameCtx = { session, cvs, outcome, start, update, next, finish, restart, clockExtra, setClockExtra, saved, resume }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
@@ -144,10 +170,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 export function ReviewScope({ stage, children }: { stage: StageKey; children: ReactNode }) {
   const ctx = useGame()
   const noop = useCallback(() => {}, [])
-  const value = useMemo<GameCtx>(
-    () => ({ ...ctx, update: noop, next: noop, setClockExtra: noop, clockExtra: 0, review: stage }),
-    [ctx, noop, stage],
-  )
+  const value = useMemo<GameCtx>(() => ({ ...ctx, update: noop, next: noop, finish: noop, setClockExtra: noop, clockExtra: 0, review: stage }), [ctx, noop, stage])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

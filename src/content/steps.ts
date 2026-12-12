@@ -3,36 +3,9 @@ import type { StepBrief } from "./types"
 // Order of the game and the in-game clock (minutes since 00:00).
 // `progress` = number shown in the top-bar step tracker (1–7).
 
-export type StageKey =
-  | "welcome"
-  | "pretest"
-  | "intake"
-  | "sourcing"
-  | "screening"
-  | "phone"
-  | "crisis"
-  | "offer"
-  | "dashboard"
-  | "reflection"
-  | "posttest"
-  | "done"
-  | "thanks"
+export type StageKey = "welcome" | "pretest" | "intake" | "sourcing" | "screening" | "phone" | "crisis" | "offer" | "dashboard" | "reflection" | "posttest" | "thanks"
 
-export const STAGE_ORDER: StageKey[] = [
-  "welcome",
-  "pretest",
-  "intake",
-  "sourcing",
-  "screening",
-  "phone",
-  "crisis",
-  "offer",
-  "dashboard",
-  "reflection",
-  "posttest",
-  "done",
-  "thanks",
-]
+export const STAGE_ORDER: StageKey[] = ["welcome", "pretest", "intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard", "reflection", "posttest", "thanks"]
 
 export interface StepMeta {
   clock: number
@@ -54,7 +27,8 @@ const t = (h: number, m = 0) => h * 60 + m
 export const STEPS: Record<StageKey, StepMeta> = {
   welcome: { name: "Chào mừng", clock: t(8, 30), title: "Chào mừng" },
   pretest: { name: "Khởi động", clock: t(8, 45), title: "Khởi động: 5 câu hỏi", instruction: "Trả lời theo hiểu biết hiện tại. Nộp rồi thì không mở lại được." },
-  intake: { name: "Intake",
+  intake: {
+    name: "Intake",
     clock: t(9, 0),
     progress: 1,
     title: "[Intake](intake) với [Hiring Manager](hiringManager)",
@@ -66,7 +40,8 @@ export const STEPS: Record<StageKey, StepMeta> = {
       output: "Hồ sơ vị trí với các yêu cầu đã xác nhận.",
     },
   },
-  sourcing: { name: "Sourcing",
+  sourcing: {
+    name: "Sourcing",
     clock: t(10, 30),
     progress: 2,
     title: "[Sourcing](sourcing)",
@@ -78,7 +53,8 @@ export const STEPS: Record<StageKey, StepMeta> = {
       output: "Kế hoạch sourcing và số ứng viên dự kiến.",
     },
   },
-  screening: { name: "Lọc CV",
+  screening: {
+    name: "Lọc CV",
     clock: t(13, 0),
     progress: 3,
     title: "Lọc CV trên [ATS](ats)",
@@ -90,7 +66,8 @@ export const STEPS: Record<StageKey, StepMeta> = {
       output: "Shortlist gửi Hiring Manager, kèm lý do loại.",
     },
   },
-  phone: { name: "Phone screen",
+  phone: {
+    name: "Phone screen",
     clock: t(14, 0),
     progress: 4,
     title: "[Phone screen](phoneScreen)",
@@ -102,7 +79,8 @@ export const STEPS: Record<StageKey, StepMeta> = {
       output: "Ghi chú phone screen và quyết định.",
     },
   },
-  crisis: { name: "Sự cố",
+  crisis: {
+    name: "Sự cố",
     clock: t(15, 45),
     progress: 5,
     title: "Sự cố",
@@ -114,7 +92,8 @@ export const STEPS: Record<StageKey, StepMeta> = {
       output: "Phản hồi cho ứng viên và Hiring Manager.",
     },
   },
-  offer: { name: "Offer",
+  offer: {
+    name: "Offer",
     clock: t(17, 0),
     progress: 6,
     title: "[Offer](offer) và thư từ chối",
@@ -126,7 +105,8 @@ export const STEPS: Record<StageKey, StepMeta> = {
       output: "Email offer, email từ chối, quyết định về dữ liệu.",
     },
   },
-  dashboard: { name: "Tổng kết",
+  dashboard: {
+    name: "Tổng kết",
     clock: t(17, 45),
     progress: 7,
     title: "Báo cáo cuối ngày",
@@ -138,20 +118,14 @@ export const STEPS: Record<StageKey, StepMeta> = {
       output: "Dashboard KPI, năng lực, dòng thời gian quyết định.",
     },
   },
-  reflection: { name: "Suy ngẫm",
-    clock: t(18, 0),
-    title: "Suy ngẫm",
-    instruction: "Viết ngắn điều bạn rút ra và chọn việc cho 30 ngày tới.",
-  },
+  reflection: { name: "Suy ngẫm", clock: t(18, 0), title: "Suy ngẫm", instruction: "Viết ngắn điều bạn rút ra và chọn việc cho 30 ngày tới." },
   posttest: {
     clock: t(18, 10),
-    name: "Bài kiểm tra cuối",
-    enterLabel: "Xem bạn đã hiểu thêm bao nhiêu",
-    title: "Bạn đã hiểu thêm bao nhiêu?",
-    instruction: "Cùng 5 câu như lúc đầu, rồi cho nhóm xin góp ý.",
+    name: "Kiểm tra cuối",
+    title: "Kiểm tra cuối",
+    instruction: "Trả lời lại 5 câu lúc đầu để xem bạn đã hiểu thêm bao nhiêu.",
   },
-  done: { clock: t(18, 15), name: "Kết quả", title: "Kết quả" },
-  thanks: { clock: t(18, 15), name: "Lời cảm ơn", title: "Kết thúc" },
+  thanks: { clock: t(18, 15), name: "Cảm ơn", title: "Cảm ơn" },
 }
 
 /** Labels of the 6 course components — shown on every step. */
@@ -176,7 +150,16 @@ export const REVIEWABLE: StageKey[] = ["intake", "sourcing", "screening", "phone
 export const stageIndex = (s: StageKey) => STAGE_ORDER.indexOf(s)
 
 /** The step after `s` in STAGE_ORDER. */
-export const nextStage = (s: StageKey): StageKey | undefined => STAGE_ORDER[stageIndex(s) + 1]
+export const nextStage = (s: StageKey): StageKey | undefined => {
+  const i = stageIndex(s)
+  return i < 0 ? undefined : STAGE_ORDER[i + 1]
+}
+
+/** Stages saved by older versions that no longer exist ("done" was the separate results screen). */
+export function migrateStage(s: string, finished: boolean): StageKey {
+  if ((STAGE_ORDER as string[]).includes(s)) return s as StageKey
+  return finished || s === "done" ? "thanks" : "posttest"
+}
 
 /** Label of any button that takes the player into step `s`: "Tiếp tục: {name}" unless the step sets its own. */
 export const enterLabel = (s: StageKey) => STEPS[s].enterLabel ?? `Tiếp tục: ${STEPS[s].name}`
@@ -200,6 +183,5 @@ export function forwardFrom(viewed: StageKey, current: StageKey): StageKey {
 export function prevReviewable(s: StageKey): StageKey | undefined {
   const i = REVIEWABLE.indexOf(s)
   if (i > 0) return REVIEWABLE[i - 1]
-  if (s === "posttest" || s === "done") return undefined
   return undefined
 }

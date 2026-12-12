@@ -209,7 +209,7 @@ export function Sourcing() {
                     />
                     <span className="num w-8 text-right text-base font-semibold">{pts}</span>
                   </div>
-                  <div className="num row-start-1 text-right text-[13px] leading-tight sm:row-start-auto" aria-live="polite">
+                  <div className="num col-start-2 row-start-1 text-right text-[13px] leading-tight sm:col-start-auto sm:row-start-auto" aria-live="polite">
                     <span className="block font-semibold">{y.candidates} ứng viên</span>
                     {y.qualified} phù hợp
                   </div>

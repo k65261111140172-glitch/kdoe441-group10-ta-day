@@ -6,6 +6,8 @@
 //   back    = goes back to earlier steps and reloads mid-game, mixed answers
 //   noaudio = runs the game with the audio folders missing: no script errors, generated sound instead
 // Env: URL=... to test the live site, DUMP=dir to save the text of each step.
+//   STATE_OUT=file saves the finished runs on this "device" at the end; STATE_IN=file starts with them,
+//   so two runs (e.g. kb then 390) end up in one admin CSV like two testers on one laptop.
 import { chromium } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
@@ -96,6 +98,14 @@ async function run(mode, w) {
   }
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: w, height: w >= 1440 ? 900 : w < 500 ? 844 : 768 }, reducedMotion: mode === "rm" ? "reduce" : "no-preference", acceptDownloads: true })
+  const seeded = process.env.STATE_IN && fs.existsSync(process.env.STATE_IN) ? JSON.parse(fs.readFileSync(process.env.STATE_IN, "utf8")) : undefined
+  if (seeded)
+    await ctx.addInitScript((items) => {
+      if (sessionStorage.getItem("__seeded")) return
+      for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v)
+      sessionStorage.setItem("__seeded", "1")
+    }, seeded)
+  const earlier = seeded ? Object.values(JSON.parse(seeded["taday.v1.sessions"] ?? "{}")).map((x) => x.testerCode) : []
   const page = await ctx.newPage()
   page.setDefaultTimeout(12000)
   const errors = []
@@ -630,9 +640,22 @@ async function run(mode, w) {
   }
   const r0 = page.locator("#r0")
   if (kb) {
+    await r0.evaluate((e) => (e.__mark = 1))
     await r0.focus()
+    const f0 = await page.evaluate(() => document.activeElement?.id)
     await page.keyboard.type("TA làm nhiều việc hơn mình nghĩ.")
+    const probe = await page.evaluate(() => {
+      const e = document.querySelector("#r0")
+      return { same: e?.__mark === 1, hidden: !!e?.closest("[hidden]"), value: e?.value, n: document.querySelectorAll("#r0").length, hash: location.hash }
+    })
+    if (process.env.PROBE) console.error("PROBE", f0, JSON.stringify(probe))
   } else await r0.fill("TA làm nhiều việc hơn mình nghĩ.")
+  await page.waitForTimeout(300)
+  const typed = await r0.inputValue()
+  if (!typed.startsWith("TA làm")) {
+    issues.push(`reflection: typed answer lost (value "${typed}", focus ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 90))})`)
+    await r0.fill("TA làm nhiều việc hơn mình nghĩ.")
+  }
   if (mode === "back") {
     await page.waitForTimeout(200)
     await page.reload()
@@ -644,33 +667,113 @@ async function run(mode, w) {
     await page.goBack()
     await page.waitForTimeout(300)
   }
+  // the 2 ratings for the team are optional and now live on this step
+  await act(page.locator("[data-feedback]").getByRole("radio", { name: `${s.ratings[0]} trên 5` }).first(), "Space")
+  await act(page.locator("[data-feedback]").getByRole("radio", { name: `${s.ratings[1]} trên 5` }).nth(1), "Space")
   await record("reflection")
-  await next("Xem bạn đã hiểu thêm bao nhiêu")
+  await next("Tiếp tục: Kiểm tra cuối")
 
-  // ---------- final test (one question per screen, then the 2 ratings)
-  await page.getByText("Câu 1/5").waitFor()
+  // ---------- Kiểm tra cuối: the 5 questions on one page
+  await page.locator("[data-final-q]").first().waitFor()
+  check((await page.locator("[data-final-q]").count()) === 5, "final test: not 5 questions on one page")
+  check((await page.locator("main h1").first().innerText()).trim() === "Kiểm tra cuối", "final test: title is not 'Kiểm tra cuối'")
   if (mode !== "noaudio") {
     const playing = (await audio()).musicPlaying
-    check(mode === "mute" ? !playing : playing, `final test: music ${playing ? "playing" : "not playing"} (${JSON.stringify(await audio())})`)
+    check(mode === "mute" ? !playing : playing, `final test: music ${playing ? "playing" : "not playing"}`)
   }
+  const submitBtn = page.locator("[data-submit]")
+  check(await submitBtn.isDisabled(), "final test: Nộp bài enabled before answering")
+  const fa = s.post === "correct" ? CORRECT : s.post
+  const pick = async (q) => {
+    for (const t of fa[q]) await act(page.locator(`[data-final-q=${q}]`).getByRole(q === "q4" ? "checkbox" : "radio", { name: t }).first(), "Space")
+  }
+  for (const q of ["q1", "q2", "q3"]) await pick(q)
+  check((await page.locator("[data-answered]").innerText()).includes("Đã trả lời 3/5"), "final test: progress text is not 'Đã trả lời 3/5'")
+  check(await submitBtn.isDisabled(), "final test: Nộp bài enabled with 2 questions missing")
+  const hint = page.locator("[data-reason-hint]")
+  check((await hint.innerText()).includes("câu 4, 5"), `final test: missing line says "${await hint.innerText()}"`)
+  check((await page.locator('[data-final-q=q1] [aria-checked="true"]').count()) === 1, "final test: q1 not shown as selected")
   await record("posttest")
-  await answerTest(s.post, true)
-  await page.getByText("Góp ý cho nhóm").first().waitFor()
-  await act(page.getByRole("radio", { name: `${s.ratings[0]} trên 5` }).first(), "Space")
-  await act(page.getByRole("radio", { name: `${s.ratings[1]} trên 5` }).nth(1), "Space")
+  await act(hint)
+  await page.waitForTimeout(600)
+  const q4box = await page.locator("#fq4").evaluate((e) => {
+    const r = e.getBoundingClientRect()
+    return { inView: r.top >= 0 && r.top < innerHeight - 120, focus: !!document.activeElement?.closest("#fq4") }
+  })
+  check(q4box.inView, "final test: the missing line did not scroll to question 4")
+  check(q4box.focus, "final test: focus not moved to question 4")
+  for (const q of ["q4", "q5"]) await pick(q)
+  check(!(await submitBtn.isDisabled()), "final test: Nộp bài still disabled with all 5 answered")
+  if (process.env.SHOTS) await shoot("posttest-filled")
   await next("Nộp bài")
-  await page.locator("[data-results]").waitFor()
-  await record("done")
-  await next("Tiếp tục: Lời cảm ơn")
-  await page.locator("[data-home]").waitFor()
+  await page.locator("[data-result=final]").waitFor()
+  await page.waitForFunction(() => scrollY < 5, null, { timeout: 3000 }).catch(() => {})
+  const pre = await page.locator("[data-score-pre]").innerText()
+  const post = await page.locator("[data-score-post]").innerText()
+  check(/^\d+(,\d)?\/5$/.test(pre) && /^\d+(,\d)?\/5$/.test(post), `final test: scores "${pre}" / "${post}"`)
+  if (s.post === "correct") check(post === "5/5", `final test: all-correct plan scored ${post}`)
+  check((await page.locator("[data-changes] li").count()) > 0, "final test: no list of changed questions")
+  check(!(await page.locator("[data-submit]").count()), "final test: Nộp bài still shown after submitting")
+  check(await page.locator("[data-result=final]").evaluate((e) => e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().top < innerHeight / 2), "final test: result not in view after submitting")
+  const savedPost = await page.evaluate(() => {
+    const id = JSON.parse(localStorage.getItem("taday.v1.current"))
+    const x = JSON.parse(localStorage.getItem("taday.v1.sessions"))[id]
+    return !!(x.post && x.finishedAt)
+  })
+  check(savedPost, "final test: answers not saved with finishedAt after Nộp bài")
+  await record("posttest-result")
+  if (kb) await next("Hoàn thành")
+  else {
+    // a double-click on "Hoàn thành" must not also press "Về màn hình chính", which sits in the same spot
+    await page.locator("[data-finish]").dblclick()
+    await page.waitForTimeout(1000)
+  }
+
+  // ---------- thank-you: the true end
+  await page.locator("[data-thanks]").waitFor()
+  check((await hash()) === "#/thank-you", `thank-you: hash is ${await hash()}`)
+  if (mode !== "noaudio") {
+    const playing = (await audio()).musicPlaying
+    check(mode === "mute" ? !playing : playing, `thank-you: music ${playing ? "playing" : "not playing"}`)
+  }
   await record("thanks")
+  await page.reload()
+  const stayed = await page.locator("[data-thanks]").waitFor({ timeout: 6000 }).then(() => true, () => false)
+  check(stayed && (await hash()) === "#/thank-you", `reload on thank-you: left the screen (hash ${await hash()})`)
+  await page.waitForTimeout(1200)
+  check(await page.locator("[data-thanks]").isVisible(), "thank-you: left the screen by itself")
+  const [dl] = await Promise.all([page.waitForEvent("download"), act(page.locator("[data-download]"))])
+  const mine = fs.readFileSync(await dl.path(), "utf8").split(/\r\n/)
+  check(mine.length === 2 && mine[1].startsWith(s.code + ","), "thank-you: Tải kết quả is not a one-row CSV for this tester")
   await act(page.locator("[data-home]"))
   await page.locator("#tester").waitFor()
+  await page.waitForTimeout(1500)
+  check((await page.locator("#tester").isVisible()) && !(await page.getByText("Câu 1/5").isVisible()), "home: a new run started by itself")
   check(!(await page.locator("[data-resume]").isVisible()), "home: finished game offered as 'Chơi tiếp'")
+  check(!(await hash()).includes("thank-you"), `home: hash still ${await hash()}`)
   await record("home")
 
+  // a new run starts only when the next tester presses "Bắt đầu"
+  const finished = await page.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k]) => k !== "taday.v1.current"))))
+  const code2 = await page.locator("#tester").inputValue()
+  check(code2 !== s.code, `home: suggested code ${code2} repeats the last tester`)
+  await act(page.getByRole("checkbox").first(), "Space")
+  await act(page.getByRole("button", { name: "Bắt đầu", exact: true }))
+  await page.getByText("Câu 1/5").waitFor()
+  check((await hash()) === "#/pretest", `new run: hash ${await hash()}`)
+
+  // admin export: every finished run on this device
+  await page.evaluate(() => (location.hash = "#admin"))
+  const [all] = await Promise.all([page.waitForEvent("download"), act(page.getByRole("button", { name: "Xuất tất cả (CSV)" }))])
+  const rows = fs.readFileSync(await all.path(), "utf8").replace(/^\uFEFF/, "").split(/\r\n/).slice(1).map((l) => l.split(","))
+  const doneCodes = rows.filter((r) => r[4] === "yes").map((r) => r[0])
+  check(doneCodes.includes(s.code), `admin CSV: this run (${s.code}) missing, finished rows ${doneCodes.join(" ")}`)
+  for (const c of earlier) check(doneCodes.includes(c), `admin CSV: earlier run ${c} missing`)
+  check(rows.some((r) => r[0] === code2 && r[4] === "no"), "admin CSV: the new run in progress missing")
+  if (process.env.STATE_OUT) fs.writeFileSync(process.env.STATE_OUT, finished)
+
   if (mode === "mute") check(!(await audio()).lastSfx, `mute: a sound effect played (${(await audio()).lastSfx})`)
-  results.push({ mode, w, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(shots.length ? { shots } : {}) })
+  results.push({ mode, w, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
 }
 
@@ -757,3 +860,5 @@ for (const m of modes)
     }
   }
 console.log(JSON.stringify(results, null, 2))
+// a run that failed leaves its browser open; do not hang on it
+process.exit(0)
