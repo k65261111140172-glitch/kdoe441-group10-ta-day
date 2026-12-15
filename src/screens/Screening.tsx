@@ -17,7 +17,7 @@ import { ArrowLeftRight, Eye, GripVertical } from "lucide-react"
 import { DropdownMenu, Switch } from "radix-ui"
 import { useEffect, useMemo, useState } from "react"
 import { CVDocument } from "@/components/CVDocument"
-import { DocFrame, HypoBadge, PersonAvatar, QualityIcon } from "@/components/bits"
+import { DocFrame, HypoBadge, PersonAvatar, QualityIcon, Situation } from "@/components/bits"
 import { Term } from "@/components/glossary"
 import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { playSfx } from "@/lib/sound"
@@ -31,6 +31,7 @@ import { judgeCV } from "@/game/engine"
 import type { ScreenDecision } from "@/game/session"
 import { useGame } from "@/game/store"
 import { cn } from "@/lib/utils"
+import { MeterInfo } from "@/components/meters"
 
 type Col = "new" | "review" | "phone" | "shortlist" | "reject"
 /** `label` is the full name (menus, announcements); `short` is the column header. */
@@ -41,6 +42,8 @@ const COLS: { id: Col; label: string; short: string; icon: string }[] = [
   { id: "shortlist", label: "Shortlist", short: "Shortlist", icon: "⭐" },
   { id: "reject", label: "Loại", short: "Loại", icon: "🚫" },
 ]
+/** "Thiếu IELTS…" -> "thiếu IELTS…" (keeps IELTS, CV and Excel in capitals) */
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
 const colLabel = (c: Col) => COLS.find((x) => x.id === c)!.label
 const colIcon = (c: Col) => COLS.find((x) => x.id === c)!.icon
 
@@ -204,11 +207,12 @@ export function Screening() {
       : "Mở từng CV, so với [must-have](mustHave), rồi kéo sang Shortlist hoặc Loại."
 
   return (
-    <StepShell stage="screening" wide hint={hint} focusTitle={submitted ? "Kết quả" : "Xếp 6 CV"} primary={primary}>
+    <StepShell stage="screening" wide hint={hint} focusTitle={submitted ? "Kết quả" : "Xếp 6 CV"} primary={primary} scored={submitted}>
       {submitted ? (
         <ScreeningFeedback cvs={cvs} dec={decisions} names={names} open={setActive} />
       ) : (
-        <>
+        <div className="contents" data-decision="screening">
+          <Situation>ATS đã chấm 6 CV theo từ khóa. Hiring Manager cần shortlist trước 14:00, CV bị loại phải có lý do.</Situation>
           <Kanban
             board={board}
             setBoard={setBoard}
@@ -228,7 +232,7 @@ export function Screening() {
             <p>Kéo thẻ bằng tay cầm ⠿, hoặc bấm nút ⇄ trên thẻ để chuyển cột. Thẻ ở cột Loại cần lý do.</p>
             <MustList missed={missed} full />
           </Details>
-        </>
+        </div>
       )}
 
       <CvSheet
@@ -422,9 +426,9 @@ function Column({ col, ids, children }: { col: Col; ids: string[]; children: Rea
 
 function MatchBar({ v, className }: { v: number; className?: string }) {
   return (
-    <div role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v} aria-label={`Match ATS ${v}%`} className={cn("match flex-1", className)}>
+    <span role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v} aria-label={`Match ATS ${v}%`} className={cn("match block flex-1", className)}>
       <span style={{ width: `${v}%` }} />
-    </div>
+    </span>
   )
 }
 
@@ -489,12 +493,15 @@ function CardItem({
         </button>
         {!locked && <MoveMenu name={cv.name} col={col} move={move} />}
       </div>
-      <div className="flex items-center gap-2">
-        <MatchBar v={cv.ats} />
-        <span className="num text-[13px] font-bold" aria-hidden>
-          {cv.ats}%
+      <MeterInfo id="ats" label={`Match ATS của ${cv.name}: ${cv.ats}%`} value={`${cv.ats}%`} className="relative z-[1] w-full">
+        <span className="flex items-center gap-2">
+          <span className="text-[12px] font-semibold">ATS</span>
+          <MatchBar v={cv.ats} />
+          <span className="num text-[13px] font-bold" aria-hidden>
+            {cv.ats}%
+          </span>
         </span>
-      </div>
+      </MeterInfo>
       <ul className="flex flex-wrap gap-[3px]" aria-label="Từ khóa ATS tìm thấy">
         {keywordBadges(cv).map(({ k, hit }) => (
           <li key={k} className={cn("badge px-1 text-[12px]", hit ? "badge--ok" : "badge--miss")}>
@@ -573,10 +580,11 @@ function ReasonSelect({
       >
         <SelectValue placeholder="⚠ Chọn lý do">{value ? (short ? REASON_SHORT[value] : full) : undefined}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className="max-w-[min(24rem,calc(100vw-2rem))]" data-decision="reason">
+        <Situation className="mx-2 mt-1 text-[13px]">Ghi lý do loại để gửi Hiring Manager và để trả lời nếu ứng viên hỏi.</Situation>
         {REJECT_REASONS.map((r) => (
           <SelectItem key={r.id} value={r.id} className="whitespace-normal">
-            {r.label}
+            <span data-opt>{r.label}</span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -778,7 +786,7 @@ function ScreeningFeedback({ cvs, dec, names, open }: { cvs: CV[]; dec: Record<s
   const plain = judged.find((x) => x.c.archetype === "plain")!
   const buzz = judged.find((x) => x.c.archetype === "buzzword")!
   const invalidReasons = judged.filter((x) => x.d?.decision === "reject" && x.j.reason && !x.j.reason.valid)
-  const label = (d?: ScreenDecision) => (d?.decision === "shortlist" ? "Shortlist" : `Loại, ${REJECT_REASONS.find((r) => r.id === d?.reason)?.label.toLowerCase() ?? ""}`)
+  const label = (d?: ScreenDecision) => (d?.decision === "shortlist" ? "Shortlist" : `Loại, ${lowerFirst(REJECT_REASONS.find((r) => r.id === d?.reason)?.label ?? "")}`)
   return (
     <FeedbackPanel
       headline={`Đúng ${judged.filter((x) => x.j.decisionOk).length}/6 CV`}

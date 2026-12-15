@@ -20,8 +20,14 @@ const base = process.env.URL ?? "file:///" + path.resolve("dist/index.html").rep
 const url = base + (base.includes("?") ? "&" : "?") + "delay=" + (process.env.DELAY ?? "0.05")
 const [, , modeArg = "all", widthArg = "1366"] = process.argv
 
-/** Not counted as instruction text: documents (.paper, CVs, email previews), the glossary, term cards. */
-const WORD_SKIP = '.sr-only, .paper, [data-paper], [data-glossary], .term-card, article[data-archetype], section[aria-labelledby$="preview-h"]'
+/** Not counted at all: documents (.paper, CVs, email previews, the JD), the glossary, term and meter cards. */
+const DOC_SKIP = '.sr-only, .paper, [data-paper], [data-glossary], .term-card, article[data-archetype], section[aria-labelledby$="preview-h"], [data-card], .doc-frame'
+/** v1.8.2: the 60-word limit is for instruction/story text only, so situation lines and options are skipped too
+ *  (they are counted in `totals`, the words a player reads on the screen: about 150 at most on a decision screen). */
+const WORD_SKIP = DOC_SKIP + ", [data-situation], [data-opt], [data-score-breakdown], [data-grade-cutoffs]"
+
+/** An open modal (sheet or dialog); a meter card is a popover with role=dialog too, so it is left out. */
+const MODAL = "[role=dialog][data-state=open]:not([data-meter-card])"
 
 const PLANS = {
   kb: {
@@ -33,14 +39,14 @@ const PLANS = {
     bool: '("xuất nhập khẩu" OR "import export") AND (IELTS OR "tiếng Anh") AND Excel NOT (senior OR manager)',
     screening: "correct",
     phone: ["behavioural", "skill", "practical"],
-    crisis: ["Gọi ngay cho ứng viên", "Báo ngay cho Hiring Manager"],
-    hm: "Trả lời bằng số liệu",
+    crisis: ["Gọi ngay cho ứng viên", "Báo ngay Hiring Manager"],
+    hm: "Đưa số liệu",
     salarySteps: 4,
-    levers: ["đào tạo nghiệp vụ hải quan", "Lộ trình phát triển"],
+    levers: ["Học nghiệp vụ hải quan", "Review lương và vị trí"],
     probation: 60,
-    rejection: "Cảm ơn, nêu kết quả rõ ràng",
+    rejection: "Cảm ơn ứng viên, nói rõ kết quả",
     data: "Hỏi ý kiến ứng viên",
-    report: ["Fulfillment rate so với", "Time-to-fill / lead time"],
+    report: ["Fulfillment rate:", "Time-to-fill:"],
     ratings: [5, 4],
   },
   rm: {
@@ -55,10 +61,10 @@ const PLANS = {
     crisis: ["Gửi email nhắc ứng viên", "Chờ đến 16:00"],
     hm: "Đồng ý: gửi offer ngay",
     salarySteps: -2,
-    levers: ["Thưởng thêm nếu ứng viên nhận offer"],
+    levers: ["Thưởng thêm một khoản"],
     probation: 90,
-    rejection: "Không gửi gì",
-    data: "Chia sẻ hồ sơ cho công ty đối tác",
+    rejection: "Không gửi thư",
+    data: "Gửi hồ sơ cho công ty đối tác",
     report: ["Số lượt xem tin", "Tổng số CV nhận được"],
     ratings: [2, 1],
   },
@@ -71,14 +77,14 @@ const PLANS = {
     bool: '("xuất nhập khẩu" OR logistics) AND IELTS',
     screening: "mixed",
     phone: ["motivation", "behavioural", "leading"],
-    crisis: ["Đề xuất phỏng vấn online", "Báo ngay cho Hiring Manager"],
+    crisis: ["Nhắn ứng viên chuyển sang phỏng vấn online", "Báo ngay Hiring Manager"],
     hm: "Hỏi lại: chị cần người",
     salarySteps: 0,
-    levers: ["hybrid"],
+    levers: ["Làm việc tại nhà"],
     probation: 30,
-    rejection: "Mẫu chung",
-    data: "Xóa toàn bộ dữ liệu",
-    report: ["Fulfillment rate so với", "Số giờ bạn làm thêm"],
+    rejection: "Gửi thư mẫu chung",
+    data: "Xóa hồ sơ khi đợt",
+    report: ["Fulfillment rate:", "Số giờ bạn làm thêm"],
     ratings: [4, 3],
   },
 }
@@ -87,10 +93,11 @@ PLANS.mute = { ...PLANS.kb, code: "T04" }
 PLANS.noaudio = { ...PLANS.back, code: "T05" }
 
 const CORRECT = { q1: ["Sàng lọc CV và tìm nguồn"], q2: ["Fulfillment rate so với kế hoạch headcount"], q3: ["Ứng viên C"], q4: ["làm việc với trưởng", "phải xóa dữ liệu"], q5: ["ATS chấm điểm"] }
-const REASON = { english: "Thiếu IELTS", excel: "Thiếu Excel", start: "Không thể nhận việc", gap: "khoảng trống", ats: "Điểm ATS thấp" }
+const REASON = { english: "Thiếu IELTS", excel: "Thiếu Excel", start: "Không nhận việc được", gap: "khoảng trống", ats: "Điểm match ATS thấp" }
 const MISS = { buzzword: "english", senior: "start", lowEnglish: "english" }
 
 const results = []
+const APP_VERSION = fs.readFileSync(path.resolve("src/config.js"), "utf8").match(/APP_VERSION = "([^"]+)"/)[1]
 const ENDPOINT = "https://script.google.com/macros/s/"
 const PAYLOAD_KEYS = "sessionId testerCode appVersion startedAt finishedAt durationMin pre post preAnswers postAnswers usefulness intention comment device".split(" ")
 
@@ -126,6 +133,50 @@ async function run(mode, w) {
     if (process.env.SHEET === "live") await route.continue()
     else await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' })
   })
+  // v1.8.2 (d): add up every score delta the player is shown (kept in sessionStorage across reloads), note its length,
+  // whether it was animated in, and whether it ever overlaps the LÀM TIẾP block or the primary button
+  await ctx.addInitScript(() => {
+    const KEY = "__deltas"
+    const load = () => JSON.parse(sessionStorage.getItem(KEY) ?? '{"sum":0,"n":0,"kpi":0,"long":[],"animated":0,"cover":[],"texts":[]}')
+    const seen = new WeakSet()
+    const scan = () => {
+      for (const el of document.querySelectorAll("[data-score-delta],[data-kpi-delta]")) {
+        if (seen.has(el)) continue
+        seen.add(el)
+        const s = load()
+        const text = (el.textContent ?? "").trim()
+        const words = text.split(/\s+/).filter((x) => /\p{L}/u.test(x)).length
+        if (el.hasAttribute("data-score-delta")) {
+          s.sum += Number(el.getAttribute("data-points"))
+          s.n++
+        } else s.kpi++
+        if (s.texts.length < 40) s.texts.push(text)
+        if (words > 12) s.long.push(text)
+        if (Number(getComputedStyle(el.closest("ul") ?? el).opacity) < 0.99) s.animated++
+        // it must push the page instead of floating over it: in normal flow inside the sticky header, and the primary
+        // button (when on screen below the header) is still what a click at its centre hits
+        const flow = []
+        for (let e = el; e && e !== document.body; e = e.parentElement) flow.push(getComputedStyle(e).position)
+        const inHeader = !!el.closest("header")
+        if (!inHeader || flow.some((p) => p === "fixed" || p === "absolute")) s.cover.push(`${text.slice(0, 40)}: floats (${flow.join(",")})`)
+        setTimeout(() => {
+          const head = document.querySelector("header")?.getBoundingClientRect()
+          for (const f of document.querySelectorAll(".btn-sys")) {
+            const q = f.getBoundingClientRect()
+            const x = q.left + q.width / 2, y = q.top + q.height / 2
+            if (!q.width || !head || y <= head.bottom || y >= innerHeight) continue
+            if (document.elementFromPoint(x, y)?.closest("[data-delta-strip]")) {
+              const t = load()
+              t.cover.push(`${text.slice(0, 40)} over the main button`)
+              sessionStorage.setItem(KEY, JSON.stringify(t))
+            }
+          }
+        }, 260)
+        sessionStorage.setItem(KEY, JSON.stringify(s))
+      }
+    }
+    new MutationObserver(scan).observe(document, { childList: true, subtree: true })
+  })
   const page = await ctx.newPage()
   page.setDefaultTimeout(12000)
   const errors = []
@@ -133,6 +184,10 @@ async function run(mode, w) {
   const issues = []
   const shots = []
   const words = {}
+  const totals = {}
+  const optWords = new Map()
+  const metersTried = new Set()
+  const introsSeen = []
   const axe = []
   if (process.env.WORDS) process.on("exit", () => fs.writeFileSync(process.env.WORDS, JSON.stringify(words, null, 2)))
   page.on("pageerror", (e) => errors.push(String(e)))
@@ -171,6 +226,79 @@ async function run(mode, w) {
   const hash = () => page.evaluate(() => location.hash)
   const clock = () => page.locator("[data-clock]").first().getAttribute("data-clock")
   const inReview = () => page.getByText("Đang xem lại, lựa chọn đã lưu").isVisible().catch(() => false)
+  /** v1.8.2: the first time a meter appears its card opens by itself; "Đã hiểu ✓" closes it for good. */
+  const dismissIntros = async (where, { terms = true } = {}) => {
+    // the card sits in the LÀM TIẾP block, or inside the dialog when one is open (the page behind is inert)
+    const scope = (await page.locator(MODAL).count()) ? MODAL + " " : ""
+    for (let k = 0; k < 8; k++) {
+      if (!(await page.locator(`${scope}[data-meter-ok]:visible`).count())) {
+        // one card at a time: a term card that is still open holds the meter intro back, so close it like a player would
+        if (!terms || !(await page.locator(`${scope}[data-term-ok]:visible`).count())) break
+        await act(page.locator(`${scope}[data-term-ok]:visible`).first())
+        await page.waitForTimeout(400)
+        continue
+      }
+      const key = await page.locator(`${scope}[data-meter-intro]`).first().getAttribute("data-term-card")
+      check(!introsSeen.includes(key), `${where}: meter intro ${key} shown again`)
+      introsSeen.push(key)
+      await act(page.locator(`${scope}[data-meter-ok]:visible`).first())
+      await page.locator(`${scope}[data-meter-intro="${key.replace("meter-", "")}"]`).waitFor({ state: "detached", timeout: 2000 }).catch(() => {})
+      await page.waitForTimeout(150)
+    }
+  }
+  /** v1.8.2 (c): a meter's card opens on mouse hover and on keyboard focus. */
+  const tryMeter = async (id, where) => {
+    const scope = (await page.locator(MODAL).count()) ? MODAL + " " : ""
+    const btn = page.locator(`${scope}[data-meter="${id}"]:visible`).first()
+    const card = page.locator(`[data-meter-card="${id}"]`)
+    const opens = () => card.first().waitFor({ state: "visible", timeout: 2000 }).then(() => true, () => false)
+    const close = async () => {
+      if (await card.count()) await page.keyboard.press("Escape")
+      await card.first().waitFor({ state: "detached", timeout: 2000 }).catch(() => {})
+    }
+    await btn.scrollIntoViewIfNeeded()
+    if (!kb) {
+      await btn.hover()
+      check(await opens(), `${where}: meter ${id} card did not open on hover`)
+      await page.mouse.move(2, (await page.evaluate(() => innerHeight)) - 2)
+      await page.waitForTimeout(350)
+      await close()
+    }
+    await page.keyboard.press("Shift")
+    await btn.focus()
+    const byKey = await opens()
+    check(byKey, `${where}: meter ${id} card did not open on keyboard focus`)
+    if (byKey) {
+      const text = await card.first().innerText()
+      check(/Tăng/.test(text) && /Đạt/.test(text), `${where}: meter ${id} card has no Tăng/Đạt lines`)
+    }
+    await close()
+    await page.evaluate(() => document.activeElement?.blur())
+  }
+  /** v1.8.2 (a)(b)(c) on whatever is on screen now. */
+  const checkDecisions = async (where, { meters = true } = {}) => {
+    const d = await page.evaluate(() => {
+      const n = (s) => (s ?? "").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length
+      const vis = (el) => (el.getClientRects().length || el.firstElementChild?.getClientRects().length) && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden]")
+      return {
+        opts: [...document.querySelectorAll("[data-opt]")].filter(vis).map((e) => ({ t: e.innerText.trim().replace(/\s+/g, " "), n: n(e.innerText) })),
+        decisions: [...document.querySelectorAll("[data-decision]")].filter(vis).map((e) => ({ id: e.getAttribute("data-decision"), sit: !!e.querySelector("[data-situation]") })),
+        meters: [...document.querySelectorAll("[data-meter]")].filter((e) => e.getClientRects().length && (!document.querySelector("[role=dialog][data-state=open]:not([data-meter-card])") || e.closest("[role=dialog]:not([data-meter-card])"))).map((e) => ({ id: e.getAttribute("data-meter"), label: /\p{L}/u.test(e.innerText) })),
+      }
+    })
+    for (const o of d.opts) {
+      optWords.set(o.t, o.n)
+      check(o.n >= 6, `${where}: option under 6 words: "${o.t}"`)
+    }
+    for (const x of d.decisions) check(x.sit, `${where}: decision ${x.id || "(block)"} has no situation line`)
+    for (const m of meters ? d.meters : []) {
+      check(m.label, `${where}: meter ${m.id} has no visible label`)
+      if (!metersTried.has(m.id)) {
+        metersTried.add(m.id)
+        await tryMeter(m.id, where)
+      }
+    }
+  }
   const record = async (label) => {
     // let smooth scrolling settle so measurements and screenshots match what the player sees
     await page.waitForFunction(() => new Promise((ok) => { const y = scrollY; setTimeout(() => ok(scrollY === y), 120) }), null, { timeout: 3000 }).catch(() => {})
@@ -184,6 +312,16 @@ async function run(mode, w) {
       for (const el of main.querySelectorAll(skip)) if (!el.parentElement?.closest(skip) && el.getClientRects().length) total -= n(el.innerText)
       return total
     }, WORD_SKIP)
+    totals[label] = await page.evaluate((skip) => {
+      const n = (s) => (s ?? "").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length
+      const main = document.querySelector("main")
+      let total = n(main?.innerText)
+      for (const el of main?.querySelectorAll(skip) ?? []) if (!el.parentElement?.closest(skip) && el.getClientRects().length) total -= n(el.innerText)
+      return total
+    }, DOC_SKIP)
+    // the tests keep their v1.6 text; the call transcript can run over when the candidate answers at length (v1.8 note)
+    check(words[label] <= 60 || ["welcome", "home", "pretest", "posttest", "thanks", "phone-call"].includes(label), `${label}: ${words[label]} instruction words (max 60)`)
+    await checkDecisions(label)
     if (process.env.DUMP) {
       fs.mkdirSync(process.env.DUMP, { recursive: true })
       fs.writeFileSync(path.join(process.env.DUMP, `${label}.txt`), t)
@@ -239,6 +377,7 @@ async function run(mode, w) {
     }
     await page.evaluate((y) => window.scrollTo(0, y), y0)
     if (process.env.SHOTS) await shoot(label)
+    await dismissIntros(label)
   }
   /** Screenshot + layout checks for the review board (SHOTS=dir). */
   const shoot = async (label) => {
@@ -365,6 +504,13 @@ async function run(mode, w) {
 
   // ---------- intake
   await page.locator("[data-question]").first().waitFor()
+  // v1.8.2: the score meter's card opens by itself first (non-modal); the term card waits until it is closed
+  const intro = await page.locator('[data-meter-intro][data-term-card="meter-score"]').waitFor({ timeout: 5000 }).then(() => true, () => false)
+  check(intro, "intake: the score meter card did not open by itself")
+  check(await page.locator("[data-step-score]").isVisible(), "intake: no step score chip")
+  if (process.env.SHOTS) await shoot("intake-meter-intro")
+  await dismissIntros("intake", { terms: false })
+  await checkDecisions("intake-task")
   // v1.8 term cards: a fresh game shows exactly one auto card; "Đã hiểu" collects it (+1 on the HUD)
   await page.locator(".term-card").first().waitFor({ timeout: 5000 }).catch(() => {})
   check((await page.locator(".term-card").count()) === 1, `intake: ${await page.locator(".term-card").count()} term cards (want 1)`)
@@ -446,6 +592,8 @@ async function run(mode, w) {
     for (let k = 0; k < s.alloc[i]; k++) await page.keyboard.press("ArrowRight")
   }
   if (process.env.SHOTS) await shoot("sourcing-budget")
+  await checkDecisions("sourcing-channels")
+  await dismissIntros("sourcing-channels")
   await act(page.locator("[data-part-next]"))
   const box = page.locator("[data-boolean]")
   if (kb) {
@@ -466,6 +614,7 @@ async function run(mode, w) {
     check((await page.locator("[data-boolean]").inputValue()) === s.bool, "reload mid-sourcing lost the Boolean string")
   }
   if (process.env.SHOTS) await shoot("sourcing-task")
+  await checkDecisions("sourcing-boolean")
   await act(page.locator("[data-submit]"))
   await page.getByRole("button", { name: "Tiếp tục: Lọc CV" }).waitFor()
   if (mode === "back") {
@@ -546,6 +695,11 @@ async function run(mode, w) {
     } else await moveVia(page, act, a, to)
     if (reason) {
       await act(page.locator(`[data-card="${a}"] [data-reason]`))
+      if (!optWords.has("__reasons")) {
+        await page.getByRole("option").first().waitFor()
+        await checkDecisions("screening-reason", { meters: false })
+        optWords.set("__reasons", 0)
+      }
       await act(page.getByRole("option", { name: reason }).first())
     }
   }
@@ -585,10 +739,18 @@ async function run(mode, w) {
     check(ap.ducks >= 1 && ap.musicVolume <= 0.06, `phone: music not ducked during the call (${JSON.stringify(ap)})`)
   }
   if (process.env.SHOTS) await shoot("phone-task")
+  await checkDecisions("phone-task")
+  await dismissIntros("phone-task")
   for (const [i, q] of s.phone.entries()) {
     await page.waitForFunction((id) => !document.querySelector(`[data-phone-q="${id}"]`)?.disabled, q, { timeout: 15000 })
     await act(page.locator(`[data-phone-q="${q}"]`))
     await page.locator(`[data-feedback="${q}"]`).waitFor({ timeout: 15000 })
+    if (i === 0) {
+      // the 3 call meters appear after the first answer
+      await page.locator('[data-meter="callCx"]').waitFor({ timeout: 5000 }).catch(() => {})
+      await checkDecisions("phone-meters")
+      await dismissIntros("phone-meters")
+    }
     if (q === "personal") check((await page.locator('[data-feedback="personal"]').innerText()).length < 120, "personal question reason longer than one line")
     if (mode === "back" && i === 0) {
       await page.waitForTimeout(300)
@@ -611,6 +773,8 @@ async function run(mode, w) {
   await page.waitForFunction(() => { const b = document.querySelector("[data-part-next]"); return b && !b.disabled }, null, { timeout: 15000 })
   await record("phone-call")
   await act(page.locator("[data-part-next]"))
+  await page.getByRole("radiogroup", { name: "Bước tiếp theo với ứng viên" }).waitFor()
+  await checkDecisions("phone-decision")
   await act(page.getByRole("radiogroup", { name: "Bước tiếp theo với ứng viên" }).getByRole("radio").nth(mode === "kb" ? 0 : 1), "Space")
   await act(page.locator("[data-submit]"))
   await page.getByRole("button", { name: "Tiếp tục: Sự cố" }).waitFor()
@@ -622,6 +786,8 @@ async function run(mode, w) {
   await dlg.waitFor()
   check(await dlg.locator("[data-crisis-timer]").isVisible(), "crisis: timer missing")
   if (process.env.SHOTS) await shoot("crisis-task")
+  await checkDecisions("crisis-task")
+  await dismissIntros("crisis-task")
   if (mode === "kb") await act(dlg.locator("[data-extend]"))
   if (mode === "back") {
     await page.reload()
@@ -631,6 +797,8 @@ async function run(mode, w) {
   }
   for (const a of s.crisis) await act(dlg.getByRole("checkbox", { name: a }), "Space")
   await act(dlg.locator("[data-crisis-next]"))
+  await dlg.getByRole("radio", { name: s.hm }).waitFor()
+  await checkDecisions("crisis-reply")
   await act(dlg.getByRole("radio", { name: s.hm }), "Space")
   await act(dlg.locator("[data-crisis-submit]"))
   await page.getByRole("button", { name: "Tiếp tục: Offer" }).waitFor()
@@ -674,10 +842,28 @@ async function run(mode, w) {
   // ---------- dashboard
   await page.locator("[data-submit]").waitFor()
   if (process.env.SHOTS) await shoot("dashboard-task")
+  await checkDecisions("dashboard-task")
   for (const m of s.report) await act(page.getByRole("checkbox", { name: m }), "Space")
   await act(page.locator("[data-submit]"))
   await page.locator("[data-headline]").waitFor()
+  // v1.8.2 (d): every score change was shown as a delta, and the shown deltas add up to the bar
+  await page.waitForTimeout(600)
+  const deltas = await page.evaluate(() => JSON.parse(sessionStorage.getItem("__deltas") ?? "{}"))
+  const bar = Number(await page.locator("[data-xp]").first().getAttribute("data-xp"))
+  const shownTotal = Number(await page.locator("[data-breakdown-total]").first().getAttribute("data-breakdown-total").catch(() => "NaN"))
+  check(deltas.sum === bar, `deltas: shown deltas add up to ${deltas.sum}, the bar says ${bar}`)
+  check(Number.isNaN(shownTotal) || shownTotal === bar, `dashboard: breakdown total ${shownTotal} is not the bar value ${bar}`)
+  check(!deltas.long?.length, `deltas over 12 words: ${deltas.long?.join(" | ")}`)
+  check(!deltas.cover?.length, `deltas covered the focus block or button: ${deltas.cover?.join(" | ")}`)
+  if (mode === "rm") check(deltas.n > 0 && deltas.animated === 0, `reduced motion: ${deltas.animated} of ${deltas.n + deltas.kpi} deltas animated in`)
+  // phones (< 768 px) show the KPI numbers as labelled text inside the step menu, not as meters
+  const kpiMeters = w >= 768 ? ["pipeline", "leadTime", ...(w >= 1280 ? ["shortlisted", "cx"] : [])] : []
+  for (const k of ["score", ...(kpiMeters.length ? ["kpi"] : []), "ats", "call", "timer"]) check(introsSeen.includes(`meter-${k}`), `meter intro ${k} never opened (seen: ${introsSeen.join(", ")})`)
+  for (const m of ["score", "step", ...kpiMeters, "ats", "callCx", "callInfo", "callTime", "timer"]) check(metersTried.has(m), `meter ${m} never checked`)
   check((await page.locator("main [data-kpi]").count()) === 4, "dashboard: not 4 KPI cards")
+  // the score deltas push the page down for ~3 s; measure the settled layout
+  await page.locator("[data-delta-strip] li").first().waitFor({ state: "detached", timeout: 6000 }).catch(() => {})
+  check((await page.locator("[data-step-score]").first().getAttribute("data-step-score")) !== "", "dashboard: step chip still shows the maximum after the result")
   const headTop = await page.locator("main [data-kpi]").first().evaluate((e) => e.getBoundingClientRect().bottom)
   check(headTop <= (await page.evaluate(() => window.innerHeight)) / 2, "dashboard: result and KPIs not in the top half")
   const cards = page.locator("[data-timeline]")
@@ -870,7 +1056,7 @@ async function run(mode, w) {
     check(typeof row.comment === "string" && row.comment.length <= 300 && row.comment.startsWith("Hay"), `sheet: comment (${row.comment.length} chars)`)
     check(row.device === (w < 768 ? "mobile" : "desktop"), `sheet: device ${row.device} at ${w}px`)
     check(typeof row.durationMin === "number" && Math.abs(row.durationMin * 10 - Math.round(row.durationMin * 10)) < 1e-9, `sheet: durationMin ${row.durationMin}`)
-    check(row.appVersion === "1.6d" && row.testerCode === s.code, `sheet: appVersion ${row.appVersion}, code ${row.testerCode}`)
+    check(row.appVersion === APP_VERSION && row.testerCode === s.code, `sheet: appVersion ${row.appVersion}, code ${row.testerCode}`)
     check(!/@|\d{9,}/.test(row.comment) && !/name|email|phone/i.test(Object.keys(row).join(" ")), "sheet: something personal in the row")
     check(new Date(row.finishedAt) > new Date(row.startedAt), "sheet: finishedAt not after startedAt")
   }
@@ -926,7 +1112,7 @@ async function run(mode, w) {
   if (process.env.STATE_OUT) fs.writeFileSync(process.env.STATE_OUT, finished)
 
   if (mode === "mute") check(!(await audio()).lastSfx, `mute: a sound effect played (${(await audio()).lastSfx})`)
-  results.push({ mode, w, code: s.code, posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(process.env.AXE === "1" ? { axe } : {}), ...(shots.length ? { shots } : {}) })
+  results.push({ mode, w, code: s.code, posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totals, totalWords: Object.values(words).reduce((a, b) => a + b, 0), deltaCheck: { ...(await page.evaluate(() => JSON.parse(sessionStorage.getItem("__deltas") ?? "{}")).catch(() => ({}))), texts: undefined }, introsSeen, metersTried: [...metersTried], shortOptions: [...optWords].filter(([t, n]) => t !== "__reasons" && n < 8).map(([t, n]) => `${n}: ${t}`), optionWords: [...optWords.values()].filter((n) => n).sort((a, b) => a - b), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(process.env.AXE === "1" ? { axe } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
 }
 

@@ -21,11 +21,11 @@ const table = (name) => {
 }
 const DATA = table("DATA_SENTENCE")
 const LEVER = table("LEVER_SENTENCE")
-const DATA_RADIO = { consent: /Hỏi rồi mới giữ/, delete: /Xóa khi kết thúc/, keep: /Lưu mãi/, share: /Gửi đối tác/ }
+const DATA_RADIO = { consent: /Hỏi ý kiến ứng viên/, delete: /Xóa hồ sơ khi đợt/, keep: /Lưu hồ sơ vô thời hạn/, share: /Gửi hồ sơ cho công ty đối tác/ }
 const CHIP = { consent: "Hỏi rồi mới giữ", delete: "Xóa khi kết thúc", keep: "Lưu mãi", share: "Gửi đối tác" }
 const TEMPLATES = [
-  { radio: /Thư tử tế/, has: "cảm ơn bạn đã dành thời gian cho Lumora" },
-  { radio: /Mẫu chung/, has: "rất tiếc hồ sơ của bạn chưa phù hợp" },
+  { radio: /Cảm ơn ứng viên/, has: "cảm ơn bạn đã dành thời gian cho Lumora" },
+  { radio: /Gửi thư mẫu chung/, has: "rất tiếc hồ sơ của bạn chưa phù hợp" },
 ]
 if (Object.keys(DATA).length !== 4 || Object.keys(LEVER).length !== 4) throw new Error(`could not read sentences: ${Object.keys(DATA)} / ${Object.keys(LEVER)}`)
 

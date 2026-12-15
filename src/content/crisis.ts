@@ -13,7 +13,8 @@ export const CANCEL_PICK = 2
 export const CANCEL_ACTIONS: Option[] = [
   {
     id: "call",
-    label: "Gọi ngay cho ứng viên: hỏi thăm, giữ thái độ thân thiện, đề xuất 2 khung giờ mới",
+    note: "gọi ngay, đề xuất lịch mới",
+    label: "Gọi ngay cho ứng viên, hỏi thăm và đề xuất 2 khung giờ phỏng vấn mới",
     why: "Gọi điện thể hiện tôn trọng và có lịch mới nhanh nhất.",
     quality: "good",
     comp: { coordination: 2, branding: 2 },
@@ -21,21 +22,24 @@ export const CANCEL_ACTIONS: Option[] = [
   },
   {
     id: "notify",
-    label: "Báo ngay cho Hiring Manager và người phỏng vấn, xin lỗi và đề xuất lịch thay thế",
+    note: "báo ngay Hiring Manager và người phỏng vấn",
+    label: "Báo ngay Hiring Manager và 2 người phỏng vấn, xin lỗi, đề xuất lịch thay thế",
     why: "Báo sớm giúp người phỏng vấn không chờ vô ích.",
     quality: "good",
     comp: { coordination: 2, hmPartner: 2, comms: 1 },
   },
   {
     id: "online",
-    label: "Đề xuất phỏng vấn online lúc 19:00 tối nay",
+    note: "đề xuất phỏng vấn online tối nay",
+    label: "Nhắn ứng viên chuyển sang phỏng vấn online lúc 19:00 tối nay cho kịp tiến độ",
     why: "Linh hoạt, nhưng chưa hỏi mọi người có tiện không.",
     quality: "ok",
     comp: { coordination: 1 },
   },
   {
     id: "scold",
-    label: "Gửi email nhắc ứng viên về tính chuyên nghiệp và việc hủy muộn",
+    note: "trách ứng viên vì hủy muộn",
+    label: "Gửi email nhắc ứng viên rằng hủy lịch sát giờ là thiếu chuyên nghiệp",
     why: "Trách móc làm xấu trải nghiệm ứng viên.",
     quality: "bad",
     comp: { branding: -2 },
@@ -43,7 +47,8 @@ export const CANCEL_ACTIONS: Option[] = [
   },
   {
     id: "remove",
-    label: "Xóa ứng viên khỏi pipeline ngay lập tức",
+    note: "xóa ứng viên khỏi pipeline quá vội",
+    label: "Xóa ứng viên khỏi pipeline ngay, vì hủy sát giờ cho thấy không nghiêm túc",
     why: "Quá vội: ứng viên đã báo và có lý do.",
     quality: "bad",
     comp: { workforce: -1 },
@@ -51,7 +56,8 @@ export const CANCEL_ACTIONS: Option[] = [
   },
   {
     id: "wait",
-    label: "Chờ đến 16:00 xem ứng viên có đến không, chưa báo ai",
+    note: "chờ đến 16:00, không báo ai",
+    label: "Chờ đến 16:00 xem ứng viên có đến không, tạm thời chưa báo cho ai",
     why: "Người phỏng vấn chờ vô ích, Hiring Manager mất niềm tin.",
     quality: "bad",
     comp: { hmPartner: -1 },
@@ -67,8 +73,8 @@ export const HM_PUSH = [
 export const HM_REPLIES: Option[] = [
   {
     id: "data",
-    label:
-      "Trả lời bằng số liệu: lead time thường 15 đến 20 ngày cho vị trí staff, đề xuất fast-track phỏng vấn trong 48 giờ, gộp 2 vòng",
+    note: "trả lời bằng số liệu, đề xuất fast-track",
+    label: "Đưa số liệu: vị trí staff thường mất 15 đến 20 ngày; đề xuất gộp 2 vòng trong 48 giờ",
     why: "Dữ liệu đặt kỳ vọng thực tế, kèm giải pháp nhanh mà không bỏ tiêu chí.",
     quality: "good",
     comp: { analytics: 3, hmPartner: 3, workforce: 2, comms: 2 },
@@ -76,6 +82,7 @@ export const HM_REPLIES: Option[] = [
   },
   {
     id: "clarify",
+    note: "hỏi lại hạn và tiêu chí linh hoạt",
     label: "Hỏi lại: chị cần người trước ngày nào, và tiêu chí nào có thể linh hoạt?",
     why: "Làm rõ ưu tiên là tốt, nhưng còn thiếu số liệu.",
     quality: "ok",
@@ -84,6 +91,7 @@ export const HM_REPLIES: Option[] = [
   },
   {
     id: "rush",
+    note: "offer ngay, bỏ vòng phỏng vấn",
     label: "Đồng ý: gửi offer ngay cho người có điểm ATS cao nhất, bỏ vòng phỏng vấn",
     why: "Rủi ro: CV điểm ATS cao nhất chưa đạt must-have.",
     quality: "bad",
@@ -92,7 +100,8 @@ export const HM_REPLIES: Option[] = [
   },
   {
     id: "refuse",
-    label: "Trả lời thẳng: quy trình là quy trình, em không làm nhanh hơn được",
+    note: "từ chối cứng nhắc, không hỗ trợ",
+    label: "Trả lời thẳng: quy trình đã quy định, em không thể làm nhanh hơn được ạ",
     why: "Đúng nguyên tắc nhưng cứng nhắc, Hiring Manager thấy TA không hỗ trợ.",
     quality: "bad",
     comp: { hmPartner: -1 },

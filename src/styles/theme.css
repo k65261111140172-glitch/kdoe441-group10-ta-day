@@ -605,3 +605,42 @@ mark.claim {
 .sys-enter {
   animation: pop-in 0.25s ease-out both;
 }
+
+/* ---------- v1.8.2 meters ---------- */
+/* the score-change row under the HUD pushes the page down; no scroll anchoring, so nothing slides under the header */
+html,
+body {
+  overflow-anchor: none;
+}
+.meter-btn {
+  display: block;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  text-align: left;
+  cursor: help;
+}
+.meter-btn:hover {
+  background: var(--bg-hover);
+}
+.meter-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.xpbar__tick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+/* the situation line above a decision's options */
+.situation {
+  margin: 0 0 0.5rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--tangerine);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}

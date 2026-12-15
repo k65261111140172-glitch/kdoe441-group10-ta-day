@@ -1,7 +1,7 @@
 import { nextLabel } from "@/content/steps"
 import { Search } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { HypoBadge } from "@/components/bits"
+import { HypoBadge, Situation } from "@/components/bits"
 import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Slider } from "@/components/ui/slider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -152,19 +152,23 @@ export function Sourcing() {
   return (
     <StepShell stage="sourcing" primary={primary} hint={hint} parts={PARTS} part={shown} onOpenPart={(i) => setPart(i)}>
       {shown === 0 && (
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start">
-          <ul className="space-y-2" aria-label="Kênh tuyển dụng">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start" data-decision="channels">
+          <Situation className="md:col-span-2">Bạn có {BUDGET_POINTS} điểm ngân sách cho 5 kênh và cần ít nhất 12 hồ sơ đạt must-have.</Situation>
+          <ul className="space-y-3" aria-label="Kênh tuyển dụng">
             {CHANNELS.map((c) => {
               const pts = alloc[c.id] ?? 0
               const y = channelYield(pts, c.perPoint, c.quality)
               const ui = CHANNEL_UI[c.id] ?? { icon: "•", short: c.name }
               return (
-                <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_2rem_3.5rem] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_2rem_3.5rem]">
-                  <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold" title={c.name}>
+                <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_2rem_3.5rem] items-center gap-x-3 gap-y-1">
+                  <span className="col-span-3 flex min-w-0 items-start gap-2" data-opt>
                     <span aria-hidden className="text-xl leading-none">
                       {ui.icon}
                     </span>
-                    <span className="truncate">{ui.short}</span>
+                    <span className="min-w-0">
+                      <span className="text-[15px] font-semibold">{c.name}</span>
+                      <span className="block text-[13px] leading-snug">{c.blurb}</span>
+                    </span>
                   </span>
                   <Slider
                     value={[pts]}
@@ -174,7 +178,6 @@ export function Sourcing() {
                     disabled={submitted}
                     onValueChange={([v]) => setPoints(c.id, v, c.maxPoints)}
                     aria-label={`Điểm cho ${c.name}`}
-                    className="order-last col-span-3 sm:order-none sm:col-span-1"
                     data-channel={c.id}
                   />
                   <span className="num text-right text-base font-bold">{pts}</span>
@@ -191,11 +194,11 @@ export function Sourcing() {
             <HypoBadge className="mt-2">Giả định</HypoBadge>
           </div>
           <Details className="md:col-span-2">
-            <p>1 điểm bằng khoảng 30 phút làm việc hoặc một khoản phí đăng tin. Cột ✓ là số ứng viên phù hợp.</p>
+            <p>1 điểm bằng khoảng 30 phút làm việc hoặc một khoản phí đăng tin. Cột ✓ là số ứng viên phù hợp. Càng thêm điểm cho một kênh, mỗi điểm càng mang về ít hồ sơ hơn.</p>
             <ul className="space-y-1">
               {CHANNELS.map((c) => (
                 <li key={c.id}>
-                  <b>{c.name}:</b> {c.blurb} Tốc độ {c.speed.toLowerCase()}.
+                  <b>{c.name}:</b> {c.tip} Tốc độ {c.speed.toLowerCase()}.
                 </li>
               ))}
             </ul>
@@ -204,7 +207,8 @@ export function Sourcing() {
       )}
 
       {shown === 1 && (
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start" data-decision="boolean">
+          <Situation className="md:col-span-2">Kho thử có {PROFILES.length} hồ sơ. Chuỗi cần đủ hẹp để chỉ còn người đúng vị trí.</Situation>
           <div className="min-w-0">
             <label htmlFor="bool-input" className="sr-only">
               Chuỗi Boolean

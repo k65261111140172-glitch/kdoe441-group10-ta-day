@@ -8,9 +8,10 @@ import type { FactKey } from "@/content/facts"
 import { useGame } from "@/game/store"
 import { Button } from "@/components/ui/button"
 import { RichText, TermCardSlot, plain } from "@/components/glossary"
+import { MeterInfo } from "@/components/meters"
 import { MascotBadge } from "@/components/SystemToast"
 import { gotoStage } from "@/lib/nav"
-import { xpInfo } from "@/lib/xp"
+import { pts, xpInfo } from "@/lib/xp"
 import { cn } from "@/lib/utils"
 import { FactChip, QualityIcon } from "./bits"
 
@@ -40,6 +41,7 @@ export function StepShell({
   part = 0,
   focusTitle,
   onOpenPart,
+  scored,
 }: {
   stage: StageKey
   children: ReactNode
@@ -70,6 +72,8 @@ export function StepShell({
   focusTitle?: ReactNode
   /** lets the player reopen a done part ("✓ Xong, xem lại") */
   onOpenPart?: (index: number) => void
+  /** the step's result is on screen (steps without `parts`): the chip shows "Đạt x/max" */
+  scored?: boolean
 }) {
   const meta = STEPS[stage]
   const { session, review } = useGame()
@@ -114,7 +118,7 @@ export function StepShell({
           </div>
         )}
 
-        <MissionHeader stage={stage} step={parts && !allDone ? { n: part + 1, of: parts.length } : undefined} />
+        <MissionHeader stage={stage} step={parts && !allDone ? { n: part + 1, of: parts.length } : undefined} scored={allDone || scored} />
 
         {bare ? (
           <div className="mt-4">
@@ -149,14 +153,14 @@ export function StepShell({
   )
 }
 
-/** One-line mission header: mascot badge, "NV-02 Tìm ứng viên", "Bước 2 trên 3", "+120 XP", and "ℹ Chi tiết" (the brief). */
-export function MissionHeader({ stage, step }: { stage: StageKey; step?: { n: number; of: number } }) {
+/** One-line mission header: mascot badge, "NV-02 Tìm ứng viên", "Bước 2 trên 3", "⭐ Tối đa 110" (then "Đạt 90/110"), and "ℹ Chi tiết" (the brief). */
+export function MissionHeader({ stage, step, scored }: { stage: StageKey; step?: { n: number; of: number }; scored?: boolean }) {
   const meta = STEPS[stage]
   const mission = MISSIONS[stage]
   const { session, cvs } = useGame()
   const [open, setOpen] = useState(false)
   const xp = useMemo(() => (session && mission ? xpInfo(session, stage, cvs) : undefined), [session, stage, cvs, mission])
-  const done = !!session?.stepTimes?.[stage]
+  const done = !!session?.stepTimes?.[stage] || !!scored
   return (
     <section className="sys-window" aria-label="Nhiệm vụ hiện tại">
       <div className="sys-window__header">
@@ -171,9 +175,11 @@ export function MissionHeader({ stage, step }: { stage: StageKey; step?: { n: nu
             </span>
           )}
           {xp && xp.stepMax > 0 && (
-            <span className="chip chip--xp" title="XP của nhiệm vụ này">
-              ⭐ +{done ? xp.stepEarned : xp.stepMax} XP
-            </span>
+            <MeterInfo id="step" label={done ? `Điểm bước này: ${pts(xp.stepEarned)} trên ${xp.stepMax}` : `Bước này tối đa ${xp.stepMax} điểm`} value={done ? `${pts(xp.stepEarned)}/${xp.stepMax}` : undefined}>
+              <span className="chip chip--xp whitespace-nowrap" data-step-score={done ? xp.stepEarned : ""}>
+                ⭐ {done ? `Đạt ${pts(xp.stepEarned)}/${xp.stepMax}` : `Tối đa ${xp.stepMax}`}
+              </span>
+            </MeterInfo>
           )}
           {meta.brief && (
             <button

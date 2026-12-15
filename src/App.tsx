@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import { GlossaryProvider } from "@/components/glossary"
 import { InboxProvider, Interruptions } from "@/components/inbox"
 import { Toaster } from "@/components/ui/sonner"
+import { ScoreHistorySheet } from "@/components/meters"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TopBar } from "@/components/TopBar"
 import type { StageKey } from "@/content/steps"
@@ -11,7 +12,7 @@ import { GameProvider, ReviewScope, useGame } from "@/game/store"
 import { hashStage, resolveView, stageHash, useHash } from "@/lib/nav"
 import { setMusicStage } from "@/lib/sound"
 
-import { AboutPage, AdminPage, ChangelogPage, GuidePage } from "@/pages/Pages"
+import { AboutPage, AdminPage, ChangelogPage, GuidePage, ScoringPage } from "@/pages/Pages"
 import { Crisis } from "@/screens/Crisis"
 import { Dashboard } from "@/screens/Dashboard"
 import { Thanks } from "@/screens/Done"
@@ -53,7 +54,7 @@ function screenFor(stage: StageKey) {
   }
 }
 
-const PAGES = ["guide", "changelog", "about", "credits", "admin"]
+const PAGES = ["guide", "scoring", "changelog", "about", "credits", "admin"]
 const pageOf = (hash: string) => {
   const h = hash.replace(/^#\/?/, "").toLowerCase()
   return PAGES.includes(h) ? h : undefined
@@ -125,6 +126,9 @@ function Footer() {
         <a href="#guide" className="hover:text-foreground hover:underline">
           Hướng dẫn
         </a>
+        <a href="#scoring" className="hover:text-foreground hover:underline">
+          Cách tính điểm
+        </a>
         <a href="#changelog" className="hover:text-foreground hover:underline">
           Change log
         </a>
@@ -165,6 +169,7 @@ function Router() {
       <TopBar />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {page === "guide" && <GuidePage />}
+        {page === "scoring" && <ScoringPage />}
         {page === "changelog" && <ChangelogPage />}
         {(page === "about" || page === "credits") && <AboutPage />}
         {page === "admin" && <AdminPage />}
@@ -185,6 +190,7 @@ export default function App() {
             <InboxProvider>
               <Router />
               <Toaster position="top-right" offset={72} visibleToasts={1} />
+              <ScoreHistorySheet />
             </InboxProvider>
           </GlossaryProvider>
         </TooltipProvider>

@@ -33,39 +33,43 @@ export const LEVER_SENTENCE: Record<string, string> = {
 export const LEVERS: Lever[] = [
   {
     id: "training",
-    label: "Chương trình đào tạo nghiệp vụ hải quan trong 3 tháng đầu",
+    label: "Học nghiệp vụ hải quan trong 3 tháng đầu, có người kèm cặp",
     value: 0.35,
     quality: "good",
     why: "Đúng điều ứng viên nói là quan tâm nhất: học nghiệp vụ.",
   },
   {
     id: "path",
-    label: "Lộ trình phát triển: review lương và vị trí sau 6 tháng, có tiêu chí rõ ràng",
+    label: "Review lương và vị trí sau 6 tháng theo tiêu chí ghi rõ",
     value: 0.35,
     quality: "good",
     why: "Đúng mong muốn có lộ trình rõ ràng, bù được khoảng chênh lương.",
   },
   {
     id: "hybrid",
-    label: "Làm hybrid 1 ngày/tuần",
+    label: "Làm việc tại nhà 1 ngày mỗi tuần, linh hoạt chọn ngày",
     value: 0.15,
     quality: "ok",
     why: "Có giá trị, nhưng không phải điều ứng viên ưu tiên.",
   },
   {
     id: "pressure",
-    label: "Thưởng thêm nếu ứng viên nhận offer trong vòng 2 giờ",
+    label: "Thưởng thêm một khoản nếu ứng viên xác nhận offer trong 2 giờ",
     value: -0.4,
     quality: "bad",
     why: "Gây áp lực, ứng viên dễ từ chối hoặc nghỉ sớm.",
   },
 ]
 
+/** `option` is the sentence on the choice (v1.8.2); `label` stays the short name used elsewhere. */
 export const PROBATION_OPTIONS = [
-  { days: 30, label: "30 ngày", legal: true },
-  { days: 60, label: "60 ngày", legal: true },
-  { days: 90, label: "90 ngày", legal: false },
+  { days: 30, label: "30 ngày", option: "Thử việc 30 ngày, đủ để làm quen quy trình chứng từ cơ bản", legal: true },
+  { days: 60, label: "60 ngày", option: "Thử việc 60 ngày để đánh giá cả kỹ năng Excel và chứng từ", legal: true },
+  { days: 90, label: "90 ngày", option: "Thử việc 90 ngày để có đủ một quý quan sát trước khi ký", legal: false },
 ]
+
+/** v1.8.2 the over-band checkbox, as a full sentence */
+export const OVER_BAND_OPTION = "Trả đúng 16,5 triệu ứng viên muốn, vượt khung, phải xin duyệt thêm"
 
 /** threshold for the candidate to accept (salary part + levers) */
 export const ACCEPT_THRESHOLD = 1.2
@@ -74,7 +78,8 @@ export const ACCEPT_THRESHOLD = 1.2
 export const REJECTION_TEMPLATES: (Option & { body: string; sign: string })[] = [
   {
     id: "respectful",
-    label: "Cảm ơn, nêu kết quả rõ ràng, một góp ý cụ thể",
+    note: "thư từ chối tử tế, có lý do",
+    label: "Cảm ơn ứng viên, nói rõ kết quả, kèm một góp ý cụ thể",
     body:
       "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn.",
     sign: "Chúc bạn thành công.",
@@ -85,7 +90,8 @@ export const REJECTION_TEMPLATES: (Option & { body: string; sign: string })[] = 
   },
   {
     id: "generic",
-    label: "Mẫu chung: “Rất tiếc, hồ sơ của bạn chưa phù hợp.”",
+    note: "thư mẫu chung, lịch sự nhưng lạnh",
+    label: "Gửi thư mẫu chung: “Rất tiếc, hồ sơ của bạn chưa phù hợp.”",
     body: "Chào bạn, rất tiếc hồ sơ của bạn chưa phù hợp với vị trí lần này.",
     sign: "Trân trọng.",
     why: "Lịch sự nhưng lạnh: không cảm ơn, không nói lý do.",
@@ -94,7 +100,8 @@ export const REJECTION_TEMPLATES: (Option & { body: string; sign: string })[] = 
   },
   {
     id: "ghost",
-    label: "Không gửi gì, ứng viên tự hiểu",
+    note: "không gửi thư, ứng viên bị bỏ rơi",
+    label: "Không gửi thư; ứng viên không nghe tin gì sẽ tự hiểu là trượt",
     body: "",
     sign: "",
     why: "Ghosting làm hại thương hiệu nhà tuyển dụng.",
@@ -107,28 +114,32 @@ export const REJECTION_TEMPLATES: (Option & { body: string; sign: string })[] = 
 export const DATA_OPTIONS: Option[] = [
   {
     id: "consent",
-    label: "Hỏi ý kiến ứng viên: đồng ý thì giữ trong talent pool, không đồng ý thì xóa dữ liệu",
+    note: "hỏi đồng ý trước khi lưu hồ sơ",
+    label: "Hỏi ý kiến ứng viên: đồng ý thì giữ trong talent pool, không thì xóa",
     why: "Đúng luật và vẫn giữ được ứng viên tốt cho sau này.",
     quality: "good",
     comp: { law: 3 },
   },
   {
     id: "delete",
-    label: "Xóa toàn bộ dữ liệu ngay khi kết thúc tuyển dụng",
+    note: "xóa hồ sơ khi kết thúc tuyển dụng",
+    label: "Xóa hồ sơ khi đợt tuyển dụng kết thúc, không giữ lại bản nào",
     why: "Đúng luật, nhưng bỏ lỡ cơ hội xin đồng ý để giữ một ứng viên tốt.",
     quality: "ok",
     comp: { law: 2 },
   },
   {
     id: "keep",
-    label: "Lưu hồ sơ vô thời hạn trên drive chung để dùng sau",
+    note: "lưu hồ sơ vô thời hạn khi chưa đồng ý",
+    label: "Lưu hồ sơ vô thời hạn trên drive chung để dùng lại cho các đợt tuyển sau",
     why: "Sai: phải xóa dữ liệu trừ khi ứng viên đồng ý.",
     quality: "bad",
     comp: { law: -1 },
   },
   {
     id: "share",
-    label: "Chia sẻ hồ sơ cho công ty đối tác đang cần người",
+    note: "chia sẻ hồ sơ khi chưa được đồng ý",
+    label: "Gửi hồ sơ cho công ty đối tác đang cần tuyển vị trí tương tự",
     why: "Vi phạm: chia sẻ dữ liệu khi chưa được đồng ý.",
     quality: "bad",
     comp: { law: -2, branding: -1 },
@@ -162,10 +173,10 @@ export function rejectionLetter(templateId: string, dataId: string): string[] | 
 export const REPORT_PICK = 2
 
 export const REPORT_METRICS: Option[] = [
-  { id: "fulfillment", label: "Fulfillment rate so với kế hoạch headcount", why: "KPI chính của TA.", quality: "good", comp: { analytics: 2, workforce: 1 } },
-  { id: "ttf", label: "Time-to-fill / lead time so với mục tiêu 15 đến 20 ngày", why: "Cho biết tốc độ tuyển so với mục tiêu.", quality: "good", comp: { analytics: 2 } },
-  { id: "conversion", label: "Tỷ lệ chuyển đổi giữa các vòng (stage conversion)", why: "Cho biết phễu bị “tắc” ở đâu.", quality: "ok", comp: { analytics: 1 } },
-  { id: "views", label: "Số lượt xem tin tuyển dụng", why: "Chỉ số cho đẹp, không cho biết đã tuyển được ai.", quality: "bad", comp: {} },
-  { id: "cvs", label: "Tổng số CV nhận được", why: "Nhiều CV chưa chắc tốt, có thể chỉ thêm việc sàng lọc.", quality: "bad", comp: {} },
-  { id: "overtime", label: "Số giờ bạn làm thêm hôm nay", why: "Không phải KPI tuyển dụng.", quality: "bad", comp: {} },
+  { id: "fulfillment", note: "báo cáo fulfillment rate", label: "Fulfillment rate: số vị trí đã tuyển được so với kế hoạch headcount tháng này", why: "KPI chính của TA.", quality: "good", comp: { analytics: 2, workforce: 1 } },
+  { id: "ttf", note: "báo cáo time-to-fill so với mục tiêu", label: "Time-to-fill: số ngày tuyển xong một vị trí so với mục tiêu 15 đến 20 ngày", why: "Cho biết tốc độ tuyển so với mục tiêu.", quality: "good", comp: { analytics: 2 } },
+  { id: "conversion", note: "báo cáo tỷ lệ chuyển đổi giữa các vòng", label: "Stage conversion: tỷ lệ ứng viên đi tiếp qua từng vòng, từ CV đến offer", why: "Cho biết phễu bị “tắc” ở đâu.", quality: "ok", comp: { analytics: 1 } },
+  { id: "views", label: "Số lượt xem tin tuyển dụng trên tất cả các kênh trong tuần qua", why: "Chỉ số cho đẹp, không cho biết đã tuyển được ai.", quality: "bad", comp: {} },
+  { id: "cvs", label: "Tổng số CV nhận được từ tất cả các kênh kể từ đầu tháng", why: "Nhiều CV chưa chắc tốt, có thể chỉ thêm việc sàng lọc.", quality: "bad", comp: {} },
+  { id: "overtime", label: "Số giờ bạn làm thêm hôm nay để kịp gửi shortlist và offer", why: "Không phải KPI tuyển dụng.", quality: "bad", comp: {} },
 ]

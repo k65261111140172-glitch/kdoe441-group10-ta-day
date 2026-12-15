@@ -41,6 +41,8 @@ export interface Session {
   formSent?: boolean
   /** glossary terms introduced (callout shown) and opened in the glossary */
   terms?: { introduced: string[]; opened: string[] }
+  /** v1.8.2 meter intro cards already shown (this device only, never in the results payload) */
+  meters?: string[]
   /** scripted interruptions already shown as toasts */
   interrupts?: string[]
 }

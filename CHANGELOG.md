@@ -1,5 +1,29 @@
 # Change log
 
+## v1.8.2: lựa chọn có ngữ cảnh, cách tính điểm rõ ràng, 2026-12-16
+
+### 1. Lựa chọn quá ngắn, không đủ ngữ cảnh
+- **Vấn đề:** Sau khi rút chữ ở v1.8, nhiều lựa chọn chỉ còn 1 đến 4 chữ ("Hybrid", "Lưu mãi", "Hỏi lại", nút thử việc chỉ ghi "30"). Người chơi không biết mình đang chọn gì nếu không mở "Chi tiết", và lựa chọn đúng dễ đoán vì nó thường dài hơn.
+- **Thay đổi:** Mỗi quyết định có một dòng tình huống (tối đa 20 chữ, viền cam bên trái) ngay trên các lựa chọn. Mỗi lựa chọn là một câu 8 đến 20 chữ, có sẵn con số cần biết (hạn 30 ngày, khung 12 đến 15 triệu, 48 giờ…). Kênh sourcing ghi tên kênh và một dòng số liệu: số hồ sơ mỗi điểm, tỷ lệ đạt. Thẻ câu hỏi intake và phone screen hiện chính câu hỏi thay vì tên loại câu. Độ dài các lựa chọn trong cùng một quyết định gần bằng nhau; lựa chọn đúng không còn là câu dài nhất (kiểm tra ở Intake, Sự cố, lý do loại CV, xử lý dữ liệu). Nhãn, nút, chip và tên bước vẫn 1 đến 4 chữ.
+- **Lý do:** Lựa chọn phải tự đứng được: đọc là hiểu hậu quả, không cần mở thêm gì, và không đoán được đáp án qua độ dài.
+
+Giới hạn 60 chữ nay chỉ áp dụng cho chữ hướng dẫn và lời kể. Dòng tình huống, lựa chọn, thẻ thuật ngữ và thẻ thước đo không tính vào 60 chữ, nhưng cả màn quyết định nên dưới khoảng 150 chữ.
+
+| | v1.8.1 | v1.8.2 |
+|---|---|---|
+| Lựa chọn dưới 6 chữ | 50 | 0 |
+| Số chữ của một lựa chọn | 0 đến 7 | 10 đến 19 |
+| Quyết định có dòng tình huống | 0/15 | 15/15 |
+
+Số chữ trên màn quyết định (1366×768, chữ hướng dẫn / cả màn gồm tình huống và lựa chọn, không tính CV, thư, JD): Intake 44/154, Sourcing 42/142, Lọc CV 37/56, Phone screen 40/153, Offer soạn thư 45/182, Báo cáo 26/130. Offer vượt 150 vì một màn có 3 quyết định (lương, ưu đãi, thử việc).
+
+### 2. Không biết điểm tính thế nào
+- **Vấn đề:** Thanh điểm trên cùng không có tên, không có số; người chơi không biết vì sao điểm tăng hay giảm, và hạng S/A/B/C dựa vào đâu.
+- **Thay đổi:** Mọi luật chấm điểm được viết lại bằng tiếng Việt dễ hiểu trong [docs/SCORING.md](docs/SCORING.md), đọc được ngay trong game ở trang "Cách tính điểm". Thanh trên cùng có tên "⭐ Điểm năng lực", con số (ví dụ 120/1030) và vạch mốc hạng B. Mọi thước đo (điểm, điểm bước, Pipeline, Shortlist, CX, Lead time, ATS, 3 thanh cuộc gọi, đồng hồ sự cố) đều có tên; rê chuột, chạm hoặc Tab vào là mở thẻ giải thích: đo gì, tăng giảm bao nhiêu, thế nào là "Đạt". Lần đầu một thước đo xuất hiện, thẻ của nó tự mở một lần trong khung LÀM TIẾP ("Đã hiểu ✓"). Mỗi lần điểm đổi, một dòng ngắn hiện dưới thanh khoảng 3 giây, ví dụ "+50 Điểm năng lực: hỏi hạn nhận việc, lộ yêu cầu 30 ngày"; mọi dòng nằm trong "Lịch sử điểm" và cộng lại đúng bằng số trên thanh. Màn chào có thẻ "Cách tính điểm" 3 dòng. Báo cáo cuối ngày có điểm từng bước (09:00 đến 17:45) trên tối đa, 2 quyết định mất nhiều điểm nhất, và các mốc S ≥85%, A ≥70%, B ≥50% cạnh hạng.
+- **Lý do:** Người chơi học được nghề khi thấy ngay mỗi quyết định được bao nhiêu điểm và vì sao.
+
+Không đổi: luật chấm điểm, mã lựa chọn, đáp án đúng, câu hỏi trước và sau, dữ liệu gửi về Sheet. Số trên thanh bây giờ có thể âm (trước đây thanh dừng ở 0) để luôn khớp với tổng Lịch sử điểm; hạng vẫn tính như cũ. Kiểm tra tự động mới (tests/playthrough.mjs): không lựa chọn nào dưới 6 chữ, quyết định nào cũng có dòng tình huống, thước đo nào cũng có tên và mở thẻ bằng chuột lẫn bàn phím, tổng các dòng điểm đã hiện bằng số cuối trên thanh.
+
 ## v1.8.1: thư từ chối khớp với lựa chọn dữ liệu, 2026-12-15
 
 - **Vấn đề:** thư từ chối ghi "hồ sơ sẽ được lưu lại" dù người chơi chọn xóa dữ liệu. Dòng "Dữ liệu ứng viên: …" còn nằm trong thân thư như một phần của email.

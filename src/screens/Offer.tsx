@@ -1,14 +1,14 @@
 import { nextLabel } from "@/content/steps"
 import { Loader2, Send } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
-import { DocFrame, OptionCard } from "@/components/bits"
+import { DocFrame, OptionCard, Situation } from "@/components/bits"
 import { DialogueLine, TypingIndicator } from "@/components/Chat"
 import { Term } from "@/components/glossary"
 import { FeedbackPanel, NextButton, StepShell } from "@/components/StepShell"
 import { systemToast } from "@/components/SystemToast"
 import { Slider } from "@/components/ui/slider"
 import { BAND, ROLE } from "@/content/company"
-import { CANDIDATE_ASK, CANDIDATE_EMAIL, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, PROBATION_OPTIONS, REJECTION_TEMPLATES, rejectionLetter } from "@/content/offer"
+import { CANDIDATE_ASK, CANDIDATE_EMAIL, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, OVER_BAND_OPTION, PROBATION_OPTIONS, REJECTION_TEMPLATES, rejectionLetter } from "@/content/offer"
 import { offerCandidates, offerScore } from "@/game/engine"
 import { useGame } from "@/game/store"
 import { playSent, playSfx, startTyping } from "@/lib/sound"
@@ -229,18 +229,15 @@ export function Offer() {
       {shown === 0 && (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
           <ol className="space-y-3" aria-label="Các khối của offer">
-            <ComposerBlock icon="💰" title="Lương" ok>
+            <ComposerBlock icon="💰" title="Lương" ok situation={<>Ứng viên muốn {vn(CANDIDATE_ASK)} triệu, có offer khác {vn(COMPETING_OFFER)}; khung lương tối đa {vn(BAND.max)} triệu.</>}>
               <SalaryStrip salary={salary} overBand={overBand} locked={offerLocked} onChange={setSalary} />
               <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm font-semibold">
                 <input type="checkbox" checked={overBand} disabled={offerLocked} onChange={(e) => setOverBand(e.target.checked)} className="mt-0.5 size-4 accent-tangerine" data-overband />
-                <span>
-                  Vượt band: <span className="num">{vn(CANDIDATE_ASK)}</span>
-                  <span className="sr-only"> triệu, phải xin duyệt</span>
-                </span>
+                <span data-opt>{OVER_BAND_OPTION}</span>
               </label>
             </ComposerBlock>
 
-            <ComposerBlock icon="🎁" title={`${LEVER_PICK} ưu đãi`} ok={levers.length > 0}>
+            <ComposerBlock icon="🎁" title={`${LEVER_PICK} ưu đãi`} ok={levers.length > 0} situation="Ứng viên quan tâm nhất: được học nghiệp vụ và có lộ trình rõ.">
               <div className="grid gap-2 sm:grid-cols-2">
                 {LEVERS.map((l) => {
                   const ui = LEVER_UI[l.id] ?? { icon: "•", short: l.label }
@@ -253,10 +250,9 @@ export function Offer() {
                       onToggle={() => toggleLever(l.id)}
                       className="py-2"
                     >
-                      <span className="text-sm font-semibold" title={l.label}>
-                        <span aria-hidden>{ui.icon}</span> {ui.short}
+                      <span className="text-sm font-semibold" data-opt>
+                        <span aria-hidden>{ui.icon}</span> {l.label}
                       </span>
-                      <span className="sr-only">: {l.label}</span>
                     </OptionCard>
                   )
                 })}
@@ -271,8 +267,9 @@ export function Offer() {
                 </>
               }
               ok={probation > 0}
+              situation="Offer phải ghi rõ số ngày thử việc trước khi ký chính thức."
             >
-              <div className="flex gap-2" role="radiogroup" aria-label="Thời gian thử việc">
+              <div className="grid gap-2" role="radiogroup" aria-label="Thời gian thử việc">
                 {PROBATION_OPTIONS.map((p) => (
                   <button
                     key={p.days}
@@ -282,13 +279,12 @@ export function Offer() {
                     disabled={offerLocked}
                     onClick={() => setProbation(p.days)}
                     className={cn(
-                      "num h-10 flex-1 rounded-[10px] border-2 border-soft-line bg-card font-display text-[15px] font-bold transition-colors enabled:hover:border-ink enabled:hover:bg-hover disabled:cursor-default",
+                      "rounded-[10px] border-2 border-soft-line bg-card px-3 py-2 text-left text-sm font-semibold leading-snug transition-colors enabled:hover:border-ink enabled:hover:bg-hover disabled:cursor-default",
                       probation === p.days && "border-ink bg-selected shadow-sticker-sm enabled:hover:bg-selected",
                     )}
-                    aria-label={p.label}
                     data-probation={p.days}
                   >
-                    {p.days}
+                    <span data-opt>{p.option}</span>
                   </button>
                 ))}
               </div>
@@ -353,15 +349,15 @@ export function Offer() {
               <legend className="mb-1.5 font-display font-extrabold">
                 <Tick ok={!!rejection} /> Thư
               </legend>
-              <div className="grid gap-2" role="radiogroup" aria-label="Nội dung thư">
+              <div className="grid gap-2" role="radiogroup" aria-label="Nội dung thư" data-decision="rejection">
+                <Situation className="text-[14px]">{rej.name} đạt yêu cầu nhưng công ty chỉ tuyển một người. Bạn gửi thư nào?</Situation>
                 {REJECTION_TEMPLATES.map((t) => {
                   const ui = REJ_UI[t.id] ?? { icon: "•", short: t.label }
                   return (
                     <OptionCard key={t.id} selected={rejection === t.id} disabled={submitted || !!review} onToggle={() => setRejection(t.id)} className="py-2">
-                      <span className="text-sm font-semibold">
-                        <span aria-hidden>{ui.icon}</span> {ui.short}
+                      <span className="text-sm font-semibold" data-opt>
+                        <span aria-hidden>{ui.icon}</span> {t.label}
                       </span>
-                      <span className="sr-only">: {t.label}</span>
                     </OptionCard>
                   )
                 })}
@@ -371,15 +367,15 @@ export function Offer() {
               <legend className="mb-1.5 font-display font-extrabold">
                 <Tick ok={!!data} /> Dữ liệu
               </legend>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Dữ liệu của ứng viên không trúng tuyển">
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Dữ liệu của ứng viên không trúng tuyển" data-decision="data">
+                <Situation className="text-[14px] sm:col-span-2">Hồ sơ có CV, email, số điện thoại của ứng viên. Đợt tuyển kết thúc, bạn xử lý thế nào?</Situation>
                 {DATA_OPTIONS.map((d) => {
                   const ui = DATA_UI[d.id] ?? { icon: "•", short: d.label }
                   return (
                     <OptionCard key={d.id} selected={data === d.id} disabled={submitted || !!review} onToggle={() => setData(d.id)} className="py-2">
-                      <span className="text-sm font-semibold" title={d.label}>
-                        <span aria-hidden>{ui.icon}</span> {ui.short}
+                      <span className="text-sm font-semibold" data-opt>
+                        <span aria-hidden>{ui.icon}</span> {d.label}
                       </span>
-                      <span className="sr-only">: {d.label}</span>
                     </OptionCard>
                   )
                 })}
@@ -489,14 +485,15 @@ function Tick({ ok }: { ok: boolean }) {
 }
 
 /** One block of the offer: icon, title and its tick. */
-function ComposerBlock({ icon, title, ok, children }: { icon: string; title: ReactNode; ok: boolean; children: ReactNode }) {
+function ComposerBlock({ icon, title, ok, situation, children }: { icon: string; title: ReactNode; ok: boolean; situation: ReactNode; children: ReactNode }) {
   return (
-    <li className="rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2.5" data-block>
+    <li className="rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2.5" data-block data-decision>
       <h3 className="mb-2 flex items-center gap-1.5 text-[1rem]">
         <Tick ok={ok} />
         <span aria-hidden>{icon}</span>
         {title}
       </h3>
+      <Situation className="text-[14px]">{situation}</Situation>
       {children}
     </li>
   )

@@ -1,6 +1,7 @@
-import { ArrowLeft, BookOpen, Download, History, Info, Send, Trash2 } from "lucide-react"
+import { ArrowLeft, BookOpen, Calculator, Download, History, Info, Send, Trash2 } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 import changelog from "../../CHANGELOG.md?raw"
+import scoring from "../../docs/SCORING.md?raw"
 import guideImg from "@/assets/illustrations/undraw_real-time-collaboration_bchs.svg"
 import emptyImg from "@/assets/illustrations/undraw_empty-mailbox_ef0e.svg"
 import { Button } from "@/components/ui/button"
@@ -16,9 +17,10 @@ import { cn } from "@/lib/utils"
 
 export const LIVE_URL = "https://k65261111140172-glitch.github.io/kdoe441-group10-ta-day/"
 
-function PageShell({ active, children }: { active: "guide" | "changelog" | "about"; children: ReactNode }) {
+function PageShell({ active, children }: { active: "guide" | "scoring" | "changelog" | "about"; children: ReactNode }) {
   const tabs = [
     { id: "guide", label: "Hướng dẫn", icon: <BookOpen className="size-4" aria-hidden /> },
+    { id: "scoring", label: "Cách tính điểm", icon: <Calculator className="size-4" aria-hidden /> },
     { id: "changelog", label: "Change log", icon: <History className="size-4" aria-hidden /> },
     { id: "about", label: "Ghi công", icon: <Info className="size-4" aria-hidden /> },
   ] as const
@@ -108,6 +110,14 @@ function Item({ t, children }: { t: string; children: ReactNode }) {
       <dt className="text-sm font-medium">{t}</dt>
       <dd className="mt-1">{children}</dd>
     </div>
+  )
+}
+
+export function ScoringPage() {
+  return (
+    <PageShell active="scoring">
+      <Markdown src={scoring} />
+    </PageShell>
   )
 }
 
@@ -209,9 +219,21 @@ function Markdown({ src }: { src: string }) {
   return <>{out}</>
 }
 
+/** Links: docs/SCORING.md opens the in-game "Cách tính điểm" page; other links must be https or #page. */
+function linkOf(md: string) {
+  const m = md.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
+  if (!m) return undefined
+  const href = /SCORING\.md$/.test(m[2]) ? "#scoring" : /^(https:\/\/|#)/.test(m[2]) ? m[2] : undefined
+  return href ? { text: m[1], href } : undefined
+}
+
 function inline(s: string) {
-  return s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((p, i) =>
-    p.startsWith("`") ? (
+  return s.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/).map((p, i) =>
+    linkOf(p) ? (
+      <a key={i} href={linkOf(p)!.href} className="font-medium text-link hover:underline">
+        {linkOf(p)!.text}
+      </a>
+    ) : p.startsWith("`") ? (
       <code key={i} className="rounded bg-muted px-1 text-sm">
         {p.slice(1, -1)}
       </code>

@@ -3,7 +3,7 @@ import { X } from "lucide-react"
 import { motion } from "motion/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
-import { OptionCard, QualityIcon } from "@/components/bits"
+import { OptionCard, QualityIcon, Situation } from "@/components/bits"
 import { DialogueLine, TypingIndicator, bubbleMotion, typeOut } from "@/components/Chat"
 import { Details, FeedbackPanel, FocusBlock, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,11 @@ import { reducedMotion, useSettings } from "@/lib/settings"
 import { playNotify, playSfx } from "@/lib/sound"
 import { scaled } from "@/lib/timing"
 import { cn } from "@/lib/utils"
+import { MeterInfo, MeterIntroSlot } from "@/components/meters"
 
 const PARTS = ["Hủy lịch", "Hiring Manager giục"]
 
-/** Short card labels (the full option text is the card's accessible name and sits behind ℹ Chi tiết). */
+/** Short labels for the result rows after submitting (v1.8.2: the option cards show the full sentence). */
 const SHORT: Record<string, string> = {
   call: "Gọi ngay ứng viên",
   notify: "Báo Hiring Manager",
@@ -152,7 +153,12 @@ export function Crisis() {
     <div className="flex flex-col gap-3 rounded-[12px] sm:flex-row sm:items-start border-2 border-ink bg-pink p-3" data-crisis-alert>
       {timerOn && (
         <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:gap-1">
-          <Ring left={left} limit={limit} />
+          <MeterInfo id="timer" label={`Thời gian còn lại: ${Math.floor(left / 60)} phút ${left % 60} giây`} className="shrink-0">
+            <span className="flex flex-col items-center gap-0.5">
+              <Ring left={left} limit={limit} />
+              <span className="text-[12px] font-semibold">Còn lại</span>
+            </span>
+          </MeterInfo>
           {limit === CRISIS_SECONDS && !timedOut && (
             <button type="button" onClick={extend} className="btn-ghost h-8 px-2 text-sm font-bold" aria-label="Cần thêm thời gian" title="Cần thêm thời gian" data-extend>
               <span aria-hidden>＋⏱</span>
@@ -175,18 +181,13 @@ export function Crisis() {
     </div>
   )
 
-  const fullLabels = (opts: Option[]) => (
-    <ul className="list-disc space-y-1 pl-5">
-      {opts.map((o) => (
-        <li key={o.id}>{noDash(o.label)}</li>
-      ))}
-    </ul>
-  )
-
   const dialogBody =
     part === 1 ? (
       <div className="space-y-3">
         {alert(<DialogueLine person={{ ...cand, name: "Gia Hân" }} text={CANCEL_MESSAGE.slice(CANCEL_MESSAGE.indexOf(". ") + 2)} />)}
+        <MeterIntroSlot />
+        <div data-decision="crisisActions">
+        <Situation>Ứng viên vòng 2 của vị trí khác hủy buổi 16:00; hai người phỏng vấn đã đặt phòng. Chọn 2 việc.</Situation>
         <div className="grid gap-2 md:grid-cols-2" data-next-action={actions.length < CANCEL_PICK && !review ? "" : undefined}>
           {CANCEL_ACTIONS.map((a) => (
             <OptionCard
@@ -196,19 +197,18 @@ export function Crisis() {
               disabled={!actions.includes(a.id) && actions.length >= CANCEL_PICK}
               onToggle={() => toggle(a.id)}
             >
-              <span aria-hidden className="font-semibold">
-                {SHORT[a.id] ?? a.label}
+              <span className="font-semibold" data-opt>
+                {noDash(a.label)}
               </span>
-              <span className="sr-only">{noDash(a.label)}</span>
             </OptionCard>
           ))}
+        </div>
         </div>
         <Details>
           <p>
             <b>{cand.name}:</b> “{CANCEL_MESSAGE}”
           </p>
           <p>{CANCEL_CONTEXT}</p>
-          {fullLabels(CANCEL_ACTIONS)}
         </Details>
       </div>
     ) : (
@@ -234,24 +234,31 @@ export function Crisis() {
           className="grid gap-2"
           role="radiogroup"
           aria-label="Trả lời Hiring Manager"
+          data-decision="crisisReply"
           data-next-action={!reply && pushShown === HM_PUSH.length && !review ? "" : undefined}
         >
+          <Situation>Chị Chi Lan giục lấy người điểm ATS cao nhất để tuần sau có người. Bạn trả lời sao?</Situation>
           {HM_REPLIES.map((r) => (
             <OptionCard key={r.id} selected={reply === r.id} onToggle={() => setReply(r.id)}>
-              <span aria-hidden className="font-semibold">
-                {SHORT[r.id] ?? r.label}
+              <span className="font-semibold" data-opt>
+                {noDash(r.label)}
               </span>
-              <span className="sr-only">{noDash(r.label)}</span>
             </OptionCard>
           ))}
         </div>
-        <Details>{fullLabels(HM_REPLIES)}</Details>
       </div>
     )
 
   const dialog = (
     <Dialog open={dialogOpen} onOpenChange={setOpen}>
-      <DialogContent showCloseButton={false} className="max-h-[92dvh] gap-0 overflow-y-auto border-0 bg-transparent p-0 pb-3 pr-3 pt-5 shadow-none sm:max-w-3xl">
+      <DialogContent
+        showCloseButton={false}
+        // the first focusable is now the countdown meter; focusing it on open would pop its card over the message
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement).focus({ preventScroll: true })
+        }}
+        className="max-h-[92dvh] gap-0 overflow-y-auto border-0 bg-transparent p-0 pb-3 pr-3 pt-5 shadow-none sm:max-w-3xl">
         <FocusBlock
           n={part}
           partKey={`crisis-dialog:${part}`}
@@ -420,7 +427,7 @@ function Ring({ left, limit }: { left: number; limit: number }) {
   const frac = limit > 0 ? left / limit : 0
   const low = left < 20
   return (
-    <div className="relative size-16" data-crisis-timer>
+    <span className="relative block size-16" data-crisis-timer>
       <svg viewBox="0 0 64 64" className="size-16 -rotate-90" aria-hidden>
         <circle cx="32" cy="32" r={r} fill="var(--white)" stroke="var(--ink)" strokeWidth="8" />
         <circle cx="32" cy="32" r={r} fill="none" stroke="var(--cream)" strokeWidth="5" />
@@ -441,6 +448,6 @@ function Ring({ left, limit }: { left: number; limit: number }) {
         {low ? "⚠" : ""}
         {clock(left)}
       </span>
-    </div>
+    </span>
   )
 }

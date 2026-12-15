@@ -1,7 +1,7 @@
 import { nextLabel } from "@/content/steps"
 import { motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
-import { DocFrame, HypoBadge, QualityIcon } from "@/components/bits"
+import { DocFrame, HypoBadge, QualityIcon, Situation } from "@/components/bits"
 import { DialogueLine, TypingIndicator, typeOut } from "@/components/Chat"
 import { systemToast } from "@/components/SystemToast"
 import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
@@ -279,7 +279,7 @@ export function Intake() {
             aria-label="Trò chuyện với Hiring Manager"
             data-chat
           >
-            {me && <DialogueLine key={me.id} me text={INTAKE_QUESTIONS.find((q) => `q-${q.id}` === me.id)?.short ?? me.text} />}
+            {me && <DialogueLine key={me.id} me text={INTAKE_QUESTIONS.find((q) => `q-${q.id}` === me.id)?.ask ?? me.text} />}
             {hmLines.map((m) => (
               <motion.div key={m.id} initial={reducedMotion() ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
                 <span className="sr-only">{hm.name}:</span>
@@ -315,8 +315,10 @@ export function Intake() {
           </div>
 
           {!done && (
+            <div data-decision="intake">
+            <Situation>Chị Chi Lan chỉ có 30 phút, và JD cũ có thể đã lỗi thời. Bạn hỏi 3 câu nào?</Situation>
             <div
-              className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+              className="grid gap-2 sm:grid-cols-2"
               role="group"
               aria-label="Câu hỏi để gửi chị Chi Lan"
               data-next-action={!done && !typing && !review ? "" : undefined}
@@ -330,9 +332,8 @@ export function Intake() {
                     type="button"
                     disabled={isAsked || locked || typing}
                     onClick={() => ask(q.id)}
-                    title={q.ask}
                     className={cn(
-                      "flex min-h-12 items-center gap-2 rounded-[10px] border-2 px-2.5 py-2 text-left text-[15px] font-semibold leading-snug transition-colors duration-150",
+                      "flex min-h-12 items-center gap-2 rounded-[10px] border-2 px-2.5 py-2 text-left text-[14px] font-semibold leading-snug transition-colors duration-150",
                       isAsked
                         ? "border-ink bg-card"
                         : locked
@@ -345,29 +346,20 @@ export function Intake() {
                       {isAsked ? `✓ ${q.icon}` : locked ? "🔒" : q.icon}
                     </span>
                     {/* an asked card keeps only ✓ and its icon; the question is in your bubble and under Nguyên văn */}
-                    <span className={cn("min-w-0", isAsked && "sr-only")}>
-                      {q.short}
+                    <span className={cn("min-w-0", isAsked && "sr-only")} data-opt>
+                      {q.ask}
                       {isAsked && " (đã hỏi)"}
                     </span>
                   </button>
                 )
               })}
             </div>
+            </div>
           )}
 
           <div className="flex flex-wrap gap-x-5 gap-y-1">
-            {(!done || hasOlder) && (
+            {hasOlder && (
               <Details label="Nguyên văn">
-                {!done && (
-                  <ul className="space-y-1" aria-label="Câu hỏi đầy đủ">
-                    {INTAKE_QUESTIONS.map((q) => (
-                      <li key={q.id}>
-                        <span aria-hidden>{q.icon} </span>
-                        <b>{q.short}</b> {q.ask}
-                      </li>
-                    ))}
-                  </ul>
-                )}
                 {hasOlder && (
                   <>
                     <h4 className="pt-1 text-sm font-bold">Cả cuộc trò chuyện</h4>

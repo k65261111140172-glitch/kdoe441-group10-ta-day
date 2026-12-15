@@ -5,6 +5,7 @@ import type { Option } from "./types"
 export interface Channel {
   id: string
   name: string
+  /** v1.8.2 the one line on the channel card: real numbers first (hồ sơ per point, share that pass), then the trade-off */
   blurb: string
   /** candidates per point before diminishing returns */
   perPoint: number
@@ -22,7 +23,7 @@ export const CHANNELS: Channel[] = [
   {
     id: "linkedin",
     name: "LinkedIn",
-    blurb: "Tiếng Anh tốt, ít người 0 đến 1 năm kinh nghiệm.",
+    blurb: "Khoảng 4 hồ sơ mỗi điểm, 45% đạt; tiếng Anh tốt, ít người mới ra trường.",
     perPoint: 4,
     quality: 0.45,
     speed: "Trung bình",
@@ -32,7 +33,7 @@ export const CHANNELS: Channel[] = [
   {
     id: "topcv",
     name: "TopCV",
-    blurb: "Nhiều CV, chất lượng không đều.",
+    blurb: "Khoảng 10 hồ sơ mỗi điểm, 25% đạt; nhiều CV nên tốn thời gian lọc.",
     perPoint: 10,
     quality: 0.25,
     speed: "Nhanh",
@@ -42,7 +43,7 @@ export const CHANNELS: Channel[] = [
   {
     id: "facebook",
     name: "Nhóm việc làm Facebook",
-    blurb: "Rất nhiều lượt quan tâm, phần lớn chưa đúng yêu cầu.",
+    blurb: "Khoảng 12 hồ sơ mỗi điểm, 10% đạt; đông người quan tâm, ít người đúng yêu cầu.",
     perPoint: 12,
     quality: 0.1,
     speed: "Nhanh",
@@ -52,7 +53,7 @@ export const CHANNELS: Channel[] = [
   {
     id: "university",
     name: "Đối tác trường đại học",
-    blurb: "Sinh viên mới tốt nghiệp, nhận việc ngay.",
+    blurb: "Khoảng 5 hồ sơ mỗi điểm, 40% đạt; sinh viên mới tốt nghiệp, nhận việc ngay.",
     perPoint: 5,
     quality: 0.4,
     speed: "Trung bình",
@@ -62,7 +63,7 @@ export const CHANNELS: Channel[] = [
   {
     id: "referral",
     name: "Giới thiệu nội bộ (referral)",
-    blurb: "Ít người nhưng chất lượng cao và nhanh.",
+    blurb: "Khoảng 2 hồ sơ mỗi điểm, 60% đạt, tối đa 3 điểm; ít người nhưng nhanh.",
     perPoint: 2,
     quality: 0.6,
     speed: "Nhanh",
@@ -75,6 +76,7 @@ export const CHANNELS: Channel[] = [
 export const BOOLEAN_OPTIONS: (Option & { query: string })[] = [
   {
     id: "best",
+    note: "chuỗi cân bằng OR, AND và NOT",
     query: '("xuất nhập khẩu" OR "import export") AND (IELTS OR "tiếng Anh") AND Excel NOT (senior OR manager)',
     label: "Có OR cho từ đồng nghĩa, AND cho must-have, NOT để loại cấp senior",
     why: "Cân bằng: OR cho từ đồng nghĩa, AND cho must-have, NOT loại cấp quản lý.",
@@ -83,6 +85,7 @@ export const BOOLEAN_OPTIONS: (Option & { query: string })[] = [
   },
   {
     id: "ok",
+    note: "chuỗi đúng cấu trúc, chưa lọc cấp bậc",
     query: '("xuất nhập khẩu" OR "import export" OR logistics) AND (IELTS OR "tiếng Anh")',
     label: "Có OR và AND, chưa lọc cấp bậc",
     why: "Cấu trúc đúng, nhưng chưa loại cấp senior và thiếu Excel.",

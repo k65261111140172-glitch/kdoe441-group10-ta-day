@@ -116,11 +116,11 @@ export interface RejectReason {
 }
 
 export const REJECT_REASONS: RejectReason[] = [
-  { id: "english", label: "Thiếu IELTS 6.0 hoặc không có chứng chỉ", valid: true, must: "english" },
-  { id: "excel", label: "Thiếu Excel (Pivot, VLOOKUP)", valid: true, must: "excel" },
-  { id: "start", label: "Không thể nhận việc trong 30 ngày", valid: true, must: "start" },
-  { id: "degree", label: "Không đúng khối ngành yêu cầu", valid: true, must: "degree" },
-  { id: "gap", label: "Có khoảng trống thời gian trong CV", valid: false, note: "Khoảng trống không phải must-have; loại vì gap dễ là thiên kiến." },
-  { id: "ats", label: "Điểm ATS thấp", valid: false, note: "Điểm ATS chỉ để tham khảo, không phải lý do loại." },
-  { id: "design", label: "CV trình bày đơn giản, không ấn tượng", valid: false, note: "Hình thức CV không nằm trong yêu cầu công việc." },
+  { id: "english", label: "Thiếu IELTS 6.0: điểm dưới 6.0 hoặc CV không có chứng chỉ", valid: true, must: "english" },
+  { id: "excel", label: "Thiếu Excel: CV không cho thấy đã dùng Pivot Table, VLOOKUP", valid: true, must: "excel" },
+  { id: "start", label: "Không nhận việc được trong 30 ngày vì phải báo nghỉ lâu hơn", valid: true, must: "start" },
+  { id: "degree", label: "Không tốt nghiệp khối kinh tế, kinh doanh hay logistics như yêu cầu", valid: true, must: "degree" },
+  { id: "gap", label: "CV có khoảng trống vài tháng không đi học, không đi làm", valid: false, note: "Khoảng trống không phải must-have; loại vì gap dễ là thiên kiến." },
+  { id: "ats", label: "Điểm match ATS thấp hơn các CV khác trong danh sách", valid: false, note: "Điểm ATS chỉ để tham khảo, không phải lý do loại." },
+  { id: "design", label: "CV trình bày đơn giản, không màu, không ảnh, kém ấn tượng", valid: false, note: "Hình thức CV không nằm trong yêu cầu công việc." },
 ]

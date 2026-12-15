@@ -2,23 +2,27 @@ import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
 import { Check, ChevronDown, Music, SlidersHorizontal, Volume2, VolumeX } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { DropdownMenu, Popover, Switch } from "radix-ui"
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { PLAN } from "@/content/company"
-import { GLOSSARY } from "@/content/glossary"
+import { METERS } from "@/content/scoring"
 import { NAV_STEPS, STEPS, stageIndex, type StageKey } from "@/content/steps"
 import { useGame } from "@/game/store"
 import { GlossaryButton } from "@/components/glossary"
 import { InboxButton } from "@/components/inbox"
+import { MeterInfo, ScoreDeltaStrip } from "@/components/meters"
 import { Mascot } from "@/components/SystemToast"
 import { playSfx } from "@/lib/sound"
-import { xpInfo } from "@/lib/xp"
+import { GRADE_CUTOFFS, pts, xpInfo } from "@/lib/xp"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { gotoStage, hashStage, resolveView, useHash } from "@/lib/nav"
 import { setSettings, useSettings } from "@/lib/settings"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
 
-/** v1.8 HUD. One row, 60px, never two: mascot, clock, 7 day dots, XP bar + chip, KPI chip | glossary, inbox, sound. */
+/**
+ * v1.8 HUD. One row, 60px: mascot, clock, 7 day dots, the "Điểm năng lực" meter, KPI chips | glossary, inbox, sound.
+ * v1.8.2: every meter is named and opens its card; score changes show for ~3 s in a row under it (ScoreDeltaStrip).
+ */
 export function TopBar() {
   const { session, outcome, clockExtra, cvs } = useGame()
   const hash = useHash()
@@ -29,11 +33,25 @@ export function TopBar() {
   const k = outcome?.kpi
   const minutes = STEPS[stage].clock + clockExtra
   const xp = useMemo(() => (session && inGame ? xpInfo(session, stage, cvs) : undefined), [session, stage, cvs, inGame])
+  const row = useRef<HTMLDivElement>(null)
+  const meter = useRef<HTMLDivElement>(null)
+  const [indent, setIndent] = useState(0)
+  // line the score changes up under the meter (desktop); full width on phones
+  useLayoutEffect(() => {
+    const measure = () => {
+      const m = meter.current?.getBoundingClientRect()
+      const r = row.current?.getBoundingClientRect()
+      setIndent(m && r && m.width && window.innerWidth >= 768 ? Math.max(0, Math.min(m.left - r.left - 12, r.width - 420)) : 0)
+    }
+    measure()
+    window.addEventListener("resize", measure)
+    return () => window.removeEventListener("resize", measure)
+  }, [showNav, stage])
 
   return (
     <header className="hud sticky top-0 z-40">
-      <div className="mx-auto flex h-[58px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
-        <a href="#" className="flex shrink-0 items-center gap-2 rounded-md" aria-label="TA Day-in-Life, màn hình chính">
+      <div ref={row} className="mx-auto flex h-[58px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <a href="#" className={cn("flex shrink-0 items-center gap-2 rounded-md", inGame && "max-[429px]:hidden")} aria-label="TA Day-in-Life, màn hình chính">
           <Mascot size={34} />
           {!inGame && <span className="font-display text-base font-extrabold max-sm:hidden">TA Day-in-Life</span>}
         </a>
@@ -45,7 +63,11 @@ export function TopBar() {
             <StepMenu stage={stage} view={view} kpi={k} />
           </>
         )}
-        {showNav && xp && <XpMeter xp={xp.xp} max={xp.xpMax} />}
+        {showNav && xp && (
+          <div ref={meter} className="shrink-0">
+            <ScoreMeter xp={xp.xp} max={xp.xpMax} />
+          </div>
+        )}
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {showNav && k && <KpiStrip kpi={k} />}
@@ -54,6 +76,7 @@ export function TopBar() {
           <AudioControls />
         </div>
       </div>
+      {showNav && <ScoreDeltaStrip indent={indent} />}
     </header>
   )
 }
@@ -64,7 +87,7 @@ function GameClock({ minutes }: { minutes: number }) {
   const label = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
   return (
     <div className="hud__clock flex shrink-0 items-center gap-1" role="timer" aria-label={`Giờ trong game ${label}`}>
-      <span aria-hidden className="text-base">⏱</span>
+      <span aria-hidden className="text-base max-sm:hidden">⏱</span>
       <span className="num leading-none" aria-hidden data-clock={label}>
         <NumberFlowGroup>
           <NumberFlow value={h} format={{ minimumIntegerDigits: 2 }} transformTiming={{ duration: 250, easing: "ease-out" }} />
@@ -129,7 +152,7 @@ function StepMenu({ stage, view, kpi }: { stage: StageKey; view: StageKey; kpi?:
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="hud-btn min-w-0 lg:hidden" aria-label={`${label}, mở danh sách bước`} data-step-menu>
+        <button type="button" className={cn("hud-btn min-w-0 lg:hidden", idx >= 0 && "shrink-0 max-[379px]:shrink")} aria-label={`${label}, mở danh sách bước`} data-step-menu>
           <span className="truncate">{idx >= 0 ? `${idx + 1}/7` : label}</span>
           <ChevronDown className="size-4 shrink-0" aria-hidden />
         </button>
@@ -176,10 +199,10 @@ type Kpi = { pipeline: number; shortlisted: number; cx: number; leadTime: number
 /** KPI mini-counter with a short-lived delta chip after each change. */
 function KpiStrip({ kpi }: { kpi: Kpi }) {
   const items = [
-    { id: "pipeline", label: "Pipeline", value: String(kpi.pipeline), raw: kpi.pipeline, tip: GLOSSARY.pipeline.text, compact: true },
-    { id: "shortlisted", label: "Shortlist", value: String(kpi.shortlisted), raw: kpi.shortlisted, tip: GLOSSARY.shortlist.text, compact: false },
-    { id: "cx", label: "CX", value: kpi.cx.toFixed(1), raw: kpi.cx, tip: GLOSSARY.cx.text, compact: false },
-    { id: "leadTime", label: "Lead time", value: `${kpi.leadTime} ngày`, raw: kpi.leadTime, tip: GLOSSARY.leadTime.text, compact: true, warn: kpi.leadTime > PLAN.targetMax },
+    { id: "pipeline", label: "Pipeline", value: String(kpi.pipeline), raw: kpi.pipeline, compact: true },
+    { id: "shortlisted", label: "Shortlist", value: String(kpi.shortlisted), raw: kpi.shortlisted, compact: false },
+    { id: "cx", label: "CX", value: kpi.cx.toFixed(1), raw: kpi.cx, compact: false },
+    { id: "leadTime", label: "Lead time", value: `${kpi.leadTime} ngày`, raw: kpi.leadTime, compact: true, warn: kpi.leadTime > PLAN.targetMax },
   ]
   return (
     <div role="group" className="chip chip--money mr-1 hidden h-[38px] gap-3 rounded-[10px] px-2.5 text-sm md:flex" aria-label="Chỉ số trực tiếp">
@@ -191,7 +214,7 @@ function KpiStrip({ kpi }: { kpi: Kpi }) {
   )
 }
 
-function KpiItem({ id, label, value, raw, tip, compact, warn }: { id: string; label: string; value: string; raw: number; tip: string; compact: boolean; warn?: boolean }) {
+function KpiItem({ id, label, value, raw, compact, warn }: { id: string; label: string; value: string; raw: number; compact: boolean; warn?: boolean }) {
   const prev = useRef(raw)
   const [delta, setDelta] = useState<number | null>(null)
   useEffect(() => {
@@ -205,9 +228,8 @@ function KpiItem({ id, label, value, raw, tip, compact, warn }: { id: string; la
   // more pipeline, shortlist and CX is good; more lead time is bad
   const good = delta !== null && (id === "leadTime" ? delta < 0 : delta > 0)
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div tabIndex={0} className={cn("relative flex items-baseline gap-1 whitespace-nowrap rounded-sm", !compact && "hidden xl:flex")} data-kpi={id}>
+    <MeterInfo id={id} label={`${METERS[id].name}: ${value}`} value={value} className={cn(!compact && "hidden xl:block")}>
+        <span className="relative flex items-baseline gap-1 whitespace-nowrap rounded-sm" data-kpi={id}>
           <span className="font-body text-[13px] font-semibold text-ink">{label}</span>
           <span className={cn("num font-extrabold text-money", warn && "text-danger-700")}>
             {value}
@@ -232,12 +254,8 @@ function KpiItem({ id, label, value, raw, tip, compact, warn }: { id: string; la
               </motion.span>
             )}
           </AnimatePresence>
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={6} className="max-w-xs text-[13px]">
-        {tip}
-      </TooltipContent>
-    </Tooltip>
+        </span>
+    </MeterInfo>
   )
 }
 
@@ -301,22 +319,49 @@ function AudioSwitch({ label, checked, onChange }: { label: string; checked: boo
   )
 }
 
-/** XP bar (butter) + XP chip. XP = the existing competency points x 10. A tick sounds when it grows. */
-function XpMeter({ xp, max }: { xp: number; max: number }) {
+/** The lowest passing grade (B), marked with a small tick on the bar. */
+const PASS = GRADE_CUTOFFS.find((g) => g.grade === "B")!.min
+
+/**
+ * "⭐ Điểm năng lực 120/1030" over a bar with a tick at the B line (50%). Points = the existing competency
+ * points x 10. Below 1024 px: a small "⭐ 120" over "/1030 điểm" chip. Both open the meter card. A tick sounds when it grows.
+ */
+function ScoreMeter({ xp, max }: { xp: number; max: number }) {
   const prev = useRef(xp)
   useEffect(() => {
     if (xp > prev.current) playSfx("xp-tick")
     prev.current = xp
   }, [xp])
   const pct = Math.max(0, Math.min(100, (xp / max) * 100))
+  const label = `${METERS.score.name}: ${pts(xp)} trên ${max}`
   return (
-    <div className="flex min-w-0 items-center gap-2" data-xp={xp}>
-      <div className="xpbar hidden w-28 md:block xl:w-40" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={xp} aria-label="XP">
-        <span style={{ width: `${pct}%` }} />
-      </div>
-      <span className="chip chip--xp max-sm:hidden" aria-hidden>
-        ⭐ <NumberFlow value={xp} /> XP
-      </span>
+    <div className="shrink-0" data-xp={xp} data-xp-max={max}>
+      {/* name on top, then bar + number side by side, so "990/1030" never runs under the KPI strip */}
+      <MeterInfo id="score" label={label} value={`${pts(xp)}/${max}`} className="hidden lg:block">
+        <span className="flex flex-col gap-1 leading-none">
+          <span className="whitespace-nowrap text-[12px] font-semibold">
+            <span aria-hidden>⭐</span> {METERS.score.name}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="xpbar relative block w-14 xl:w-28" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={xp} aria-label={METERS.score.name}>
+              <span style={{ width: `${pct}%` }} />
+              <i aria-hidden className="xpbar__tick" style={{ left: `${PASS * 100}%` }} title="Mốc hạng B (50%)" />
+            </span>
+            <span className="num whitespace-nowrap text-[12px] font-extrabold">
+              <NumberFlow value={xp} />
+              <span className="font-semibold text-ink-2">/{max}</span>
+            </span>
+          </span>
+        </span>
+      </MeterInfo>
+      <MeterInfo id="score" label={label} value={`${pts(xp)}/${max}`} className="lg:hidden">
+        <span className="chip chip--xp flex h-[38px] flex-col justify-center gap-0 px-1.5 leading-none">
+          <span className="num text-[13px] font-extrabold">
+            <span aria-hidden>⭐</span> {pts(xp)}
+          </span>
+          <span className="num whitespace-nowrap text-[9px] font-semibold">/{max} điểm</span>
+        </span>
+      </MeterInfo>
     </div>
   )
 }

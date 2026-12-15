@@ -2,7 +2,7 @@ import { nextLabel } from "@/content/steps"
 import { PhoneCall, PhoneOff } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
-import { DocFrame, HypoBadge, OptionCard, PersonAvatar, QualityIcon } from "@/components/bits"
+import { DocFrame, HypoBadge, OptionCard, PersonAvatar, QualityIcon, Situation } from "@/components/bits"
 import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { BAND, MUST_HAVES, type MustKey } from "@/content/company"
 import {
@@ -26,6 +26,8 @@ import { reducedMotion } from "@/lib/settings"
 import { scaled, typingTime, wait } from "@/lib/timing"
 import { DialogueLine, TypingIndicator, bubbleMotion } from "@/components/Chat"
 import { cn } from "@/lib/utils"
+import { MeterInfo } from "@/components/meters"
+import { METERS } from "@/content/scoring"
 
 type Line = {
   from: "me" | "cand"
@@ -77,16 +79,6 @@ const TYPE_ICON: Record<PhoneType, string> = {
   motivation: "💡",
   leading: "👉",
   personal: "🏠",
-}
-
-/** One or two words per question type on the cards (the full type name and description are for screen readers and ℹ Chi tiết). */
-const TYPE_SHORT: Record<PhoneType, string> = {
-  behavioural: "Hành vi",
-  skill: "Kỹ năng",
-  practical: "Thực tế",
-  motivation: "Động lực",
-  leading: "Dẫn dắt",
-  personal: "Riêng tư",
 }
 
 const PARTS = ["Gọi điện", "Quyết định"]
@@ -310,7 +302,8 @@ export function Phone() {
       return (
         <motion.div key={l.id} {...bubbleMotion} data-line="me">
           <DialogueLine me>
-            <ShortText text={l.text} />
+            {/* the player's own question was just on the card: its first words are enough here */}
+            <ShortText text={l.text} max={6} />
           </DialogueLine>
         </motion.div>
       )
@@ -427,9 +420,9 @@ export function Phone() {
       {ended && <DocFrame label="📝 Bạn biết được gì">{notes}</DocFrame>}
       {shown === 0 && answered.length > 0 && !ended && (
         <section className="kpi space-y-2" aria-label="Chỉ số cuộc gọi">
-          <Meter icon="⭐" label="Trải nghiệm ứng viên" value={cx} text={`${cx}`} bad={cx < 50} />
-          <Meter icon="🔎" label="Thông tin thu được" value={info} text={`${info}`} />
-          <Meter icon="⏱" label="Phút gọi" value={(minutes / CALL_BUDGET) * 100} text={`${minutes}/${CALL_BUDGET}`} bad={minutes > CALL_BUDGET} />
+          <Meter id="callCx" icon="💛" label="Trải nghiệm" value={cx} text={`${cx}`} bad={cx < 50} />
+          <Meter id="callInfo" icon="🔎" label="Thông tin" value={info} text={`${info}`} />
+          <Meter id="callTime" icon="📞" label="Phút gọi" value={(minutes / CALL_BUDGET) * 100} text={`${minutes}/${CALL_BUDGET}`} bad={minutes > CALL_BUDGET} />
           <HypoBadge>Giả định</HypoBadge>
         </section>
       )}
@@ -452,13 +445,13 @@ export function Phone() {
             <div ref={logEnd} className="scroll-mb-36" aria-hidden />
           </div>
           {!ended && (
-            <section aria-labelledby="phone-q">
+            <section aria-labelledby="phone-q" data-decision="phoneQ">
               <h3 id="phone-q" className="sr-only">
                 Chọn câu hỏi tiếp theo
               </h3>
-              <div className="grid grid-cols-2 gap-2" data-next-action={phase === "connected" && !typing && !caption && !review ? "" : undefined}>
+              <Situation>Bạn có khoảng {CALL_BUDGET} phút gọi. Hỏi 3 câu nào để biết claim trên CV có thật?</Situation>
+              <div className="grid gap-2 sm:grid-cols-2" data-next-action={phase === "connected" && !typing && !caption && !review ? "" : undefined}>
                 {order.map((t) => {
-                  const type = PHONE_TYPES.find((x) => x.id === t)!
                   const isAsked = asked.includes(t)
                   return (
                     <button
@@ -467,21 +460,18 @@ export function Phone() {
                       disabled={isAsked || typing || phase !== "connected"}
                       onClick={() => ask(t)}
                       className={cn(
-                        "flex items-start gap-2.5 rounded-[12px] border-2 px-3 py-2 text-left text-[15px] leading-snug transition-colors duration-150 disabled:cursor-default",
+                        "flex items-start gap-2.5 rounded-[12px] border-2 px-3 py-2 text-left text-[14px] leading-snug transition-colors duration-150 disabled:cursor-default",
                         isAsked ? "border-soft-line bg-selected" : "border-soft-line bg-card enabled:hover:border-ink enabled:hover:bg-hover",
                       )}
-                      title={type.label}
                       data-phone-q={t}
                     >
                       <span aria-hidden className="text-xl leading-none">
                         {isAsked ? `✓${TYPE_ICON[t]}` : TYPE_ICON[t]}
                       </span>
-                      <span className="font-semibold">
-                        {!isAsked && <span aria-hidden>{TYPE_SHORT[t]}</span>}
-                        <span className="sr-only">
-                          {type.typeLabel}: {type.label}
-                          {isAsked && ", đã hỏi"}
-                        </span>
+                      {/* v1.8.2: the question itself, so the player judges the wording, not a type name */}
+                      <span className={cn("font-semibold", isAsked && "sr-only")} data-opt>
+                        {script.questions[t].ask}
+                        {isAsked && " (đã hỏi)"}
                       </span>
                     </button>
                   )
@@ -502,14 +492,18 @@ export function Phone() {
           className="grid gap-2"
           role="radiogroup"
           aria-label="Bước tiếp theo với ứng viên"
+          data-decision="phoneDecision"
           data-next-action={!decision && !submitted && !review ? "" : undefined}
         >
+          <Situation>Cuộc gọi đã xong. Hiring Manager chỉ đọc CV và ghi chú của bạn. Bạn làm gì tiếp?</Situation>
           {decisions.map((d) => {
             const { head, note } = splitDecision(d.label)
             return (
               <OptionCard key={d.id} selected={decision === d.id} disabled={submitted} onToggle={() => setDecision(d.id)}>
-                <span className="font-semibold">{head}</span>
-                {note && <span className="mt-0.5 block text-sm">📝 {note}</span>}
+                <span data-opt>
+                  <span className="font-semibold">{head}</span>
+                  {note && <span className="mt-0.5 block text-sm">📝 Ghi chú: {note}</span>}
+                </span>
               </OptionCard>
             )
           })}
@@ -568,15 +562,15 @@ export function Phone() {
 
 const QUALITY_WORD = { good: "Tốt", ok: "Tạm được", bad: "Chưa tốt" } as const
 
-/** A long question shows its first 12 words, "…" and ▶; a click shows all of it. The whole line is always there for screen readers. */
-function ShortText({ text }: { text: string }) {
+/** A long line shows its first `max` words (12), "…" and ▶; a click shows all of it. The whole line is always there for screen readers. */
+function ShortText({ text, max = 12 }: { text: string; max?: number }) {
   const [open, setOpen] = useState(false)
   const all = text.split(/\s+/)
-  if (open || all.length <= 14) return <>{text}</>
+  if (open || all.length <= max + 2) return <>{text}</>
   return (
     <button type="button" className="text-left" aria-expanded={false} onClick={() => setOpen(true)} title="Bấm để xem hết">
       <span aria-hidden>
-        {all.slice(0, 12).join(" ")}… <span className="font-display font-extrabold">▶</span>
+        {all.slice(0, max).join(" ")}… <span className="font-display font-extrabold">▶</span>
       </span>
       <span className="sr-only">{text}</span>
     </button>
@@ -588,35 +582,39 @@ function answeredOnly(asked: PhoneType[], typing: boolean) {
   return typing ? asked.slice(0, -1) : asked
 }
 
-/** Icon + number + bar; the meter's name is in the title and for screen readers. */
-function Meter({ icon, label, value, text, bad }: { icon: string; label: string; value: number; text: string; bad?: boolean }) {
+/** v1.8.2: name + number over the bar; the whole meter opens its card (what moves it, by how much). */
+function Meter({ id, icon, label, value, text, bad }: { id: string; icon: string; label: string; value: number; text: string; bad?: boolean }) {
   const v = Math.max(0, Math.min(100, value))
   return (
-    <div className="flex items-center gap-2" title={label}>
-      <span aria-hidden className="w-5 text-center">
-        {icon}
+    <MeterInfo id={id} label={`${METERS[id].name}: ${text}`} value={text} className="w-full" side="top">
+      <span className="grid gap-1">
+        <span className="flex items-baseline justify-between gap-2 text-[13px] font-semibold">
+          <span>
+            <span aria-hidden>{icon}</span> {label}
+          </span>
+          <span className="num" aria-hidden>
+            {bad && "⚠"}
+            {text}
+          </span>
+        </span>
+        <span
+          className="block h-2.5 overflow-hidden rounded-full border-[1.5px] border-ink bg-cream"
+          role="meter"
+          aria-label={METERS[id].name}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(v)}
+          aria-valuetext={text}
+        >
+          <motion.span
+            className={cn("block h-full rounded-full", bad ? "bg-coral" : "bg-mint")}
+            initial={false}
+            animate={{ width: `${v}%` }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+          />
+        </span>
       </span>
-      <div
-        className="h-2.5 flex-1 overflow-hidden rounded-full border-[1.5px] border-ink bg-cream"
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(v)}
-        aria-valuetext={text}
-      >
-        <motion.div
-          className={cn("h-full rounded-full", bad ? "bg-coral" : "bg-mint")}
-          initial={false}
-          animate={{ width: `${v}%` }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-        />
-      </div>
-      <span className="num w-14 text-right text-sm font-semibold" aria-hidden>
-        {bad && "⚠"}
-        {text}
-      </span>
-    </div>
+    </MeterInfo>
   )
 }
 

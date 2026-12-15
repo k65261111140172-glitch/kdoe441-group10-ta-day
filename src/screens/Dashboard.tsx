@@ -1,7 +1,9 @@
 import NumberFlow from "@number-flow/react"
 import { ChevronDown, Send } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { FactChip, HypoBadge, OptionCard } from "@/components/bits"
+import { FactChip, HypoBadge, OptionCard, Situation } from "@/components/bits"
+import { openScoreHistory } from "@/components/meters"
+import { METERS } from "@/content/scoring"
 import { Term, useTermProgress } from "@/components/glossary"
 import { NextButton, StepShell } from "@/components/StepShell"
 import { Mascot } from "@/components/SystemToast"
@@ -20,7 +22,7 @@ import { useGame } from "@/game/store"
 import { reducedMotion } from "@/lib/settings"
 import { playSfx } from "@/lib/sound"
 import { cn } from "@/lib/utils"
-import { gradeOf, type Grade } from "@/lib/xp"
+import { costliest, gradeOf, GRADE_CUTOFFS, pts, stepBreakdown, XP_PER_POINT, type Grade } from "@/lib/xp"
 
 /** Short Vietnamese competency names (the English framework names go in the tooltip). */
 export const COMP_VI: Record<CompKey, string> = {
@@ -352,6 +354,8 @@ export function Dashboard() {
     )
     return (
       <StepShell stage="dashboard" hint={`Chọn ${REPORT_PICK} con số anh Quân cần nhất.`} focusTitle={`Chọn ${REPORT_PICK} chỉ số`} primary={primary}>
+        <div data-decision="report">
+        <Situation>Anh Quân đọc báo cáo lúc 17:45 trong 1 phút. Con số nào cho biết tuyển dụng có đúng tiến độ?</Situation>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={`Chọn ${REPORT_PICK} chỉ số cho báo cáo`}>
           {REPORT_METRICS.map((m) => {
             // the content text writes ranges with a dash; the UI says "đến"
@@ -359,13 +363,13 @@ export function Dashboard() {
             const ui = METRIC_UI[m.id] ?? { icon: "•", short: full }
             return (
               <OptionCard key={m.id} multi selected={metrics.includes(m.id)} disabled={!metrics.includes(m.id) && metrics.length >= REPORT_PICK} onToggle={() => toggle(m.id)}>
-                <span className="font-semibold" title={full}>
-                  <span aria-hidden>{ui.icon}</span> {ui.short}
+                <span className="font-semibold" data-opt>
+                  <span aria-hidden>{ui.icon}</span> {full}
                 </span>
-                <span className="sr-only">: {full}</span>
               </OptionCard>
             )
           })}
+        </div>
         </div>
       </StepShell>
     )
@@ -465,6 +469,7 @@ export function Dashboard() {
     <StepShell
       stage="dashboard"
       wide
+      scored
       focusTitle="Nhiệm vụ hoàn thành"
       hint={
         <span className="flex items-center gap-2">
@@ -480,9 +485,19 @@ export function Dashboard() {
           <div className={cn("stamp max-sm:size-16 max-sm:text-[2.2rem]", animated && "sys-enter")} role="img" aria-label={`Xếp hạng ${grade}`} data-grade={grade}>
             {grade}
           </div>
+          <div className="max-w-[7.5rem] text-center text-[12px] leading-tight max-sm:max-w-16" data-grade-cutoffs>
+            <div className="num font-semibold">{Math.round(share * 100)}% điểm</div>
+            <div className="num flex flex-wrap justify-center gap-x-1.5">
+              {GRADE_CUTOFFS.filter((g) => g.min > 0).map((g) => (
+                <span key={g.grade} className={cn(g.grade === grade && "font-extrabold")}>
+                  {g.grade} ≥{Math.round(g.min * 100)}%
+                </span>
+              ))}
+            </div>
+          </div>
           <HypoBadge className="sm:mt-2">Giả định</HypoBadge>
         </div>
-        <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-2.5 self-start lg:grid-cols-4">
           {kpis.map((r) => (
             <div key={r.id} className={cn("kpi flex flex-col gap-1", !r.ok && "bg-accent-50")} data-kpi={r.ok ? "ok" : "miss"}>
               <dt className="text-sm font-semibold">{r.label}</dt>
@@ -498,6 +513,9 @@ export function Dashboard() {
           ))}
         </dl>
       </div>
+
+      {/* v1.8.2: points per step out of the step's maximum, and the 2 decisions that cost the most */}
+      <ScoreBreakdown outcome={outcome} />
 
       {/* 2. at most 3 closed "Cần xem lại" cards, and the badges */}
       <div className="mt-5 grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -747,3 +765,58 @@ function Toggle({
     </button>
   )
 }
+
+/** "Điểm theo bước": 09:00 to 17:45, earned / max per step, then the 2 decisions that lost the most points. */
+function ScoreBreakdown({ outcome }: { outcome: Outcome }) {
+  const steps = stepBreakdown(outcome.groups)
+  const worst = costliest(outcome.groups, 2)
+  const total = outcome.ledger.reduce((a, e) => a + e.points, 0) * XP_PER_POINT
+  const max = steps.reduce((a, st) => a + st.max, 0)
+  return (
+    <section className="mt-5 rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2.5" aria-labelledby="steps-h" data-score-breakdown>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 id="steps-h" className="text-[1rem]">
+          <span aria-hidden>⭐</span> {METERS.score.name} theo bước
+        </h3>
+        <span className="num font-semibold" data-breakdown-total={total}>
+          {pts(total)}/{max}
+        </span>
+        <button type="button" onClick={openScoreHistory} className="ml-auto text-sm font-semibold text-link hover:underline" data-history-open>
+          📜 Lịch sử điểm
+        </button>
+      </div>
+      <ol className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        {steps.map((st) => {
+          const pct = st.max > 0 ? Math.max(0, Math.min(100, (st.earned / st.max) * 100)) : 0
+          return (
+            <li key={st.step} className="rounded-[10px] border-[1.5px] border-soft-line bg-cream/60 px-2 py-1.5" data-step-points={st.step}>
+              <div className="flex items-baseline justify-between gap-1 text-[12px]">
+                <span className="num font-semibold">{st.time}</span>
+                <span className="num font-extrabold">
+                  {pts(st.earned)}/{st.max}
+                </span>
+              </div>
+              <div className="truncate text-[13px] font-semibold">{st.name}</div>
+              <span className="match mt-1 block" aria-hidden>
+                <span style={{ width: `${pct}%` }} />
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      {worst.length > 0 && (
+        <div className="mt-2 text-sm" data-costliest>
+          <b>Mất nhiều điểm nhất:</b>{" "}
+          {worst.map((g, i) => (
+            <span key={g.id}>
+              {i > 0 && "; "}
+              {g.label} <span className="num font-semibold text-danger-700">−{g.lost}</span>
+            </span>
+          ))}
+          .
+        </div>
+      )}
+    </section>
+  )
+}
+

@@ -12,12 +12,40 @@ import {
 } from "@/content/offer"
 import { PHONE_DECISIONS_FAIL, PHONE_PICK, PHONE_TYPES, phoneDecisions, scriptFor } from "@/content/phone"
 import { REJECT_REASONS } from "@/content/screening"
+import { cvGroupLabel, GROUP_LABEL, NOTE } from "@/content/scoring"
 import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS, SEARCH_BASE } from "@/content/sourcing"
 import type { CompKey, CompPoints, KpiEffect } from "@/content/types"
 import { generateCVs, type CV } from "./cvgen"
 import type { Session } from "./session"
 
-type Acc = { earned: Record<CompKey, number>; max: Record<CompKey, number>; kpi: Required<KpiEffect> }
+/** The 7 scored steps. */
+export type ScoreStep = "intake" | "sourcing" | "screening" | "phone" | "crisis" | "offer" | "report"
+
+/**
+ * v1.8.2 score ledger: one line per scored item, written by the same calls that add the points, so the
+ * points in the ledger always add up to the competency total. `points` are competency points (x10 on the bar).
+ * Nothing here changes a score; it only records why it changed.
+ */
+export interface LedgerEntry {
+  id: string
+  step: ScoreStep
+  group: string
+  text: string
+  points: number
+  cx?: number
+  lead?: number
+}
+/** One decision: what it gave, the engine's maximum for it, and the best that one set of answers can give. */
+export interface LedgerGroup {
+  id: string
+  step: ScoreStep
+  label: string
+  earned: number
+  max: number
+  best: number
+}
+
+type Acc = { earned: Record<CompKey, number>; max: Record<CompKey, number>; kpi: Required<KpiEffect>; log: LedgerEntry[]; groups: LedgerGroup[] }
 
 const zero = () => Object.fromEntries(COMPETENCIES.map((c) => [c.key, 0])) as Record<CompKey, number>
 
@@ -42,23 +70,56 @@ function topK(options: { comp?: CompPoints }[], k: number): CompPoints {
   return out
 }
 
-function pickOptions<T extends { id: string; comp?: CompPoints; kpi?: KpiEffect }>(
+const total = (c?: CompPoints) => Object.values(c ?? {}).reduce<number>((a, v) => a + (v ?? 0), 0)
+
+type Item = { id: string; text: string; comp?: CompPoints; kpi?: KpiEffect }
+
+/** Scores one decision: adds the items' points and KPI effects (same sums as before), and writes each item to the ledger. */
+function score(acc: Acc, step: ScoreStep, group: string, label: string, items: Item[], max: CompPoints, best = total(max)) {
+  const earned: CompPoints = {}
+  const kpi: Required<KpiEffect> = { leadTime: 0, cx: 0, risk: 0 }
+  for (const it of items) {
+    for (const [key, v] of Object.entries(it.comp ?? {})) earned[key as CompKey] = (earned[key as CompKey] ?? 0) + (v ?? 0)
+    kpi.leadTime += it.kpi?.leadTime ?? 0
+    kpi.cx += it.kpi?.cx ?? 0
+    kpi.risk += it.kpi?.risk ?? 0
+  }
+  add(acc, earned, max, kpi)
+  for (const it of items) {
+    const points = total(it.comp)
+    const cx = it.kpi?.cx ?? 0
+    const lead = it.kpi?.leadTime ?? 0
+    if (points || cx || lead) acc.log.push({ id: `${group}:${it.id}`, step, group, text: it.text, points, ...(cx ? { cx } : {}), ...(lead ? { lead } : {}) })
+  }
+  acc.groups.push({ id: group, step, label, earned: items.reduce((a, it) => a + total(it.comp), 0), max: total(max), best })
+}
+
+/** A KPI change that gives no points (e.g. a missed intake question adds 2 days of lead time). */
+function kpiOnly(acc: Acc, step: ScoreStep, id: string, text: string, kpi: KpiEffect) {
+  score(acc, step, id, GROUP_LABEL[id] ?? id, [{ id, text, kpi }], {})
+}
+
+/** Picking k options: points per option, maximum = the k best values per competency (unchanged rule). */
+function pickOptions<T extends { id: string; comp?: CompPoints; kpi?: KpiEffect; why?: string; note?: string }>(
   acc: Acc,
   options: T[],
   picked: string[],
   k: number,
+  step: ScoreStep,
+  group: string,
 ) {
-  const earned: CompPoints = {}
-  const kpi: KpiEffect = {}
+  const items: Item[] = []
   for (const id of picked) {
     const o = options.find((x) => x.id === id)
-    if (!o) continue
-    for (const [key, v] of Object.entries(o.comp ?? {})) earned[key as CompKey] = (earned[key as CompKey] ?? 0) + (v ?? 0)
-    kpi.leadTime = (kpi.leadTime ?? 0) + (o.kpi?.leadTime ?? 0)
-    kpi.cx = (kpi.cx ?? 0) + (o.kpi?.cx ?? 0)
-    kpi.risk = (kpi.risk ?? 0) + (o.kpi?.risk ?? 0)
+    if (o) items.push({ id: o.id, text: o.note ?? o.why ?? o.id, comp: o.comp, kpi: o.kpi })
   }
-  add(acc, earned, topK(options, k), kpi)
+  // the best one set of k answers can give (the maximum above adds the best per competency, which no single set may reach)
+  const best = options
+    .map((o) => total(o.comp))
+    .sort((a, b) => b - a)
+    .slice(0, k)
+    .reduce((a, b) => a + b, 0)
+  score(acc, step, group, GROUP_LABEL[group] ?? group, items, topK(options, k), best)
 }
 
 // ---------- sourcing ----------
@@ -194,20 +255,23 @@ export interface Outcome {
   funnel: { stage: string; value: number }[]
   screeningCorrect: number
   missedIntake: ("start" | "jdChange")[]
+  /** v1.8.2: why the score and the KPIs changed, in the order the day happened */
+  ledger: LedgerEntry[]
+  groups: LedgerGroup[]
 }
 
 export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
   const cvs = cvsIn ?? generateCVs(s.testerCode)
-  const acc: Acc = { earned: zero(), max: zero(), kpi: { leadTime: 0, cx: 0, risk: 0 } }
+  const acc: Acc = { earned: zero(), max: zero(), kpi: { leadTime: 0, cx: 0, risk: 0 }, log: [], groups: [] }
   const missedIntake: ("start" | "jdChange")[] = []
 
   // Intake
   if (s.intake) {
-    pickOptions(acc, INTAKE_QUESTIONS, s.intake.asked, INTAKE_PICK)
+    pickOptions(acc, INTAKE_QUESTIONS, s.intake.asked, INTAKE_PICK, "intake", "intake")
     for (const key of ["start", "jdChange"] as const) {
       if (!s.intake.asked.includes(key)) {
         missedIntake.push(key)
-        acc.kpi.leadTime += 2
+        kpiOnly(acc, "intake", `missed-${key}`, key === "start" ? NOTE.missedStart : NOTE.missedJd, { leadTime: 2 })
       }
     }
   }
@@ -220,17 +284,34 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
     pipeline = r.candidates
     qualifiedPool = r.qualified
     const c = r.criteria
-    add(
+    score(
       acc,
-      { sourcing: (c.mix ? 2 : 0) + (c.ratio ? 1 : 0) + (c.volume ? 1 : 0), rigor: c.ratio ? 1 : 0, workforce: c.entry ? 1 : 0 },
+      "sourcing",
+      "channels",
+      GROUP_LABEL.channels,
+      [
+        { id: "mix", text: NOTE.mix, comp: { sourcing: c.mix ? 2 : 0 } },
+        { id: "ratio", text: c.ratio ? NOTE.ratio : NOTE.noRatio, comp: { sourcing: c.ratio ? 1 : 0, rigor: c.ratio ? 1 : 0 }, kpi: { leadTime: c.ratio ? 0 : 2 } },
+        { id: "volume", text: c.volume ? NOTE.volume : NOTE.noVolume, comp: { sourcing: c.volume ? 1 : 0 }, kpi: { leadTime: c.volume ? 0 : 2 } },
+        { id: "entry", text: NOTE.entry, comp: { workforce: c.entry ? 1 : 0 } },
+      ],
       { sourcing: 4, rigor: 1, workforce: 1 },
-      { leadTime: (c.ratio ? 0 : 2) + (c.volume ? 0 : 2) },
     )
     if (s.sourcing.booleanId === "custom") {
       const e = evaluateBoolean(s.sourcing.booleanText)
-      add(acc, { tech: e.tech, sourcing: e.sourcing }, { tech: 3, sourcing: 2 })
+      score(
+        acc,
+        "sourcing",
+        "boolean",
+        GROUP_LABEL.boolean,
+        [
+          { id: "tech", text: NOTE.boolTech, comp: { tech: e.tech } },
+          { id: "words", text: NOTE.boolWords, comp: { sourcing: e.sourcing } },
+        ],
+        { tech: 3, sourcing: 2 },
+      )
     } else {
-      pickOptions(acc, BOOLEAN_OPTIONS, [s.sourcing.booleanId], 1)
+      pickOptions(acc, BOOLEAN_OPTIONS, [s.sourcing.booleanId], 1, "sourcing", "boolean")
     }
   }
 
@@ -244,54 +325,56 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
       const j = judgeCV(cv, d)
       if (d?.decision === "shortlist") shortlisted++
       if (j.decisionOk) screeningCorrect++
-      const earned: CompPoints = { screening: j.decisionOk ? 2 : 0 }
       const max: CompPoints = { screening: 2 }
+      // a wrong decision (shortlist someone who misses a must-have, or reject someone who has them all) costs a day
+      const wrong = !!d && (j.qualified ? d.decision === "reject" : d.decision === "shortlist")
+      const items: Item[] = [
+        {
+          id: "decision",
+          text: d?.decision === "shortlist" ? (j.decisionOk ? NOTE.cvShortOk(cv.name) : NOTE.cvShortBad(cv.name)) : j.decisionOk ? NOTE.cvRejectOk(cv.name) : NOTE.cvRejectBad(cv.name),
+          comp: { screening: j.decisionOk ? 2 : 0 },
+          kpi: { leadTime: wrong ? 1 : 0 },
+        },
+      ]
       if (!j.qualified) {
         const lawish = cv.misses.includes("start")
-        if (lawish) {
-          max.law = 1
-          earned.law = j.reasonOk ? 1 : 0
-        } else {
-          max.rigor = 1
-          earned.rigor = j.reasonOk ? 1 : 0
-        }
-        if (d?.decision === "shortlist") acc.kpi.leadTime += 1
-      } else if (d?.decision === "reject") {
-        acc.kpi.leadTime += 1
+        if (lawish) max.law = 1
+        else max.rigor = 1
+        items.push({ id: "reason", text: NOTE.cvReason(cv.name), comp: { [lawish ? "law" : "rigor"]: j.reasonOk ? 1 : 0 } })
       }
       if (cv.archetype === "plain") {
         max.tech = 2
-        earned.tech = d?.decision === "shortlist" ? 2 : 0
+        items.push({ id: "tech", text: NOTE.plain, comp: { tech: d?.decision === "shortlist" ? 2 : 0 } })
       }
       if (cv.archetype === "buzzword") {
         max.tech = 2
-        earned.tech = d?.decision === "reject" ? 2 : 0
+        items.push({ id: "tech", text: NOTE.buzzword, comp: { tech: d?.decision === "reject" ? 2 : 0 } })
       }
       if (d?.decision === "reject" && j.reason && !j.reason.valid) {
-        earned.branding = (earned.branding ?? 0) - 1
+        items.push({ id: "badReason", text: NOTE.cvBadReason(cv.name), comp: { branding: -1 } })
       }
-      add(acc, earned, max)
+      score(acc, "screening", `cv-${cv.id}`, cvGroupLabel(cv.name), items, max)
     }
   }
 
   // Phone screen
   if (s.phone) {
-    pickOptions(acc, PHONE_TYPES, s.phone.asked, PHONE_PICK)
+    pickOptions(acc, PHONE_TYPES, s.phone.asked, PHONE_PICK, "phone", "phoneQ")
     const cv = cvs.find((c) => c.id === s.phone!.candidateId)
     const opts = cv && !isQualified(cv) ? PHONE_DECISIONS_FAIL : phoneDecisions(scriptFor(s.testerCode))
-    pickOptions(acc, opts, [s.phone.decision], 1)
+    pickOptions(acc, opts, [s.phone.decision], 1, "phone", "phoneDecision")
   }
 
   // Crisis
   if (s.crisis) {
-    pickOptions(acc, CANCEL_ACTIONS, s.crisis.actions, CANCEL_PICK)
-    pickOptions(acc, HM_REPLIES, [s.crisis.hmReply], 1)
+    pickOptions(acc, CANCEL_ACTIONS, s.crisis.actions, CANCEL_PICK, "crisis", "crisisActions")
+    pickOptions(acc, HM_REPLIES, [s.crisis.hmReply], 1, "crisis", "crisisReply")
     // soft consequence when the optional crisis timer ran out
-    if (s.crisis.timedOut) acc.kpi.cx -= 0.2
+    if (s.crisis.timedOut) kpiOnly(acc, "crisis", "timeout", NOTE.timeout, { cx: -0.2 })
   }
 
   // Backup candidate needed for the HM interview (phone screen did not lead to a qualified invite)
-  if (s.phone && s.offer && offerCandidates(cvs, s).backup) acc.kpi.leadTime += 2
+  if (s.phone && s.offer && offerCandidates(cvs, s).backup) kpiOnly(acc, "offer", "backup", NOTE.backup, { leadTime: 2 })
 
   // Offer
   let accepted: boolean | undefined
@@ -301,28 +384,27 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
     accepted = r.accepted
     const goodLevers = o.levers.filter((id) => LEVERS.find((l) => l.id === id)?.quality === "good").length
     const pressure = o.levers.includes("pressure")
-    add(
+    // the same points and KPI effects as one sum, split into the 4 decisions they come from
+    score(acc, "offer", "salary", GROUP_LABEL.salary, [{ id: "band", text: o.overBand ? NOTE.overBand : NOTE.inBand, comp: { rigor: o.overBand ? -1 : 2 }, kpi: { leadTime: o.overBand ? 3 : 0 } }], { rigor: 2 })
+    score(acc, "offer", "accept", GROUP_LABEL.accept, [{ id: "accept", text: accepted ? NOTE.accepted : NOTE.declined, comp: { workforce: accepted ? 3 : 0 }, kpi: { leadTime: accepted ? 0 : 7 } }], { workforce: 3 })
+    score(
       acc,
-      {
-        workforce: accepted ? 3 : 0,
-        rigor: o.overBand ? -1 : 2,
-        comms: goodLevers,
-        branding: pressure ? -2 : 1,
-        law: o.probation <= 60 ? 2 : -2,
-      },
-      { workforce: 3, rigor: 2, comms: 2, branding: 1, law: 2 },
-      {
-        leadTime: (o.overBand ? 3 : 0) + (accepted ? 0 : 7),
-        cx: (pressure ? -0.3 : 0) + (o.probation > 60 ? -0.3 : 0),
-        risk: pressure ? 1 : 0,
-      },
+      "offer",
+      "levers",
+      GROUP_LABEL.levers,
+      [
+        { id: "good", text: NOTE.goodLevers, comp: { comms: goodLevers } },
+        { id: "pressure", text: pressure ? NOTE.pressure : NOTE.noPressure, comp: { branding: pressure ? -2 : 1 }, kpi: { cx: pressure ? -0.3 : 0, risk: pressure ? 1 : 0 } },
+      ],
+      { comms: 2, branding: 1 },
     )
-    pickOptions(acc, REJECTION_TEMPLATES, [o.rejection], 1)
-    pickOptions(acc, DATA_OPTIONS, [o.data], 1)
+    score(acc, "offer", "probation", GROUP_LABEL.probation, [{ id: "days", text: o.probation <= 60 ? NOTE.probationOk : NOTE.probationBad, comp: { law: o.probation <= 60 ? 2 : -2 }, kpi: { cx: o.probation > 60 ? -0.3 : 0 } }], { law: 2 })
+    pickOptions(acc, REJECTION_TEMPLATES, [o.rejection], 1, "offer", "rejection")
+    pickOptions(acc, DATA_OPTIONS, [o.data], 1, "offer", "data")
   }
 
   // Report
-  if (s.report) pickOptions(acc, REPORT_METRICS, s.report.metrics, REPORT_PICK)
+  if (s.report) pickOptions(acc, REPORT_METRICS, s.report.metrics, REPORT_PICK, "report", "report")
 
   const comps = COMPETENCIES.map((c) => {
     const earned = acc.earned[c.key]
@@ -368,6 +450,8 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
     funnel,
     screeningCorrect,
     missedIntake,
+    ledger: acc.log,
+    groups: acc.groups,
   }
 }
 

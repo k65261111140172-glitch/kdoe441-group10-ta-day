@@ -13,7 +13,11 @@ const h = Number(process.env.HEIGHT ?? (w < 600 ? 844 : 768))
 const base = process.env.URL ?? "http://localhost:5173/"
 const ORDER = ["welcome", "pretest", "intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard", "reflection", "posttest", "thanks"]
 const FIELD = { pretest: ["pre"], intake: ["intake"], sourcing: ["sourcing"], screening: ["screening"], phone: ["phone"], crisis: ["crisis"], offer: ["offer"], dashboard: ["report"], reflection: ["reflection"], posttest: ["post", "feedback"] }
-const WORD_SKIP = '.sr-only, .paper, [data-paper], [data-glossary], .term-card, article[data-archetype], section[aria-labelledby$="preview-h"]'
+const DOC_SKIP = '.sr-only, .paper, [data-paper], [data-glossary], .term-card, article[data-archetype], section[aria-labelledby$="preview-h"], [data-card], .doc-frame'
+const WORD_SKIP = DOC_SKIP + ", [data-situation], [data-opt], [data-score-breakdown], [data-grade-cutoffs]"
+// v1.8.2: the 60-word limit covers instruction/story text only; situation lines, options and glossary/meter cards are
+// skipped above (documents such as CVs, the JD and letters were never counted), and `total` adds situation lines and
+// options back: every word the player reads to make the decision (target about 150 on a decision screen)
 
 const done = process.env.DONE === "1"
 const s = JSON.parse(fs.readFileSync(path.resolve("tests/fixtures/finished-session.json"), "utf8"))
@@ -52,16 +56,22 @@ page.on("pageerror", (e) => errors.push(e.message))
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()))
 await page.goto(base + "#/" + stage)
 await page.waitForTimeout(1500)
-const info = await page.evaluate((skip) => {
+const info = await page.evaluate(([skip, doc]) => {
   const n = (t) => (t ?? "").split(/\s+/).filter((x) => /\p{L}/u.test(x)).length
   const main = document.querySelector("main")
-  let words = n(main?.innerText)
-  for (const el of main?.querySelectorAll(skip) ?? []) if (!el.parentElement?.closest(skip) && el.getClientRects().length) words -= n(el.innerText)
+  const minus = (sel) => {
+    let c = n(main?.innerText)
+    for (const el of main?.querySelectorAll(sel) ?? []) if (!el.parentElement?.closest(sel) && el.getClientRects().length) c -= n(el.innerText)
+    return c
+  }
+  const words = minus(skip)
+  const total = minus(doc)
   const vis = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length) && getComputedStyle(el).visibility !== "hidden"
   const btns = [...document.querySelectorAll(".btn-sys")].filter(vis)
   return {
     hash: location.hash,
     words,
+    total,
     focus: [...document.querySelectorAll(".is-focus")].filter((e) => e.getClientRects().length).length,
     primaries: btns.length,
     enabledPrimaries: btns.filter((b) => !b.disabled).length,
@@ -71,7 +81,7 @@ const info = await page.evaluate((skip) => {
     text: main?.innerText,
     dashes: /[\u2013\u2014]|\s\u00b7\s/.test(main?.innerText ?? ""),
   }
-}, WORD_SKIP)
+}, [WORD_SKIP, DOC_SKIP])
 if (process.env.AXE === "1") {
   const { default: AxeBuilder } = await import("@axe-core/playwright")
   const r = await new AxeBuilder({ page }).analyze()

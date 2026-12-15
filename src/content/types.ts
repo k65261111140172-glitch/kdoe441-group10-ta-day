@@ -32,6 +32,8 @@ export interface Option {
   label: string
   /** short explanation shown after submitting */
   why: string
+  /** v1.8.2 the reason next to the score change, at most 9 words (falls back to `why`) */
+  note?: string
   /** "good" | "ok" | "bad" — drives the ✓ / ~ / ✗ icon in feedback */
   quality: "good" | "ok" | "bad"
   comp?: CompPoints

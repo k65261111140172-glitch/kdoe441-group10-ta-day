@@ -6,6 +6,7 @@ import { BOOLEAN_OPERATORS, GLOSSARY, GLOSSARY_ORDER, TERM_CARDS, type TermKey }
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { systemToast } from "@/components/SystemToast"
 import { useGame } from "@/game/store"
+import { MeterIntroCard, usePendingMeterIntro } from "@/components/meters"
 import { reducedMotion, useSettings } from "@/lib/settings"
 import { cn } from "@/lib/utils"
 
@@ -300,6 +301,8 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
   const { introduced, collected, introduce, collect } = useGlossary()
   const { autoTerms } = useSettings()
   const { review } = useGame()
+  // v1.8.2: a meter seen for the first time gets its intro card here first (one card at a time)
+  const meter = usePendingMeterIntro()
   const [found, setFound] = useState<TermKey[]>([])
   const [active, setActive] = useState<TermKey | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -337,12 +340,12 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
   }, [partKey])
 
   useEffect(() => {
-    if (active || review || !autoTerms) return
+    if (active || review || !autoTerms || meter.intro) return
     const next = found.find((k) => !introduced.includes(k) && !collected.includes(k))
     if (!next) return
     setActive(next)
     introduce(next)
-  }, [found, introduced, collected, active, review, autoTerms, introduce])
+  }, [found, introduced, collected, active, review, autoTerms, introduce, meter.intro])
 
   // collected some other way (tapped the term): the auto card is no longer needed
   useEffect(() => {
@@ -351,6 +354,7 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
 
   return (
     <div aria-live="polite" ref={slotRef} data-term-slot>
+      {!active && meter.intro && <MeterIntroCard intro={meter.intro} onDone={() => meter.done(meter.intro!.key)} />}
       {active && (
         <div className="term-card sys-enter" role="note" ref={cardRef} data-term-card={active} key={active}>
           <CardBody k={active} fresh />

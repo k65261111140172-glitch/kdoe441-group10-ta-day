@@ -129,6 +129,18 @@ function CheckMark() {
   )
 }
 
+/**
+ * v1.8.2: one sentence above a decision's options, at most 20 words: what is happening and what is at stake.
+ * Not counted in the 60-word limit (like the options and the term cards).
+ */
+export function Situation({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p className={cn("situation", className)} data-situation>
+      {children}
+    </p>
+  )
+}
+
 /** Small status/tag. Use only where it carries information. */
 export function Pill({ children, className }: { children: ReactNode; className?: string }) {
   return (

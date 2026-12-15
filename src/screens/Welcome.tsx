@@ -27,8 +27,9 @@ export function Welcome() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-var(--topbar))] max-w-5xl flex-col px-4">
       <div className="grid flex-1 content-center gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-center lg:gap-12">
-        {/* the mission: Sếp Cặp and his order */}
-        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-end">
+        <div className="space-y-4">
+          {/* the mission: Sếp Cặp and his order */}
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-end">
           <Mascot size={120} className="sys-enter max-sm:w-24" />
           <section className="sys-window sys-enter w-full flex-1 border-2 border-ink shadow-sticker" aria-labelledby="mission-h">
             <div className="sys-window__header sys-window__header--loud">
@@ -44,6 +45,9 @@ export function Welcome() {
               </p>
             </div>
           </section>
+          </div>
+          {/* laptops: under the mission; phones: under the form, so the start button stays in the first screen */}
+          <ScoringCard className="hidden lg:block" />
         </div>
 
         <div className="space-y-4">
@@ -115,10 +119,41 @@ export function Welcome() {
               {saved ? "Nhận nhiệm vụ mới" : "Chấp nhận nhiệm vụ"} <ArrowRight className="size-4" aria-hidden />
             </Button>
           </form>
+          <ScoringCard className="lg:hidden" />
         </div>
       </div>
       <p className="border-t-[1.5px] border-soft-line py-3 text-[13px]">KDOE441, Nhóm 10. Công ty và nhân vật đều hư cấu.</p>
     </div>
+  )
+}
+
+/** The 3-line scoring summary (at most 30 words); the full rules live at #scoring (docs/SCORING.md). */
+const SCORING_LINES = [
+  { icon: "⭐", text: "Quyết định đúng nghề TA được cộng điểm ngay." },
+  { icon: "⚠️", text: "Hỏi riêng tư, loại sai lý do, ép ứng viên: trừ điểm." },
+  { icon: "🏆", text: "Hạng theo % điểm tối đa: S\u00a0≥85%, A\u00a0≥70%, B\u00a0≥50%." },
+]
+
+function ScoringCard({ className }: { className?: string }) {
+  return (
+    <section className={cn("rounded-[14px] border-2 border-ink bg-card p-4 shadow-sticker", className)} aria-label="Cách tính điểm" data-scoring-card>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="m-0 text-base">Cách tính điểm</h2>
+        <a href="#scoring" className="text-sm font-semibold text-link hover:underline" data-scoring-link>
+          Xem đầy đủ →
+        </a>
+      </div>
+      <ul className="mt-2 space-y-1.5 text-[15px] leading-snug">
+        {SCORING_LINES.map((l) => (
+          <li key={l.icon} className="flex gap-2">
+            <span aria-hidden className="w-5 shrink-0 text-center">
+              {l.icon}
+            </span>
+            <span>{l.text}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
