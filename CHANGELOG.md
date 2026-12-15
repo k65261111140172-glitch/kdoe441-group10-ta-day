@@ -1,5 +1,13 @@
 # Change log
 
+## v1.8.1: thư từ chối khớp với lựa chọn dữ liệu, 2026-12-15
+
+- **Vấn đề:** thư từ chối ghi "hồ sơ sẽ được lưu lại" dù người chơi chọn xóa dữ liệu. Dòng "Dữ liệu ứng viên: …" còn nằm trong thân thư như một phần của email.
+- **Thay đổi:** câu về dữ liệu lấy theo lựa chọn, bỏ dòng ghi chú khỏi thân thư. Mỗi cách xử lý dữ liệu có đúng một câu, viết ở một chỗ duy nhất trong mã (src/content/offer.ts). Mẫu thư chỉ còn phần mở và phần kết, không tự ghi câu về dữ liệu. Lựa chọn hiện thành nhãn nhỏ "🗂 Xóa khi kết thúc" phía trên tờ thư. Chưa chọn thì thư không có câu về dữ liệu và nút gửi khóa với lý do "Còn thiếu: cách xử lý dữ liệu". Thư đã gửi xem lại được trong "Chi tiết" ở phần kết quả, giống hệt bản xem trước. Chọn lưu mãi hoặc gửi đối tác thì thư cũng ghi đúng như vậy, để người chơi thấy hậu quả trong chính lá thư của mình.
+- **Lý do:** thư phải khớp với quyết định của người chơi, và đúng tinh thần luật bảo vệ dữ liệu cá nhân.
+
+Không đổi: cách tính điểm, mã lựa chọn, dữ liệu gửi về Sheet. Chỉ nhãn và câu nhận xét của hai mẫu thư bỏ phần nói về lưu hồ sơ, vì câu đó nay thuộc về lựa chọn dữ liệu. Kiểm tra tự động mới (tests/letters.mjs): với từng cách xử lý dữ liệu, thư xem trước có đúng câu của lựa chọn đó, không có câu của lựa chọn khác, và thư đã gửi giống hệt; email offer đổi theo lương, ưu đãi và số ngày thử việc.
+
 ## v1.8: sau khi test với người dùng, 2026-12-15
 
 Giao diện mới "Startup Mission": bạn là sinh viên FTU nhập vào cơ thể một TA, có 1 ngày thử việc để đạt KPI. Mọi màn, mọi quyết định, cách tính điểm, câu hỏi trước và sau, dữ liệu gửi về Sheet đều giữ nguyên.

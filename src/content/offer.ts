@@ -70,30 +70,33 @@ export const PROBATION_OPTIONS = [
 /** threshold for the candidate to accept (salary part + levers) */
 export const ACCEPT_THRESHOLD = 1.2
 
-export const REJECTION_TEMPLATES: (Option & { body: string })[] = [
+/** Rejection letters: `body` and `sign` only. The sentence about the candidate's data is never in a template: it comes from DATA_SENTENCE (the player's data choice), see rejectionLetter(). */
+export const REJECTION_TEMPLATES: (Option & { body: string; sign: string })[] = [
   {
     id: "respectful",
-    label: "Cảm ơn, nêu kết quả rõ ràng, một góp ý cụ thể, hỏi ý kiến lưu hồ sơ",
+    label: "Cảm ơn, nêu kết quả rõ ràng, một góp ý cụ thể",
     body:
-      "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn. Nếu bạn đồng ý, chúng tôi muốn giữ hồ sơ của bạn cho các vị trí phù hợp sau này, bạn chỉ cần trả lời email này. Nếu không, hồ sơ sẽ được xóa. Chúc bạn thành công.",
-    why: "Tôn trọng, minh bạch và xin đồng ý trước khi lưu dữ liệu.",
+      "Chào bạn, cảm ơn bạn đã dành thời gian cho Lumora. Sau khi cân nhắc, chúng tôi đã chọn một ứng viên phù hợp hơn với các yêu cầu bắt buộc của vị trí lần này. Chúng tôi đánh giá cao sự chuẩn bị và thái độ của bạn.",
+    sign: "Chúc bạn thành công.",
+    why: "Tôn trọng và minh bạch: ứng viên biết kết quả, lý do và được cảm ơn.",
     quality: "good",
     comp: { branding: 3, comms: 2, law: 1 },
     kpi: { cx: 0.3 },
   },
   {
     id: "generic",
-    label: "Mẫu chung: “Rất tiếc, hồ sơ của bạn chưa phù hợp. Hồ sơ sẽ được lưu lại.”",
-    body:
-      "Chào bạn, rất tiếc hồ sơ của bạn chưa phù hợp với vị trí lần này. Hồ sơ của bạn sẽ được lưu lại trong hệ thống. Trân trọng.",
-    why: "Lịch sự nhưng lạnh, và tự ý lưu hồ sơ mà không hỏi.",
+    label: "Mẫu chung: “Rất tiếc, hồ sơ của bạn chưa phù hợp.”",
+    body: "Chào bạn, rất tiếc hồ sơ của bạn chưa phù hợp với vị trí lần này.",
+    sign: "Trân trọng.",
+    why: "Lịch sự nhưng lạnh: không cảm ơn, không nói lý do.",
     quality: "ok",
     comp: { branding: 1 },
   },
   {
     id: "ghost",
     label: "Không gửi gì, ứng viên tự hiểu",
-    body: "(Không có email nào được gửi.)",
+    body: "",
+    sign: "",
     why: "Ghosting làm hại thương hiệu nhà tuyển dụng.",
     quality: "bad",
     comp: { branding: -2, comms: -1 },
@@ -131,6 +134,29 @@ export const DATA_OPTIONS: Option[] = [
     comp: { law: -2, branding: -1 },
   },
 ]
+
+/**
+ * What the rejection letter says about the candidate's data, one sentence per DATA_OPTIONS id.
+ * The only place this sentence is written: the preview, the sent copy and the tests all read it from here.
+ * Bad choices are written truthfully too, so the player sees the consequence in their own letter.
+ */
+export const DATA_SENTENCE: Record<string, string> = {
+  consent:
+    "Nếu bạn đồng ý, chúng tôi xin phép lưu hồ sơ để liên hệ khi có vị trí phù hợp. Bạn chỉ cần trả lời email này để xác nhận. Nếu không, chúng tôi sẽ xóa hồ sơ khi đợt tuyển dụng kết thúc.",
+  delete: "Theo quy định bảo vệ dữ liệu cá nhân, chúng tôi sẽ xóa hồ sơ của bạn khi đợt tuyển dụng này kết thúc.",
+  keep: "Hồ sơ của bạn sẽ được lưu lại trong hệ thống của chúng tôi để dùng cho các đợt tuyển dụng sau.",
+  share: "Hồ sơ của bạn sẽ được chia sẻ với công ty đối tác của chúng tôi đang cần tuyển người.",
+}
+
+/**
+ * The rejection letter as paragraphs: template body, the data sentence for the player's choice, sign-off.
+ * null when no letter is sent ("ghost") or no template is chosen yet. No data choice yet: no data sentence.
+ */
+export function rejectionLetter(templateId: string, dataId: string): string[] | null {
+  const t = REJECTION_TEMPLATES.find((x) => x.id === templateId)
+  if (!t || t.id === "ghost") return null
+  return [t.body, DATA_SENTENCE[dataId], t.sign].filter((p): p is string => !!p)
+}
 
 // 17:45 End-of-day report: pick 2 metrics.
 export const REPORT_PICK = 2

@@ -8,7 +8,7 @@ import { FeedbackPanel, NextButton, StepShell } from "@/components/StepShell"
 import { systemToast } from "@/components/SystemToast"
 import { Slider } from "@/components/ui/slider"
 import { BAND, ROLE } from "@/content/company"
-import { CANDIDATE_ASK, CANDIDATE_EMAIL, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, PROBATION_OPTIONS, REJECTION_TEMPLATES } from "@/content/offer"
+import { CANDIDATE_ASK, CANDIDATE_EMAIL, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, PROBATION_OPTIONS, REJECTION_TEMPLATES, rejectionLetter } from "@/content/offer"
 import { offerCandidates, offerScore } from "@/game/engine"
 import { useGame } from "@/game/store"
 import { playSent, playSfx, startTyping } from "@/lib/sound"
@@ -35,7 +35,7 @@ const REJ_UI: Record<string, { icon: string; short: string }> = {
 }
 const DATA_UI: Record<string, { icon: string; short: string }> = {
   consent: { icon: "🙋", short: "Hỏi rồi mới giữ" },
-  delete: { icon: "🧹", short: "Xóa ngay" },
+  delete: { icon: "🧹", short: "Xóa khi kết thúc" },
   keep: { icon: "🗄️", short: "Lưu mãi" },
   share: { icon: "📦", short: "Gửi đối tác" },
 }
@@ -153,7 +153,7 @@ export function Offer() {
 
   const offerMissing = [levers.length === 0 && "ưu đãi", !probation && "thử việc"].filter(Boolean) as string[]
   const offerReady = offerMissing.length === 0
-  const rejMissing = [!rejection && "thư", !data && "dữ liệu"].filter(Boolean) as string[]
+  const rejMissing = [!rejection && "nội dung thư", !data && "cách xử lý dữ liệu"].filter(Boolean) as string[]
   const tpl = REJECTION_TEMPLATES.find((t) => t.id === rejection)
 
   const goodData = data === "consent" || data === "delete"
@@ -204,13 +204,13 @@ export function Offer() {
         arrow={false}
         onClick={sendRejection}
         disabled={!rejection || !data || rejState !== "idle"}
-        reason={rejState === "idle" ? `Còn ${rejMissing.length} mục ⚠` : undefined}
+        reason={rejState === "idle" ? `Còn thiếu: ${rejMissing.join(", ")}` : undefined}
         aria-live="polite"
         data-send
       />
     )
 
-  const hint = shown === 0 ? "Đặt 3 khối rồi gửi [offer](offer)." : shown === 1 ? "Đọc câu trả lời." : shown === 2 ? "Chọn thư và cách xử lý dữ liệu." : "Xem kết quả."
+  const hint = shown === 0 ? "Đặt 3 khối rồi gửi [offer](offer)." : shown === 1 ? "Đọc câu trả lời." : shown === 2 ? "Chọn thư và dữ liệu." : "Xem kết quả."
 
   const candEmail = (
     <DocFrame label="✉️ Ứng viên" aria-label={`Email của ${cand.name}`}>
@@ -351,7 +351,7 @@ export function Offer() {
           <div className="space-y-3">
             <fieldset>
               <legend className="mb-1.5 font-display font-extrabold">
-                <Tick ok={!!rejection} /> Nội dung
+                <Tick ok={!!rejection} /> Thư
               </legend>
               <div className="grid gap-2" role="radiogroup" aria-label="Nội dung thư">
                 {REJECTION_TEMPLATES.map((t) => {
@@ -386,17 +386,7 @@ export function Offer() {
               </div>
             </fieldset>
           </div>
-          <DocFrame label="✉️ Thư từ chối" aria-label="Xem trước thư từ chối">
-            <div className="space-y-2 text-sm leading-relaxed" aria-live="polite">
-              <p className="border-b border-dashed border-soft-line pb-1.5 text-[13px]">
-                <b>Đến:</b> {rej.name}
-                <br />
-                <b>Tiêu đề:</b> Kết quả ứng tuyển {ROLE.title}
-              </p>
-              {tpl ? rejection === "ghost" ? <p>(Không có thư nào được gửi.)</p> : <p>{tpl.body}</p> : <Empty>chọn nội dung thư</Empty>}
-              {data && <p className="text-[13px]">Dữ liệu ứng viên: {DATA_OPTIONS.find((d) => d.id === data)?.label}</p>}
-            </div>
-          </DocFrame>
+          <RejectionLetter label="✉️ Thư từ chối" to={rej.name} rejection={rejection} data={data} preview />
         </div>
       )}
 
@@ -456,6 +446,7 @@ export function Offer() {
                   : "Dạ, em cảm ơn ạ."
             }
           />
+          <RejectionLetter label="✉️ Thư đã gửi" to={rej.name} rejection={rejection} data={data} />
           <Outcome good={rejection === "respectful" && goodData}>
             {data === "keep" || data === "share"
               ? "Giữ hoặc chia sẻ hồ sơ khi chưa được đồng ý là vi phạm quy định dữ liệu cá nhân."
@@ -584,6 +575,41 @@ function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; o
         </li>
       </ul>
     </div>
+  )
+}
+
+/**
+ * The rejection letter, built only by rejectionLetter() (template + the data sentence for the player's choice).
+ * The data choice is a chip above the paper, never a line inside the letter.
+ */
+function RejectionLetter({ label, to, rejection, data, preview = false }: { label: string; to: string; rejection: string; data: string; preview?: boolean }) {
+  const paras = rejectionLetter(rejection, data)
+  const ui = DATA_UI[data]
+  return (
+    <DocFrame
+      label={label}
+      aria-label={preview ? "Xem trước thư từ chối" : "Thư từ chối đã gửi"}
+      actions={
+        ui && (
+          <span className="chip bg-card font-body text-[12px]" data-data-chip={data}>
+            <span aria-hidden>🗂</span> <span className="sr-only">Dữ liệu: </span>
+            {ui.short}
+          </span>
+        )
+      }
+      data-letter={preview ? "preview" : "sent"}
+    >
+      <div className="space-y-2 text-sm leading-relaxed" aria-live={preview ? "polite" : undefined}>
+        <p className="border-b border-dashed border-soft-line pb-1.5 text-[13px]">
+          <b>Đến:</b> {to}
+          <br />
+          <b>Tiêu đề:</b> Kết quả ứng tuyển {ROLE.title}
+        </p>
+        <div className="space-y-2" data-letter-body>
+          {!rejection ? <Empty>chọn nội dung thư</Empty> : paras ? paras.map((p) => <p key={p}>{p}</p>) : <p>(Không có thư nào được gửi.)</p>}
+        </div>
+      </div>
+    </DocFrame>
   )
 }
 
