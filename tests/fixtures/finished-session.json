@@ -1,0 +1,167 @@
+{
+ "id": "TEAM99-fixture",
+ "uuid": "00000000-0000-4000-8000-000000000099",
+ "testerCode": "TEAM99",
+ "consent": true,
+ "createdAt": "2026-12-15T13:15:17.502Z",
+ "updatedAt": "2026-12-15T13:15:40.264Z",
+ "startedAt": 1797340517502,
+ "stage": "thanks",
+ "stageEnteredAt": 1797340540264,
+ "stepTimes": {
+  "pretest": 2336,
+  "intake": 1662,
+  "sourcing": 1335,
+  "screening": 6581,
+  "phone": 1529,
+  "crisis": 1058,
+  "offer": 2895,
+  "dashboard": 1952,
+  "reflection": 818,
+  "posttest": 2596
+ },
+ "pre": {
+  "q1": [
+   "b"
+  ],
+  "q2": [
+   "b"
+  ],
+  "q3": [
+   "c"
+  ],
+  "q4": [
+   "a",
+   "c"
+  ],
+  "q5": [
+   "b"
+  ]
+ },
+ "finishedAt": 1797340539455,
+ "terms": {
+  "introduced": [],
+  "opened": []
+ },
+ "intake": {
+  "asked": [
+   "vague",
+   "where",
+   "context"
+  ]
+ },
+ "sourcing": {
+  "alloc": {
+   "linkedin": 0,
+   "topcv": 5,
+   "facebook": 5,
+   "university": 0,
+   "referral": 0
+  },
+  "booleanId": "broad",
+  "booleanText": ""
+ },
+ "interrupts": [],
+ "screening": {
+  "decisions": {
+   "polished": {
+    "decision": "shortlist"
+   },
+   "buzzword": {
+    "decision": "shortlist"
+   },
+   "senior": {
+    "decision": "shortlist"
+   },
+   "plain": {
+    "decision": "reject",
+    "reason": "ats"
+   },
+   "gap": {
+    "decision": "reject",
+    "reason": "ats"
+   },
+   "lowEnglish": {
+    "decision": "reject",
+    "reason": "ats"
+   }
+  },
+  "columns": {
+   "plain": "reject",
+   "gap": "reject",
+   "lowEnglish": "reject",
+   "polished": "shortlist",
+   "senior": "shortlist",
+   "buzzword": "shortlist"
+  }
+ },
+ "phone": {
+  "candidateId": "polished",
+  "asked": [
+   "leading",
+   "personal",
+   "motivation"
+  ],
+  "decision": "invite-anyway"
+ },
+ "crisis": {
+  "actions": [
+   "scold",
+   "wait"
+  ],
+  "hmReply": "rush"
+ },
+ "offer": {
+  "salary": 12,
+  "overBand": false,
+  "levers": [
+   "pressure"
+  ],
+  "probation": 90,
+  "rejection": "ghost",
+  "data": "share"
+ },
+ "report": {
+  "metrics": [
+   "views",
+   "cvs"
+  ]
+ },
+ "reflection": {
+  "answers": [
+   "TA làm nhiều việc hơn mình nghĩ.",
+   "",
+   ""
+  ],
+  "checklist": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "post": {
+  "q1": [
+   "c"
+  ],
+  "q2": [
+   "d"
+  ],
+  "q3": [
+   "d"
+  ],
+  "q4": [
+   "e",
+   "d"
+  ],
+  "q5": [
+   "c"
+  ]
+ },
+ "feedback": {
+  "usefulness": 2,
+  "intention": 1,
+  "comment": "Hay, nên có thêm ví dụ......................................................................................................................................................................................................................................................................................"
+ }
+}

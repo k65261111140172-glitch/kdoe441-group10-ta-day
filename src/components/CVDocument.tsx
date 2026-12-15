@@ -11,7 +11,7 @@ function mark(text: string, on: boolean): ReactNode {
   const parts = text.split(JD_TERMS)
   return parts.map((p, i) =>
     i % 2 === 1 ? (
-      <mark key={i} className="rounded-[2px] bg-brand-100 px-0.5 text-inherit" data-jd>
+      <mark key={i} className="claim" data-jd>
         {p}
       </mark>
     ) : (
@@ -32,7 +32,7 @@ export function CVDocument({ cv, jd = false, className }: { cv: CV; jd?: boolean
       aria-label={`CV của ${cv.name}`}
       data-archetype={cv.archetype}
       lang="en"
-      className={cn("mx-auto w-full max-w-[600px] border border-gray-300 bg-white px-6 py-7 font-cv text-[13.5px] leading-[1.45] text-gray-900 sm:aspect-[1/1.414] sm:px-10 sm:py-9", className)}
+      className={cn("paper mx-auto w-full max-w-[600px] px-6 py-7 font-cv text-[13.5px] leading-[1.45] text-gray-900 sm:aspect-[1/1.414] sm:px-10 sm:py-9", className)}
     >
       <header className="text-center">
         <h3 className="font-cv text-[22px] font-semibold tracking-[0.01em]" lang="vi">

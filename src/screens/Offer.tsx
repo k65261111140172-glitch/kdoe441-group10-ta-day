@@ -1,15 +1,14 @@
 import { nextLabel } from "@/content/steps"
-import { AlertTriangle, Check, CircleCheck, Loader2, Send } from "lucide-react"
-import type { ReactNode } from "react"
-import { motion } from "motion/react"
-import { useEffect, useState } from "react"
-import { HypoBadge, OptionCard, PersonAvatar } from "@/components/bits"
-import { TypingIndicator } from "@/components/Chat"
-import { FeedbackPanel, NextButton, StepShell, Task } from "@/components/StepShell"
-import { Button } from "@/components/ui/button"
+import { Loader2, Send } from "lucide-react"
+import { useEffect, useState, type ReactNode } from "react"
+import { DocFrame, OptionCard } from "@/components/bits"
+import { DialogueLine, TypingIndicator } from "@/components/Chat"
+import { Term } from "@/components/glossary"
+import { FeedbackPanel, NextButton, StepShell } from "@/components/StepShell"
+import { systemToast } from "@/components/SystemToast"
 import { Slider } from "@/components/ui/slider"
 import { BAND, ROLE } from "@/content/company"
-import { CANDIDATE_ASK, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, PROBATION_OPTIONS, REJECTION_TEMPLATES } from "@/content/offer"
+import { CANDIDATE_ASK, CANDIDATE_EMAIL, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, PROBATION_OPTIONS, REJECTION_TEMPLATES } from "@/content/offer"
 import { offerCandidates, offerScore } from "@/game/engine"
 import { useGame } from "@/game/store"
 import { playSent, playSfx, startTyping } from "@/lib/sound"
@@ -18,6 +17,28 @@ import { scaled, wait } from "@/lib/timing"
 import { cn } from "@/lib/utils"
 
 type SendState = "idle" | "sending" | "sent"
+
+/** 0 compose the offer, 1 the candidate's reply, 2 rejection letter + data; PARTS.length = result */
+const PARTS = ["Soạn offer", "Phản hồi", "Từ chối"]
+
+/** Short labels on screen (the full option text stays for screen readers and in the letter preview). */
+const LEVER_UI: Record<string, { icon: string; short: string }> = {
+  training: { icon: "🎓", short: "Học nghiệp vụ" },
+  path: { icon: "📈", short: "Lộ trình 6 tháng" },
+  hybrid: { icon: "🏠", short: "Hybrid" },
+  pressure: { icon: "⏱️", short: "Thưởng chốt nhanh" },
+}
+const REJ_UI: Record<string, { icon: string; short: string }> = {
+  respectful: { icon: "💌", short: "Thư tử tế" },
+  generic: { icon: "📄", short: "Mẫu chung" },
+  ghost: { icon: "🙈", short: "Không gửi gì" },
+}
+const DATA_UI: Record<string, { icon: string; short: string }> = {
+  consent: { icon: "🙋", short: "Hỏi rồi mới giữ" },
+  delete: { icon: "🧹", short: "Xóa ngay" },
+  keep: { icon: "🗄️", short: "Lưu mãi" },
+  share: { icon: "📦", short: "Gửi đối tác" },
+}
 
 export function Offer() {
   const { session, cvs, update, next, setClockExtra, review } = useGame()
@@ -32,6 +53,7 @@ export function Offer() {
     sent: boolean
     rejection: string
     data: string
+    part?: number
   }
   const [draft] = useState(() => (saved ? undefined : loadDraft<Draft>(session?.id, "offer")))
   const [salary, setSalary] = useState(saved?.salary && !saved.overBand ? saved.salary : (draft?.salary ?? 13))
@@ -41,16 +63,44 @@ export function Offer() {
   const [offerState, setOfferState] = useState<SendState>(saved || draft?.sent ? "sent" : "idle")
   const [replied, setReplied] = useState(!!saved || !!draft?.sent)
   const [candTyping, setCandTyping] = useState(false)
-  const [tab, setTab] = useState<"offer" | "reject">(saved ? "reject" : "offer")
+  const [part, setPart] = useState(saved ? PARTS.length : draft?.sent ? Math.max(1, Math.min(2, draft.part ?? 1)) : 0)
   const [rejection, setRejection] = useState(saved?.rejection ?? draft?.rejection ?? "")
   const [data, setData] = useState(saved?.data ?? draft?.data ?? "")
   const [rejState, setRejState] = useState<SendState>(saved ? "sent" : "idle")
   const submitted = !!saved || rejState === "sent"
-  useDraft(session?.id, "offer", { salary, overBand, levers, probation, sent: replied, rejection, data }, !submitted && !review)
+  const shown = review || submitted ? PARTS.length : part
+  useDraft(
+    session?.id,
+    "offer",
+    {
+      salary,
+      overBand,
+      levers,
+      probation,
+      sent: replied,
+      rejection,
+      data,
+      part,
+    },
+    !submitted && !review,
+  )
 
   useEffect(() => {
     setClockExtra(offerState === "sent" ? 25 : 0)
   }, [offerState, setClockExtra])
+
+  // context that used to sit in banners: one short toast each, when the composer first opens
+  useEffect(() => {
+    if (saved || review || draft?.sent) return
+    if (backup) systemToast("note", `${cand.name} thay ứng viên 14:00, lead time thêm 2 ngày.`, { id: "offer-backup" })
+    if (!knewBand)
+      systemToast("note", "Bạn chưa hỏi band lúc intake, giờ mới biết.", {
+        id: "offer-band",
+        silent: backup,
+      })
+    // once per visit
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const result_ = offerScore(salary, levers, overBand)
   const finalSalary = overBand ? CANDIDATE_ASK : salary
@@ -61,14 +111,16 @@ export function Offer() {
     setLevers((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length < LEVER_PICK ? [...l, id] : l))
   }
 
-  /** the reply replaces the task card at the top: bring it into view */
-  const showResult = () => setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 60)
+  /** the new part replaces the old one at the top: bring it into view */
+  const toTop = () => setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 60)
 
   const sendOffer = async () => {
     setOfferState("sending")
     await wait(scaled(1100))
     setOfferState("sent")
     playSent()
+    setPart(1)
+    toTop()
     await wait(scaled(500))
     setCandTyping(true)
     const stop = startTyping()
@@ -77,7 +129,6 @@ export function Offer() {
     setCandTyping(false)
     playSfx("received")
     setReplied(true)
-    showResult()
   }
 
   const sendRejection = async () => {
@@ -96,335 +147,325 @@ export function Offer() {
     })
     clearDraft(session?.id, "offer")
     setRejState("sent")
-    showResult()
+    setPart(PARTS.length)
+    toTop()
   }
 
-  const offerMissing = [levers.length === 0 && "chọn ít nhất 1 điều kiện ngoài lương ở mục 2", !probation && "chọn thời gian thử việc ở mục 3"].filter(Boolean) as string[]
+  const offerMissing = [levers.length === 0 && "ưu đãi", !probation && "thử việc"].filter(Boolean) as string[]
   const offerReady = offerMissing.length === 0
-  const rejMissing = [!rejection && "chọn nội dung thư", !data && "chọn cách xử lý dữ liệu"].filter(Boolean) as string[]
+  const rejMissing = [!rejection && "thư", !data && "dữ liệu"].filter(Boolean) as string[]
   const tpl = REJECTION_TEMPLATES.find((t) => t.id === rejection)
 
   const goodData = data === "consent" || data === "delete"
-  const candPerson = { name: cand.name, seed: `${cand.name} - Candidate`, bg: "amber" as const }
-  const rejPerson = { name: rej.name, seed: `${rej.name} - Candidate`, bg: "amber" as const }
+  const candPerson = {
+    name: cand.name,
+    seed: `${cand.name} - Candidate`,
+    bg: "amber" as const,
+  }
+  const rejPerson = {
+    name: rej.name,
+    seed: `${rej.name} - Candidate`,
+    bg: "amber" as const,
+  }
+  const offerGood = result_.accepted && !overBand
 
-  const primary = submitted ? (
-    <NextButton label={nextLabel("offer")} onClick={next} />
-  ) : tab === "offer" && replied ? (
-    <NextButton label="Soạn thư từ chối" onClick={() => setTab("reject")} data-to-reject />
-  ) : undefined
+  const sendLabel = (state: SendState, label: string) => (state === "sending" ? "Đang gửi…" : state === "sent" ? "Đã gửi" : label)
+  const sendIcon = (state: SendState) => (state === "sending" ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Send className="size-4" aria-hidden />)
 
-  const deadline = (t: string) => <span className="num rounded-sm border border-accent-200 bg-accent-50 px-1.5 py-px font-semibold text-accent-800">{t}</span>
-  const task =
-    tab === "offer" ? (
-      <Task n="Bước 1/2">
-        Gửi offer cho {cand.name} trước {deadline("17:30")}
-      </Task>
+  const primary =
+    shown >= PARTS.length ? (
+      !review && <NextButton label={nextLabel("offer")} onClick={next} />
+    ) : shown === 0 ? (
+      <NextButton
+        label={sendLabel(offerState, "Gửi offer")}
+        icon={sendIcon(offerState)}
+        arrow={false}
+        onClick={sendOffer}
+        disabled={!offerReady || offerState !== "idle"}
+        reason={offerState === "idle" ? `Còn ${offerMissing.length} mục ⚠` : undefined}
+        aria-live="polite"
+        data-send
+      />
+    ) : shown === 1 ? (
+      <NextButton
+        label="Soạn thư từ chối"
+        onClick={() => {
+          setPart(2)
+          toTop()
+        }}
+        disabled={!replied}
+        reason="Chờ ứng viên trả lời"
+        data-to-reject
+      />
     ) : (
-      <Task n="Bước 2/2">
-        Gửi thư từ chối cho {rej.name} trước {deadline("18:00")}
-      </Task>
+      <NextButton
+        label={sendLabel(rejState, rejection === "ghost" ? "Lưu quyết định" : "Gửi thư từ chối")}
+        icon={sendIcon(rejState)}
+        arrow={false}
+        onClick={sendRejection}
+        disabled={!rejection || !data || rejState !== "idle"}
+        reason={rejState === "idle" ? `Còn ${rejMissing.length} mục ⚠` : undefined}
+        aria-live="polite"
+        data-send
+      />
     )
 
-  // after sending: the reply replaces the task card (teal = good outcome, amber = declined / needs review)
-  const result =
-    tab === "offer" ? (
-      candTyping ? (
-        <div className="rounded-md border bg-card px-3 py-2.5">
-          <TypingIndicator person={candPerson} />
-        </div>
-      ) : replied ? (
-        <ReplyCard
-          person={candPerson}
-          time="17:40"
-          good={result_.accepted && !overBand}
-          quote={
-            result_.accepted
-              ? "Em cảm ơn chị. Em xin nhận offer và sẽ bắt đầu trong vòng 30 ngày ạ."
-              : "Em cảm ơn chị. Em quyết định nhận offer bên kia vì phù hợp hơn với mong muốn của em ạ."
-          }
-          consequence={
-            !result_.accepted
-              ? "Ứng viên từ chối, phải tuyển lại thêm khoảng 7 ngày."
-              : overBand
-                ? "Ứng viên nhận, nhưng vượt band nên phải chờ duyệt thêm 3 ngày."
-                : "Ứng viên nhận offer trong band, headcount thêm 1."
-          }
-        />
-      ) : undefined
-    ) : submitted ? (
-      <ReplyCard
-        person={rejPerson}
-        time={rejection === "ghost" ? "3 ngày sau" : "17:55"}
-        good={rejection === "respectful" && goodData}
-        quote={
-          rejection === "ghost"
-            ? "Chị ơi, em vẫn chưa nhận được kết quả phỏng vấn ạ?"
-            : rejection === "respectful"
-              ? "Em cảm ơn chị đã báo kết quả rõ ràng và góp ý cho em ạ."
-              : "Dạ, em cảm ơn ạ."
-        }
-        consequence={
-          data === "keep" || data === "share"
-            ? "Giữ hoặc chia sẻ hồ sơ khi chưa được đồng ý là vi phạm quy định dữ liệu cá nhân."
-            : rejection === "ghost"
-              ? "Ứng viên không nhận được kết quả, dễ để lại ấn tượng xấu về công ty."
-              : rejection === "generic"
-                ? "Thư mẫu chung, ứng viên không biết mình cần cải thiện gì."
-                : "Ứng viên vẫn có ấn tượng tốt về công ty."
-        }
-      />
-    ) : undefined
+  const hint = shown === 0 ? "Đặt 3 khối rồi gửi [offer](offer)." : shown === 1 ? "Đọc câu trả lời." : shown === 2 ? "Chọn thư và cách xử lý dữ liệu." : "Xem kết quả."
 
-  return (
-    <StepShell stage="offer" task={task} result={result} primary={primary} wide>
-      {backup && (
-        <p className="mb-3 rounded-md border border-accent-200 bg-accent-50 p-2.5 text-sm text-accent-800" role="note">
-          Ứng viên lúc 14:00 không đi tiếp, anh Quân đưa {cand.name} vào thay. Lead time thêm 2 ngày.
-        </p>
-      )}
-
-      {/* the two letters as numbered sub-steps */}
-      <div role="tablist" aria-label="Thư cần gửi" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        {(
-          [
-            ["offer", 1, `Offer cho ${cand.name}`, replied],
-            ["reject", 2, `Thư từ chối ${rej.name}`, submitted],
-          ] as const
-        ).map(([id, n, label, done], i) => (
-          <div key={id} className="flex items-center gap-2">
-            {i > 0 && <span className="hidden h-px w-6 bg-gray-450 sm:block" aria-hidden />}
-            <button
-              role="tab"
-              type="button"
-              aria-selected={tab === id}
-              disabled={id === "reject" && !replied}
-              onClick={() => setTab(id)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-                tab === id ? "border-primary bg-brand-50 text-brand-800" : "bg-card enabled:hover:bg-hover",
-              )}
-              data-tab={id}
-            >
-              <span
-                className={cn(
-                  "num flex size-5 items-center justify-center rounded-full text-[12px]",
-                  done ? "bg-brand-100 text-brand-800" : tab === id ? "bg-primary text-primary-foreground" : "border border-gray-900",
-                )}
-                aria-hidden
-              >
-                {done ? <Check className="size-3" /> : n}
-              </span>
-              {label}
-              {done && <span className="sr-only">(đã gửi)</span>}
-            </button>
-          </div>
+  const candEmail = (
+    <DocFrame label="✉️ Ứng viên" aria-label={`Email của ${cand.name}`}>
+      <div className="space-y-2 text-sm leading-relaxed">
+        {CANDIDATE_EMAIL(cand.name).map((p) => (
+          <p key={p}>
+            <Highlight text={p} />
+          </p>
         ))}
       </div>
+    </DocFrame>
+  )
 
-      {tab === "offer" ? (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <section className="min-w-0 rounded-lg border bg-card" aria-labelledby="offer-h">
-            <h2 id="offer-h" className="border-b px-4 py-2.5 text-base">
-              Soạn offer
-            </h2>
-            <ol className="divide-y">
-              <ComposerBlock n={1} title="Lương gross mỗi tháng" done>
-                <SalaryStrip salary={salary} overBand={overBand} locked={offerLocked} onChange={setSalary} />
-                <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={overBand}
-                    disabled={offerLocked}
-                    onChange={(e) => setOverBand(e.target.checked)}
-                    className="mt-0.5 size-4 accent-primary"
-                    data-overband
-                  />
-                  Vượt band, trả đúng {vn(CANDIDATE_ASK)} triệu (phải xin duyệt)
-                </label>
-                {!knewBand && <p className="mt-2 rounded-md border border-accent-200 bg-accent-50 px-2.5 py-1.5 text-sm text-accent-800">Bạn chưa hỏi band lúc intake nên giờ mới biết.</p>}
-              </ComposerBlock>
+  return (
+    <StepShell stage="offer" primary={primary} hint={hint} parts={PARTS} part={shown} wide aside={shown === 0 ? candEmail : undefined} asideWidth={280}>
+      {shown === 0 && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
+          <ol className="space-y-3" aria-label="Các khối của offer">
+            <ComposerBlock icon="💰" title="Lương" ok>
+              <SalaryStrip salary={salary} overBand={overBand} locked={offerLocked} onChange={setSalary} />
+              <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={overBand} disabled={offerLocked} onChange={(e) => setOverBand(e.target.checked)} className="mt-0.5 size-4 accent-tangerine" data-overband />
+                <span>
+                  Vượt band: <span className="num">{vn(CANDIDATE_ASK)}</span>
+                  <span className="sr-only"> triệu, phải xin duyệt</span>
+                </span>
+              </label>
+            </ComposerBlock>
 
-              <ComposerBlock n={2} title={`Điều kiện ngoài lương (chọn ${LEVER_PICK})`} done={levers.length > 0} next={!offerLocked && levers.length === 0}>
-                <p className="mb-2 text-sm">
-                  <span className="font-semibold">Ứng viên quan tâm:</span> học nghiệp vụ bài bản và lộ trình phát triển rõ ràng.
-                </p>
-                <div className="grid gap-2">
-                  {LEVERS.map((l) => (
+            <ComposerBlock icon="🎁" title={`${LEVER_PICK} ưu đãi`} ok={levers.length > 0}>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {LEVERS.map((l) => {
+                  const ui = LEVER_UI[l.id] ?? { icon: "•", short: l.label }
+                  return (
                     <OptionCard
                       key={l.id}
                       multi
                       selected={levers.includes(l.id)}
                       disabled={offerLocked || (!levers.includes(l.id) && levers.length >= LEVER_PICK)}
                       onToggle={() => toggleLever(l.id)}
-                      result={offerState === "sent" && levers.includes(l.id) ? l.quality : undefined}
-                      why={l.why}
                       className="py-2"
                     >
-                      <span className="text-sm">{l.label}</span>
+                      <span className="text-sm font-semibold" title={l.label}>
+                        <span aria-hidden>{ui.icon}</span> {ui.short}
+                      </span>
+                      <span className="sr-only">: {l.label}</span>
                     </OptionCard>
-                  ))}
-                </div>
-              </ComposerBlock>
-
-              <ComposerBlock n={3} title="Thời gian thử việc" done={probation > 0} next={!offerLocked && levers.length > 0 && !probation}>
-                <p className="mb-2 text-sm">Ứng viên có thể bắt đầu: {cand.availability.toLowerCase()}.</p>
-                <div className="flex gap-2" role="radiogroup" aria-label="Thời gian thử việc">
-                  {PROBATION_OPTIONS.map((p) => (
-                    <button
-                      key={p.days}
-                      type="button"
-                      role="radio"
-                      aria-checked={probation === p.days}
-                      disabled={offerLocked}
-                      onClick={() => setProbation(p.days)}
-                      className={cn(
-                        "num h-10 flex-1 rounded-md border bg-card text-sm font-medium transition-colors enabled:hover:bg-hover disabled:cursor-not-allowed",
-                        probation === p.days && "border-primary bg-selected enabled:hover:bg-selected",
-                        offerState === "sent" && probation === p.days && !p.legal && "border-danger-600 bg-danger-50 text-danger-700",
-                      )}
-                      data-probation={p.days}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-              </ComposerBlock>
-            </ol>
-          </section>
-
-          {/* live preview of the email; the send button sits at its bottom-right */}
-          <section className="flex min-w-0 flex-col rounded-lg border bg-card" aria-labelledby="preview-h">
-            <div className="border-b px-4 py-2.5">
-              <h2 id="preview-h" className="text-base">
-                Xem trước email
-              </h2>
-              <div className="mt-1.5 flex items-center gap-2 text-sm">
-                <PersonAvatar seed={candPerson.seed} bg="amber" name={cand.name} size={24} />
-                <span>
-                  <span className="font-semibold">Đến:</span> {cand.name}
-                </span>
+                  )
+                })}
               </div>
-              <p className="mt-0.5 text-sm">
-                <span className="font-semibold">Tiêu đề:</span> Thư mời nhận việc {ROLE.title}
+            </ComposerBlock>
+
+            <ComposerBlock
+              icon="⏳"
+              title={
+                <>
+                  <Term k="probation">Thử việc</Term> (ngày)
+                </>
+              }
+              ok={probation > 0}
+            >
+              <div className="flex gap-2" role="radiogroup" aria-label="Thời gian thử việc">
+                {PROBATION_OPTIONS.map((p) => (
+                  <button
+                    key={p.days}
+                    type="button"
+                    role="radio"
+                    aria-checked={probation === p.days}
+                    disabled={offerLocked}
+                    onClick={() => setProbation(p.days)}
+                    className={cn(
+                      "num h-10 flex-1 rounded-[10px] border-2 border-soft-line bg-card font-display text-[15px] font-bold transition-colors enabled:hover:border-ink enabled:hover:bg-hover disabled:cursor-default",
+                      probation === p.days && "border-ink bg-selected shadow-sticker-sm enabled:hover:bg-selected",
+                    )}
+                    aria-label={p.label}
+                    data-probation={p.days}
+                  >
+                    {p.days}
+                  </button>
+                ))}
+              </div>
+            </ComposerBlock>
+          </ol>
+
+          {/* the letter, built from the blocks the player sets */}
+          <DocFrame label="✉️ Email offer" aria-label="Xem trước email offer">
+            <div className="space-y-2 text-sm leading-relaxed" aria-live="polite">
+              <p className="border-b border-dashed border-soft-line pb-1.5 text-[13px]">
+                <b>Đến:</b> {cand.name}
+                <br />
+                <b>Tiêu đề:</b> Thư mời nhận việc {ROLE.title}
               </p>
-            </div>
-            <div className="space-y-2.5 px-4 py-3 text-sm leading-relaxed" aria-live="polite">
               <p>Chào {cand.name},</p>
               <p>
-                Lumora Việt Nam trân trọng mời bạn nhận vị trí {ROLE.title}, mức lương <Block>{vn(finalSalary)} triệu gross mỗi tháng</Block>.
+                Lumora Việt Nam trân trọng mời bạn nhận vị trí {ROLE.title}, mức lương <mark className="claim">{vn(finalSalary)} triệu gross mỗi tháng</mark>.
               </p>
-              <p>{levers.length ? levers.map((id) => <Block key={id}>{LEVER_SENTENCE[id]} </Block>) : <Empty>điều kiện ngoài lương (mục 2)</Empty>}</p>
-              <p>Bạn nhận việc trong 30 ngày, thời gian thử việc {probation ? <Block>{probation} ngày</Block> : <Empty>chọn ở mục 3</Empty>}.</p>
+              <p>
+                {levers.length ? (
+                  levers.map((id) => (
+                    <mark key={id} className="claim mr-1">
+                      {LEVER_SENTENCE[id]}
+                    </mark>
+                  ))
+                ) : (
+                  <Empty>ưu đãi ngoài lương</Empty>
+                )}
+              </p>
+              <p>Bạn nhận việc trong 30 ngày, thời gian thử việc {probation ? <mark className="claim">{probation} ngày</mark> : <Empty>số ngày</Empty>}.</p>
               <p>Bạn phản hồi giúp trong 3 ngày làm việc nhé. Có câu hỏi gì, bạn trả lời thẳng thư này cho bộ phận Tuyển dụng.</p>
+              <p className="text-[12px]">Lương, band và offer khác trong trò chơi là số liệu giả định.</p>
             </div>
-            <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
-              <HypoBadge>Lương, band và offer khác là giả định</HypoBadge>
-              <SendButton state={offerState} disabled={!offerReady || !!review} onClick={sendOffer} label="Gửi offer" reason={offerMissing.length ? `Còn thiếu: ${offerMissing.join("; ")}` : undefined} />
-            </div>
-          </section>
-        </div>
-      ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <section className="min-w-0 rounded-lg border bg-card" aria-labelledby="rej-h">
-            <h2 id="rej-h" className="border-b px-4 py-2.5 text-base">
-              Soạn thư từ chối
-            </h2>
-            <ol className="divide-y">
-              <ComposerBlock n={1} title="Nội dung thư" done={!!rejection} next={!rejection && !submitted && !review}>
-                <div className="grid gap-2" role="radiogroup" aria-label="Nội dung thư">
-                  {REJECTION_TEMPLATES.map((t) => (
-                    <OptionCard
-                      key={t.id}
-                      selected={rejection === t.id}
-                      disabled={submitted || !!review}
-                      onToggle={() => setRejection(t.id)}
-                      result={submitted && rejection === t.id ? t.quality : undefined}
-                      why={t.why}
-                      className="py-2"
-                    >
-                      <span className="text-sm">{t.label}</span>
-                    </OptionCard>
-                  ))}
-                </div>
-              </ComposerBlock>
-              <ComposerBlock n={2} title="Dữ liệu của ứng viên không trúng tuyển" done={!!data} next={!!rejection && !data && !submitted && !review}>
-                <div className="grid gap-2" role="radiogroup" aria-label="Dữ liệu của ứng viên không trúng tuyển">
-                  {DATA_OPTIONS.map((d) => (
-                    <OptionCard
-                      key={d.id}
-                      selected={data === d.id}
-                      disabled={submitted || !!review}
-                      onToggle={() => setData(d.id)}
-                      result={submitted && data === d.id ? d.quality : undefined}
-                      why={d.why}
-                      className="py-2"
-                    >
-                      <span className="text-sm">{d.label}</span>
-                    </OptionCard>
-                  ))}
-                </div>
-              </ComposerBlock>
-            </ol>
-          </section>
-          <section className="flex min-w-0 flex-col rounded-lg border bg-card" aria-labelledby="rej-preview-h">
-            <div className="border-b px-4 py-2.5">
-              <h2 id="rej-preview-h" className="text-base">
-                Xem trước email
-              </h2>
-              <div className="mt-1.5 flex items-center gap-2 text-sm">
-                <PersonAvatar seed={rejPerson.seed} bg="amber" name={rej.name} size={24} />
-                <span>
-                  <span className="font-semibold">Đến:</span> {rej.name}
-                </span>
-              </div>
-              <p className="mt-0.5 text-sm">
-                <span className="font-semibold">Tiêu đề:</span> Kết quả ứng tuyển {ROLE.title}
-              </p>
-            </div>
-            <div className="px-4 py-3 text-sm leading-relaxed" aria-live="polite">
-              {tpl ? rejection === "ghost" ? <p>Không có thư nào được gửi.</p> : <p>{tpl.body}</p> : <Empty>chọn nội dung thư (mục 1)</Empty>}
-            </div>
-            <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t px-4 py-3">
-              <SendButton
-                state={rejState}
-                disabled={!rejection || !data || !!review}
-                onClick={sendRejection}
-                label={rejection === "ghost" ? "Lưu quyết định" : "Gửi thư từ chối"}
-                reason={rejMissing.length ? `Còn thiếu: ${rejMissing.join(", ")}` : undefined}
-              />
-            </div>
-          </section>
+          </DocFrame>
         </div>
       )}
 
-      {submitted && tab === "reject" && (
+      {shown === 1 && (
+        <div className="space-y-3">
+          {candTyping ? (
+            <TypingIndicator person={candPerson} />
+          ) : replied ? (
+            <div className="sys-enter space-y-3" role="status" data-result={offerGood ? "good" : "bad"}>
+              <DialogueLine
+                person={candPerson}
+                text={
+                  result_.accepted ? "Em cảm ơn chị. Em xin nhận offer và sẽ bắt đầu trong vòng 30 ngày ạ." : "Em cảm ơn chị. Em quyết định nhận offer bên kia vì phù hợp hơn với mong muốn của em ạ."
+                }
+              />
+              <Outcome good={offerGood}>{!result_.accepted ? "Tuyển lại thêm 7 ngày" : overBand ? "Vượt band: chờ duyệt 3 ngày" : "Nhận offer trong band"}</Outcome>
+            </div>
+          ) : (
+            <p className="text-sm font-semibold">✓ Đã gửi offer</p>
+          )}
+        </div>
+      )}
+
+      {shown === 2 && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+          <div className="space-y-3">
+            <fieldset>
+              <legend className="mb-1.5 font-display font-extrabold">
+                <Tick ok={!!rejection} /> Nội dung
+              </legend>
+              <div className="grid gap-2" role="radiogroup" aria-label="Nội dung thư">
+                {REJECTION_TEMPLATES.map((t) => {
+                  const ui = REJ_UI[t.id] ?? { icon: "•", short: t.label }
+                  return (
+                    <OptionCard key={t.id} selected={rejection === t.id} disabled={submitted || !!review} onToggle={() => setRejection(t.id)} className="py-2">
+                      <span className="text-sm font-semibold">
+                        <span aria-hidden>{ui.icon}</span> {ui.short}
+                      </span>
+                      <span className="sr-only">: {t.label}</span>
+                    </OptionCard>
+                  )
+                })}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-1.5 font-display font-extrabold">
+                <Tick ok={!!data} /> Dữ liệu
+              </legend>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Dữ liệu của ứng viên không trúng tuyển">
+                {DATA_OPTIONS.map((d) => {
+                  const ui = DATA_UI[d.id] ?? { icon: "•", short: d.label }
+                  return (
+                    <OptionCard key={d.id} selected={data === d.id} disabled={submitted || !!review} onToggle={() => setData(d.id)} className="py-2">
+                      <span className="text-sm font-semibold" title={d.label}>
+                        <span aria-hidden>{ui.icon}</span> {ui.short}
+                      </span>
+                      <span className="sr-only">: {d.label}</span>
+                    </OptionCard>
+                  )
+                })}
+              </div>
+            </fieldset>
+          </div>
+          <DocFrame label="✉️ Thư từ chối" aria-label="Xem trước thư từ chối">
+            <div className="space-y-2 text-sm leading-relaxed" aria-live="polite">
+              <p className="border-b border-dashed border-soft-line pb-1.5 text-[13px]">
+                <b>Đến:</b> {rej.name}
+                <br />
+                <b>Tiêu đề:</b> Kết quả ứng tuyển {ROLE.title}
+              </p>
+              {tpl ? rejection === "ghost" ? <p>(Không có thư nào được gửi.)</p> : <p>{tpl.body}</p> : <Empty>chọn nội dung thư</Empty>}
+              {data && <p className="text-[13px]">Dữ liệu ứng viên: {DATA_OPTIONS.find((d) => d.id === data)?.label}</p>}
+            </div>
+          </DocFrame>
+        </div>
+      )}
+
+      {shown >= PARTS.length && saved && (
         <FeedbackPanel
-          headline={result_.accepted ? "Offer được nhận, headcount thêm 1" : "Offer bị từ chối, chuyện thường gặp"}
+          headline={result_.accepted ? "Offer được nhận" : "Offer bị từ chối"}
           output={
-            <p>
-              Offer {vn(finalSalary)} triệu
-              {overBand ? " (vượt band)" : " (trong band)"}, thử việc {probation} ngày. {result_.accepted ? "Ứng viên nhận offer." : "Ứng viên từ chối."}
+            <p className="flex flex-wrap items-baseline gap-x-2" data-result={offerGood && saved.rejection === "respectful" && goodData ? "good" : "bad"}>
+              <span className="big-num num">{vn(finalSalary)}</span>
+              <span className="font-semibold">triệu</span>
             </p>
           }
           criteria={[
-            { label: "Giữ offer trong band", met: !overBand },
             {
-              label: "Thuyết phục bằng điều ứng viên quan tâm",
-              met: levers.filter((id) => LEVERS.find((l) => l.id === id)?.quality === "good").length >= 1,
-              note: "Ứng viên muốn học nghiệp vụ và có lộ trình.",
+              label: "Giữ trong band",
+              met: !overBand,
+              note: overBand ? "Vượt band phải xin duyệt, thêm 3 ngày lead time." : "Offer nằm trong khung lương C&B đã duyệt.",
             },
-            { label: "Không gây áp lực quyết định vội", met: !levers.includes("pressure") },
+            {
+              label: "Ưu đãi trúng ý",
+              met: levers.filter((id) => LEVERS.find((l) => l.id === id)?.quality === "good").length >= 1,
+              note: `Ứng viên muốn học nghiệp vụ và có lộ trình. ${levers.map((id) => LEVERS.find((l) => l.id === id)?.why).join(" ")}`,
+            },
+            {
+              label: "Không ép vội",
+              met: !levers.includes("pressure"),
+              note: levers.includes("pressure") ? LEVERS.find((l) => l.id === "pressure")?.why : undefined,
+            },
             {
               label: "Thử việc đúng luật",
               met: probation <= 60,
               note: probation > 60 ? "Tối đa 60 ngày với công việc cần trình độ cao đẳng trở lên." : undefined,
             },
-            { label: "Từ chối tôn trọng, không ghosting", met: rejection === "respectful" },
-            { label: "Xử lý dữ liệu ứng viên đúng luật", met: goodData },
+            {
+              label: "Từ chối tôn trọng",
+              met: rejection === "respectful",
+              note: tpl?.why,
+            },
+            {
+              label: "Dữ liệu đúng luật",
+              met: goodData,
+              note: DATA_OPTIONS.find((d) => d.id === data)?.why,
+            },
           ]}
           facts={["offersDeclined", "probationMax", "dataDelete"]}
-        />
+        >
+          <p>
+            <b>Offer của bạn:</b> {vn(finalSalary)} triệu {overBand ? "(vượt band)" : "(trong band)"}, thử việc {probation} ngày. {result_.accepted ? "Ứng viên nhận offer." : "Ứng viên từ chối."}
+          </p>
+          <DialogueLine
+            person={rejPerson}
+            text={
+              rejection === "ghost"
+                ? "Chị ơi, em vẫn chưa nhận được kết quả phỏng vấn ạ? (3 ngày sau)"
+                : rejection === "respectful"
+                  ? "Em cảm ơn chị đã báo kết quả rõ ràng và góp ý cho em ạ."
+                  : "Dạ, em cảm ơn ạ."
+            }
+          />
+          <Outcome good={rejection === "respectful" && goodData}>
+            {data === "keep" || data === "share"
+              ? "Giữ hoặc chia sẻ hồ sơ khi chưa được đồng ý là vi phạm quy định dữ liệu cá nhân."
+              : rejection === "ghost"
+                ? "Ứng viên không nhận được kết quả, dễ để lại ấn tượng xấu về công ty."
+                : rejection === "generic"
+                  ? "Thư mẫu chung, ứng viên không biết mình cần cải thiện gì."
+                  : "Ứng viên vẫn có ấn tượng tốt về công ty."}
+          </Outcome>
+        </FeedbackPanel>
       )}
     </StepShell>
   )
@@ -433,36 +474,65 @@ export function Offer() {
 /** Vietnamese decimal: 13,5 */
 const vn = (v: number) => v.toFixed(1).replace(".", ",")
 
-/** The candidate's reply after sending, shown in place of the task card. */
-function ReplyCard({ person, time, quote, consequence, good }: { person: { name: string; seed: string; bg: "amber" }; time: string; quote: string; consequence: string; good: boolean }) {
+/** ✓ / ⚠ consequence line with a word. */
+function Outcome({ good, children }: { good: boolean; children: ReactNode }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={cn("rounded-md border border-l-[3px] px-3 py-2.5", good ? "border-brand-200 border-l-primary bg-brand-50" : "border-accent-200 border-l-accent-600 bg-accent-50")}
-      role="status"
-      data-result={good ? "good" : "bad"}
-    >
-      <div className="flex gap-3">
-        <PersonAvatar seed={person.seed} bg={person.bg} name={person.name} size={36} />
-        <div className="min-w-0">
-          <div className="text-sm">
-            <span className="font-semibold">{person.name}</span> <span className="num">{time}</span>
-          </div>
-          <blockquote className="text-[15px] leading-snug">“{quote}”</blockquote>
-          <p className={cn("mt-1.5 flex items-start gap-1.5 text-sm font-semibold", good ? "text-brand-800" : "text-accent-800")}>
-            {good ? <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />}
-            {consequence}
-          </p>
-        </div>
-      </div>
-    </motion.div>
+    <p className={cn("flex w-fit items-start gap-1.5 rounded-[10px] border-2 border-ink px-2.5 py-1 font-semibold", good ? "bg-success-100" : "bg-accent-100")}>
+      <span aria-hidden>{good ? "✓" : "⚠"}</span>
+      <span className="sr-only">{good ? "Tốt:" : "Cần xem lại:"}</span>
+      {children}
+    </p>
+  )
+}
+
+/** Tick for one block of a letter: mint ✓ when set, butter ⚠ when still missing. */
+function Tick({ ok }: { ok: boolean }) {
+  return (
+    <>
+      <span aria-hidden className={cn("mr-1 inline-grid size-5 place-items-center rounded-full border-[1.5px] border-ink align-[-3px] text-[11px] leading-none", ok ? "bg-mint" : "bg-butter")}>
+        {ok ? "✓" : "⚠"}
+      </span>
+      <span className="sr-only">{ok ? "Đã chọn: " : "Còn thiếu: "}</span>
+    </>
+  )
+}
+
+/** One block of the offer: icon, title and its tick. */
+function ComposerBlock({ icon, title, ok, children }: { icon: string; title: ReactNode; ok: boolean; children: ReactNode }) {
+  return (
+    <li className="rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2.5" data-block>
+      <h3 className="mb-2 flex items-center gap-1.5 text-[1rem]">
+        <Tick ok={ok} />
+        <span aria-hidden>{icon}</span>
+        {title}
+      </h3>
+      {children}
+    </li>
+  )
+}
+
+/** Highlights the candidate's asks in their email (numbers and what they care about). */
+function Highlight({ text }: { text: string }) {
+  const keys = ["học nghiệp vụ bài bản", "lộ trình phát triển rõ ràng", `${COMPETING_OFFER} triệu`, `${CANDIDATE_ASK} triệu`]
+  const re = new RegExp(`(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g")
+  return (
+    <>
+      {text.split(re).map((s, i) =>
+        keys.includes(s) ? (
+          <mark key={i} className="claim">
+            {s.replace(/(\d+)\.(\d)/, "$1,$2")}
+          </mark>
+        ) : (
+          s
+        ),
+      )}
+    </>
   )
 }
 
 /**
- * Salary decision strip: a number line from 12 to 17 triệu with the band, the
- * competing offer and the candidate's ask. The slider covers the band only.
+ * Salary strip: a number line from 12 to 17 triệu with the band, the competing offer and the
+ * candidate's ask. The slider covers the band only.
  */
 function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; overBand: boolean; locked: boolean; onChange: (v: number) => void }) {
   const lo = BAND.min
@@ -472,65 +542,44 @@ function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; o
   const final = overBand ? CANDIDATE_ASK : salary
   return (
     <div data-strip>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm">Bạn đề xuất</span>
-        <span className="key-num" data-salary>
-          {vn(final)} triệu
+      <p className="flex items-baseline gap-1.5">
+        <span className="big-num big-num--money num" data-salary>
+          {vn(final)}
         </span>
-      </div>
+        <span className="font-semibold">triệu</span>
+      </p>
       {/* tick numbers */}
-      <div className="num relative mt-2 h-5 text-[13px]" aria-hidden>
-        {[
-          [BAND.min, "font-medium"],
-          [BAND.max, "font-medium"],
-          [COMPETING_OFFER, "font-semibold text-accent-800"],
-          [CANDIDATE_ASK, "font-semibold"],
-        ].map(([v, cls]) => (
-          <span key={v} className={cn("absolute top-0 -translate-x-1/2 whitespace-nowrap", cls as string)} style={{ left: pos(v as number) }}>
-            {vn(v as number).replace(",0", "")}
+      <div className="num relative mx-2 mt-2 h-5 text-[13px] font-semibold" aria-hidden>
+        {[BAND.min, BAND.max, COMPETING_OFFER, CANDIDATE_ASK].map((v) => (
+          <span key={v} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: pos(v) }}>
+            {vn(v).replace(",0", "")}
           </span>
         ))}
       </div>
       {/* the line: band (slider) + over-band zone with the two markers */}
-      <div className="relative flex h-6 items-center">
+      <div className="relative mx-2 flex h-6 items-center">
         <div style={{ width: `${bandW}%` }}>
-          <Slider
-            value={[salary]}
-            min={BAND.min}
-            max={BAND.max}
-            step={BAND.step}
-            disabled={locked || overBand}
-            onValueChange={([v]) => onChange(v)}
-            aria-label="Mức lương đề xuất trong band"
-            className={cn(overBand && "opacity-40")}
-          />
+          <Slider value={[salary]} min={BAND.min} max={BAND.max} step={BAND.step} disabled={locked || overBand} onValueChange={([v]) => onChange(v)} aria-label="Mức lương đề xuất trong band" />
         </div>
         <div className="h-0 flex-1 border-t-2 border-dashed border-gray-450" aria-hidden />
-        <span className="absolute size-3 -translate-x-1/2 rotate-45 bg-accent-600" style={{ left: pos(COMPETING_OFFER) }} aria-hidden />
-        <span
-          className={cn("absolute -translate-x-1/2 rounded-full", overBand ? "size-4 border-2 border-primary bg-card" : "size-3 bg-gray-900")}
-          style={{ left: pos(CANDIDATE_ASK) }}
-          aria-hidden
-        />
+        <span className="absolute size-3 -translate-x-1/2 rotate-45 border-[1.5px] border-ink bg-pink" style={{ left: pos(COMPETING_OFFER) }} aria-hidden />
+        <span className={cn("absolute size-3.5 -translate-x-1/2 rounded-full border-2 border-ink", overBand ? "bg-tangerine" : "bg-lilac")} style={{ left: pos(CANDIDATE_ASK) }} aria-hidden />
       </div>
-      {/* zone labels */}
-      <div className="mt-1 flex text-[13px]" aria-hidden>
-        <span className="border-t-2 border-primary pt-0.5 font-medium text-brand-800" style={{ width: `${bandW}%` }}>
-          Band (C&B)
-        </span>
-        <span className="flex-1 border-t-2 border-transparent pl-2 pt-0.5">Vượt band</span>
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      <ul className="mx-2 mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold">
         <li className="flex items-center gap-1.5">
-          <span className="size-2.5 rotate-45 bg-accent-600" aria-hidden />
+          <span className="h-1 w-4 rounded-full bg-tangerine" aria-hidden />
+          <Term k="band">Band</Term>
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="size-2.5 rotate-45 border-[1.5px] border-ink bg-pink" aria-hidden />
           <span>
-            Offer bên khác <span className="num font-semibold">{vn(COMPETING_OFFER)}</span>
+            Offer khác <span className="num">{vn(COMPETING_OFFER)}</span>
           </span>
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-gray-900" aria-hidden />
+          <span className="size-2.5 rounded-full border-[1.5px] border-ink bg-lilac" aria-hidden />
           <span>
-            Ứng viên mong muốn <span className="num font-semibold">{vn(CANDIDATE_ASK)}</span>
+            Mong muốn <span className="num">{vn(CANDIDATE_ASK)}</span>
           </span>
         </li>
       </ul>
@@ -538,72 +587,6 @@ function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; o
   )
 }
 
-function Block({ children }: { children: React.ReactNode }) {
-  return <mark className="rounded-[3px] bg-brand-50 px-0.5 font-medium text-brand-800">{children}</mark>
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-[3px] border border-dashed border-gray-500 px-1 italic">{children}</span>
-}
-
-/** Send button at the bottom-right of a preview; after sending it stays in place as a disabled "Đã gửi". */
-function SendButton({ state, disabled, onClick, label, reason }: { state: SendState; disabled: boolean; onClick: () => void; label: string; reason?: string }) {
-  const why = disabled && state === "idle" && reason
-  const id = `why-${label.replace(/\s/g, "")}`
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-      {why && (
-        <span id={id} className="text-sm font-medium" data-reason-hint>
-          {reason}
-        </span>
-      )}
-      <Button
-        onClick={onClick}
-        disabled={disabled || state !== "idle"}
-        variant={state === "sent" ? "outline" : "default"}
-        className="min-w-28 gap-1.5"
-        aria-live="polite"
-        aria-describedby={why ? id : undefined}
-        data-send
-      >
-        {state === "idle" && (
-          <>
-            <Send className="size-4" aria-hidden /> {label}
-          </>
-        )}
-        {state === "sending" && (
-          <>
-            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> Đang gửi…
-          </>
-        )}
-        {state === "sent" && (
-          <>
-            <Check className="size-4" aria-hidden /> Đã gửi
-          </>
-        )}
-      </Button>
-    </div>
-  )
-}
-
-/** A numbered sub-step: teal check when done, teal border when it is the next thing to fill. */
-function ComposerBlock({ n, title, done, next, children }: { n: number; title: string; done?: boolean; next?: boolean; children: ReactNode }) {
-  return (
-    <li className={cn("px-4 py-3", next && "border-l-[3px] border-l-primary bg-brand-50")} data-block={n}>
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-        <span
-          className={cn(
-            "num flex size-5 shrink-0 items-center justify-center rounded-full text-[12px]",
-            done ? "bg-brand-50 text-brand-800 ring-1 ring-brand-200" : next ? "bg-primary text-primary-foreground" : "border border-gray-900",
-          )}
-          aria-hidden
-        >
-          {done ? <Check className="size-3" /> : n}
-        </span>
-        {title}
-        {done && <span className="sr-only">(xong)</span>}
-      </h3>
-      {children}
-    </li>
-  )
+function Empty({ children }: { children: ReactNode }) {
+  return <span className="rounded-[3px] border border-dashed border-ink-2 px-1 italic">[{children}]</span>
 }

@@ -1,4 +1,5 @@
 import { motion } from "motion/react"
+import { useState, type ReactNode } from "react"
 import { PersonAvatar } from "@/components/bits"
 import { playSfx, startTyping } from "@/lib/sound"
 import { typingTime, wait } from "@/lib/timing"
@@ -11,10 +12,12 @@ type Person = { name: string; seed: string; bg: "teal" | "amber" }
  */
 export function TypingIndicator({ person, verb = "đang nhập" }: { person: Person; verb?: string }) {
   return (
-    <div className="flex items-start gap-2" data-typing>
-      <PersonAvatar seed={person.seed} bg={person.bg} name={person.name} size={24} />
+    <div className="dialogue" data-typing>
+      <span className="dialogue__portrait" aria-hidden>
+        <PersonAvatar seed={person.seed} bg={person.bg} name={person.name} size={44} />
+      </span>
       <div>
-        <div className="flex w-fit gap-1 rounded-lg border bg-card px-3 py-2.5" aria-hidden>
+        <div className="dialogue__bubble flex w-fit gap-1 py-3" aria-hidden>
           {[0, 1, 2].map((i) => (
             <motion.span
               key={i}
@@ -29,7 +32,7 @@ export function TypingIndicator({ person, verb = "đang nhập" }: { person: Per
             />
           ))}
         </div>
-        <p className="mt-0.5 text-[13px]" role="status">
+        <p className="mt-0.5 text-[13px] text-ink-2" role="status">
           {person.name} {verb}…
         </p>
       </div>
@@ -51,3 +54,57 @@ export const bubbleMotion = {
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.15, ease: "easeOut" },
 } as const
+
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length
+/** Lines longer than this show 2 lines first; a click shows the rest. */
+export const BUBBLE_WORDS = 25
+const firstWords = (s: string, n: number) => s.split(/\s+/).slice(0, n).join(" ").replace(/[,.;:!?]+$/, "")
+
+/**
+ * v1.8 dialogue line for chats and calls: round outlined portrait, name in Baloo 2, outlined bubble.
+ * A line over 25 words shows 2 lines and "▶"; clicking the bubble shows all of it.
+ * `me` = the player (right-aligned, butter bubble, no portrait).
+ */
+export function DialogueLine({ person, text, me, children, className }: { person?: Person; text?: string; me?: boolean; children?: ReactNode; className?: string }) {
+  const long = !!text && words(text) > BUBBLE_WORDS
+  const [open, setOpen] = useState(false)
+  const body = children ?? text
+  const bubble = long ? (
+    <button type="button" className="dialogue__bubble" aria-expanded={open} onClick={() => setOpen(true)} title={open ? undefined : "Bấm để xem hết"}>
+      {open || children ? (
+        <span className="inline-block" data-clamped={!open && !!children}>
+          {body}
+        </span>
+      ) : (
+        <>
+          {/* really cut (not only hidden by CSS): the first words, "…" and ▶; the whole line for screen readers */}
+          <span aria-hidden data-clamped="false">
+            {firstWords(text!, BUBBLE_WORDS - 5)}…{" "}
+            <span className="font-display font-extrabold">▶</span>
+          </span>
+          <span className="sr-only">{text}</span>
+        </>
+      )}
+    </button>
+  ) : (
+    <div className="dialogue__bubble">{body}</div>
+  )
+  if (me)
+    return (
+      <div className={`dialogue dialogue--me ${className ?? ""}`} data-me>
+        <span className="sr-only">Bạn:</span>
+        {bubble}
+      </div>
+    )
+  return (
+    <div className={`dialogue ${className ?? ""}`}>
+      <span className="dialogue__portrait" aria-hidden>
+        {person && <PersonAvatar seed={person.seed} bg={person.bg} name={person.name} size={44} />}
+      </span>
+      <div className="min-w-0">
+        {person && <div className="dialogue__name">{person.name}</div>}
+        {bubble}
+      </div>
+    </div>
+  )
+}

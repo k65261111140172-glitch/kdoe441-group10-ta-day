@@ -6,6 +6,10 @@ import type { CompPoints, KpiEffect } from "./types"
 export interface IntakeQuestion {
   id: string
   ask: string
+  /** v1.8 short card label (at most 5 words); the full `ask` shows in the chat bubble once asked */
+  short: string
+  /** v1.8 emoji on the question card */
+  icon: string
   reply: string[] // Hiring Manager's chat bubbles
   quality: "good" | "ok" | "bad"
   reveals?: "start" | "jdChange" | "band" | "context"
@@ -22,6 +26,8 @@ export const INTAKE_OPENING = [
 export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   {
     id: "start",
+    short: "Khi nào cần?",
+    icon: "⏰",
     ask: "Chị cần người mới bắt đầu làm việc muộn nhất là khi nào, và vì sao ạ?",
     reply: [
       "Câu này quan trọng đấy. Bạn hiện tại nghỉ sau 1 tháng nữa, chị cần người mới vào kịp để bàn giao.",
@@ -34,6 +40,8 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   },
   {
     id: "jdChange",
+    short: "JD đổi?",
+    icon: "📝",
     ask: "JD hiện tại còn điểm nào cần cập nhật so với công việc thực tế không ạ?",
     reply: [
       "Đúng rồi, may em hỏi. Từ tháng sau văn phòng khu vực yêu cầu báo cáo shipment hằng tuần.",
@@ -46,9 +54,11 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   },
   {
     id: "band",
+    short: "Ngân sách?",
+    icon: "💰",
     ask: "Ngân sách lương đã được duyệt cho vị trí này là bao nhiêu ạ?",
     reply: [
-      "C&B duyệt 12–15 triệu gross/tháng em nhé (số liệu giả định).",
+      "C&B duyệt 12 đến 15 triệu gross/tháng em nhé (số liệu giả định).",
       "Đừng hứa cao hơn, vượt band là chị phải xin lại sếp khu vực, mất thêm cả tuần.",
     ],
     quality: "good",
@@ -58,6 +68,8 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   },
   {
     id: "context",
+    short: "3 tháng đầu?",
+    icon: "🤝",
     ask: "Trong 3 tháng đầu, người này làm việc với ai nhiều nhất và thách thức lớn nhất là gì ạ?",
     reply: [
       "Ngày nào cũng email với nhà cung cấp Hàn Quốc và bên forwarder, toàn bằng tiếng Anh.",
@@ -70,6 +82,8 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   },
   {
     id: "vague",
+    short: "Tuyển ai?",
+    icon: "💭",
     ask: "Chị muốn tuyển một bạn như thế nào ạ?",
     reply: ["Thì một bạn giỏi, chăm chỉ, nhanh nhẹn, có trách nhiệm là được em ạ."],
     quality: "bad",
@@ -78,6 +92,8 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   },
   {
     id: "where",
+    short: "Đăng đâu?",
+    icon: "📣",
     ask: "Chị thấy em nên đăng tin ở kênh nào ạ?",
     reply: ["Cái này em là TA mà, em tư vấn cho chị chứ."],
     quality: "bad",

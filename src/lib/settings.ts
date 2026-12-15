@@ -14,10 +14,14 @@ export interface Settings {
   instant: boolean
   /** no countdown in the 15:45 crisis */
   noTimeLimit: boolean
+  /** v1.8: a term card opens by itself the first time a glossary term appears ("Tự mở giải thích thuật ngữ") */
+  autoTerms: boolean
+  /** v1.8: "Giảm chuyển động": same as the system's reduced-motion setting (no typewriter, confetti or pop-ins) */
+  reduceMotion: boolean
 }
 
 const KEY = "taday.v1.settings"
-const DEFAULTS: Settings = { music: true, sfx: true, volume: 1, instant: false, noTimeLimit: false }
+const DEFAULTS: Settings = { music: true, sfx: true, volume: 1, instant: false, noTimeLimit: false, autoTerms: true, reduceMotion: false }
 
 function load(): Settings {
   try {
@@ -55,6 +59,20 @@ export function subscribeSettings(l: () => void) {
     listeners.delete(l)
   }
 }
+
+const systemReduce = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+
+/** Reduced motion from the system setting or from "Giảm chuyển động". */
+export function reducedMotion() {
+  return current.reduceMotion || systemReduce()
+}
+
+// <html data-reduce-motion> lets CSS turn every animation into an instant change
+function applyMotion() {
+  if (typeof document !== "undefined") document.documentElement.dataset.reduceMotion = String(current.reduceMotion)
+}
+applyMotion()
+subscribeSettings(applyMotion)
 
 export function useSettings(): Settings {
   return useSyncExternalStore(subscribeSettings, () => current, () => current)

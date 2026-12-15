@@ -22,7 +22,7 @@ export const CHANNELS: Channel[] = [
   {
     id: "linkedin",
     name: "LinkedIn",
-    blurb: "Tiếng Anh tốt, ít người 0–1 năm kinh nghiệm.",
+    blurb: "Tiếng Anh tốt, ít người 0 đến 1 năm kinh nghiệm.",
     perPoint: 4,
     quality: 0.45,
     speed: "Trung bình",

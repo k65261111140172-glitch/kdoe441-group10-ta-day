@@ -24,7 +24,7 @@ export const PEOPLE = {
 export const ROLE = {
   title: "Import-Export Executive",
   vi: "Nhân viên Xuất nhập khẩu",
-  level: "Staff, entry-level (0–1 năm kinh nghiệm)",
+  level: "Staff, entry-level (0 đến 1 năm kinh nghiệm)",
   why: "Nhân viên hiện tại sẽ nghỉ việc; mùa cao điểm đơn hàng quý 1 sắp tới nên vị trí này ảnh hưởng trực tiếp đến doanh thu.",
 }
 

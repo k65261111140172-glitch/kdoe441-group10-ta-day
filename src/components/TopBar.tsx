@@ -1,23 +1,26 @@
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
-import { Check, ChevronDown, Clock3, Music, SlidersHorizontal, Volume2, VolumeX } from "lucide-react"
+import { Check, ChevronDown, Music, SlidersHorizontal, Volume2, VolumeX } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { DropdownMenu, Popover, Switch } from "radix-ui"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { PLAN } from "@/content/company"
 import { GLOSSARY } from "@/content/glossary"
 import { NAV_STEPS, STEPS, stageIndex, type StageKey } from "@/content/steps"
 import { useGame } from "@/game/store"
 import { GlossaryButton } from "@/components/glossary"
 import { InboxButton } from "@/components/inbox"
+import { Mascot } from "@/components/SystemToast"
+import { playSfx } from "@/lib/sound"
+import { xpInfo } from "@/lib/xp"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { gotoStage, hashStage, resolveView, useHash } from "@/lib/nav"
 import { setSettings, useSettings } from "@/lib/settings"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
 
-/** One row, 56px: clock | step navigator | KPI, glossary, inbox, sound. Never wraps. */
+/** v1.8 HUD. One row, 60px, never two: mascot, clock, 7 day dots, XP bar + chip, KPI chip | glossary, inbox, sound. */
 export function TopBar() {
-  const { session, outcome, clockExtra } = useGame()
+  const { session, outcome, clockExtra, cvs } = useGame()
   const hash = useHash()
   const stage = session?.stage ?? "welcome"
   const inGame = !!session && stage !== "welcome"
@@ -25,11 +28,16 @@ export function TopBar() {
   const view = session ? resolveView(hashStage(hash), stage).view : stage
   const k = outcome?.kpi
   const minutes = STEPS[stage].clock + clockExtra
+  const xp = useMemo(() => (session && inGame ? xpInfo(session, stage, cvs) : undefined), [session, stage, cvs, inGame])
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-card">
-      <div className="mx-auto flex h-[55px] max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
-        {inGame ? <GameClock minutes={minutes} /> : <a href="#" className="shrink-0 text-sm font-semibold">TA Day-in-Life</a>}
+    <header className="hud sticky top-0 z-40">
+      <div className="mx-auto flex h-[58px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <a href="#" className="flex shrink-0 items-center gap-2 rounded-md" aria-label="TA Day-in-Life, màn hình chính">
+          <Mascot size={34} />
+          {!inGame && <span className="font-display text-base font-extrabold max-sm:hidden">TA Day-in-Life</span>}
+        </a>
+        {inGame && <GameClock minutes={minutes} />}
 
         {showNav && session && (
           <>
@@ -37,8 +45,9 @@ export function TopBar() {
             <StepMenu stage={stage} view={view} kpi={k} />
           </>
         )}
+        {showNav && xp && <XpMeter xp={xp.xp} max={xp.xpMax} />}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {showNav && k && <KpiStrip kpi={k} />}
           <GlossaryButton />
           <InboxButton />
@@ -54,13 +63,9 @@ function GameClock({ minutes }: { minutes: number }) {
   const m = minutes % 60
   const label = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
   return (
-    <div
-      className="flex shrink-0 items-center gap-1.5 rounded-md border border-accent-200 bg-accent-50 px-2 py-1 text-accent-800"
-      role="timer"
-      aria-label={`Giờ trong game ${label}`}
-    >
-      <Clock3 className="size-4 text-accent-700" aria-hidden />
-      <span className="num text-base font-semibold leading-none" aria-hidden data-clock={label}>
+    <div className="hud__clock flex shrink-0 items-center gap-1" role="timer" aria-label={`Giờ trong game ${label}`}>
+      <span aria-hidden className="text-base">⏱</span>
+      <span className="num leading-none" aria-hidden data-clock={label}>
         <NumberFlowGroup>
           <NumberFlow value={h} format={{ minimumIntegerDigits: 2 }} transformTiming={{ duration: 250, easing: "ease-out" }} />
           :
@@ -77,18 +82,18 @@ function stepState(s: StageKey, current: StageKey): StepState {
   return stageIndex(s) < stageIndex(current) ? "done" : "locked"
 }
 
-/** Desktop: 7 numbered dots, the viewed step's name next to its dot, full names in tooltips. */
+/** Desktop: the 7 day dots (done mint, now tangerine). Done dots reopen the step; names in tooltips. */
 function StepDots({ stage, view }: { stage: StageKey; view: StageKey }) {
   return (
-    <nav aria-label="Các bước" className="mx-auto hidden min-w-0 lg:block">
-      <ol className="flex items-center gap-1">
+    <nav aria-label="Các bước" className="hidden shrink-0 lg:block">
+      <ol className="flex items-center gap-0.5">
         {NAV_STEPS.map((n, i) => {
           const st = stepState(n.stage, stage)
           const viewed = n.stage === view
           const label = `Bước ${i + 1}: ${n.label}${st === "current" ? ", đang làm" : st === "done" ? ", đã xong, bấm để xem lại" : ", chưa mở"}`
           return (
             <li key={n.stage} className="flex items-center">
-              {i > 0 && <span aria-hidden className={cn("mx-0.5 h-px w-3", st === "locked" ? "bg-gray-300" : "bg-brand-300")} />}
+              {i > 0 && <span aria-hidden className={cn("h-0.5 w-2", st === "locked" ? "bg-soft-line" : "bg-ink")} />}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span tabIndex={st === "locked" ? 0 : -1} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -99,24 +104,9 @@ function StepDots({ stage, view }: { stage: StageKey; view: StageKey }) {
                       aria-current={viewed ? "step" : undefined}
                       aria-label={label}
                       data-step={n.stage}
-                      className={cn(
-                        "flex h-8 items-center gap-1.5 rounded-md px-1 text-sm whitespace-nowrap disabled:border-0 disabled:bg-transparent",
-                        st !== "locked" && "hover:bg-hover",
-                        viewed && "bg-selected font-medium",
-                      )}
+                      className={cn("flex size-7 items-center justify-center rounded-full disabled:bg-transparent", st !== "locked" && "hover:bg-hover", viewed && st === "done" && "bg-accent-100")}
                     >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "num flex size-6 items-center justify-center rounded-full text-xs font-semibold",
-                          st === "done" && "bg-brand-100 text-brand-800",
-                          st === "current" && "bg-primary text-primary-foreground",
-                          st === "locked" && "border border-dashed border-gray-450 bg-card",
-                        )}
-                      >
-                        {st === "done" ? <Check className="size-3.5" /> : i + 1}
-                      </span>
-                      {viewed && <span className="pr-1">{n.label}</span>}
+                      <span aria-hidden className="hud__node" data-state={st === "done" ? "done" : st === "current" ? "now" : "todo"} />
                     </button>
                   </span>
                 </TooltipTrigger>
@@ -139,13 +129,13 @@ function StepMenu({ stage, view, kpi }: { stage: StageKey; view: StageKey; kpi?:
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="flex h-9 min-w-0 items-center gap-1 rounded-md border px-2 text-sm font-medium hover:bg-hover lg:hidden" aria-label={`${label}, mở danh sách bước`} data-step-menu>
-          <span className="truncate">{label}</span>
+        <button type="button" className="hud-btn min-w-0 lg:hidden" aria-label={`${label}, mở danh sách bước`} data-step-menu>
+          <span className="truncate">{idx >= 0 ? `${idx + 1}/7` : label}</span>
           <ChevronDown className="size-4 shrink-0" aria-hidden />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={6} className="z-50 min-w-56 rounded-md border bg-card p-1 text-sm shadow-pop">
+        <DropdownMenu.Content align="start" sideOffset={6} className="z-50 min-w-56 rounded-[12px] border-2 border-ink bg-card p-1 text-sm shadow-pop">
           {NAV_STEPS.map((n, i) => {
             const st = stepState(n.stage, stage)
             return (
@@ -159,7 +149,7 @@ function StepMenu({ stage, view, kpi }: { stage: StageKey; view: StageKey; kpi?:
                   n.stage === view && "bg-selected font-medium",
                 )}
               >
-                <span className={cn("num flex size-5 items-center justify-center rounded-full text-xs", st === "current" ? "bg-primary text-primary-foreground" : st === "done" ? "bg-brand-100 text-brand-800" : "border border-dashed border-gray-450")}>
+                <span className={cn("num flex size-5 items-center justify-center rounded-full border-2 text-xs", st === "current" ? "border-ink bg-tangerine" : st === "done" ? "border-ink bg-mint" : "border-gray-450")}>
                   {st === "done" ? <Check className="size-3" /> : i + 1}
                 </span>
                 {n.label}
@@ -168,7 +158,7 @@ function StepMenu({ stage, view, kpi }: { stage: StageKey; view: StageKey; kpi?:
             )
           })}
           {kpi && (
-            <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 border-t px-2 pb-1 pt-2 sm:hidden">
+            <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-soft-line px-2 pb-1 pt-2 text-money sm:hidden">
               <span>Pipeline <b className="num">{kpi.pipeline}</b></span>
               <span>Shortlist <b className="num">{kpi.shortlisted}</b></span>
               <span>CX <b className="num">{kpi.cx.toFixed(1)}</b></span>
@@ -192,11 +182,12 @@ function KpiStrip({ kpi }: { kpi: Kpi }) {
     { id: "leadTime", label: "Lead time", value: `${kpi.leadTime} ngày`, raw: kpi.leadTime, tip: GLOSSARY.leadTime.text, compact: true, warn: kpi.leadTime > PLAN.targetMax },
   ]
   return (
-    <dl className="mr-1 hidden items-center gap-3 text-sm sm:flex xl:gap-4" aria-label="Chỉ số trực tiếp">
+    <div role="group" className="chip chip--money mr-1 hidden h-[38px] gap-3 rounded-[10px] px-2.5 text-sm md:flex" aria-label="Chỉ số trực tiếp">
+      <span aria-hidden>📈</span>
       {items.map((it) => (
         <KpiItem key={it.id} {...it} />
       ))}
-    </dl>
+    </div>
   )
 }
 
@@ -216,12 +207,12 @@ function KpiItem({ id, label, value, raw, tip, compact, warn }: { id: string; la
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div tabIndex={0} className={cn("relative flex items-baseline gap-1.5 whitespace-nowrap rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", !compact && "hidden lg:flex")} data-kpi={id}>
-          <dt>{label}</dt>
-          <dd className={cn("num font-semibold", warn && "text-danger-700")}>
+        <div tabIndex={0} className={cn("relative flex items-baseline gap-1 whitespace-nowrap rounded-sm", !compact && "hidden xl:flex")} data-kpi={id}>
+          <span className="font-body text-[13px] font-semibold text-ink">{label}</span>
+          <span className={cn("num font-extrabold text-money", warn && "text-danger-700")}>
             {value}
             {warn && <span className="sr-only"> (vượt mục tiêu)</span>}
-          </dd>
+          </span>
           <AnimatePresence>
             {delta !== null && (
               <motion.span
@@ -252,8 +243,8 @@ function KpiItem({ id, label, value, raw, tip, compact, warn }: { id: string; la
 
 /** Two toggles (Nhạc, Âm thanh) and a small popover with the volume. Saved in localStorage. */
 function AudioControls() {
-  const { music, sfx, volume } = useSettings()
-  const iconBtn = "relative flex size-9 items-center justify-center rounded-md hover:bg-hover"
+  const { music, sfx, volume, autoTerms, reduceMotion } = useSettings()
+  const iconBtn = "hud-btn relative w-[38px] justify-center px-0"
   return (
     <>
       <button type="button" onClick={() => setSettings({ music: !music })} className={cn(iconBtn, "max-sm:hidden")} aria-pressed={music} aria-label="Nhạc nền" title={music ? "Tắt nhạc nền" : "Bật nhạc nền"} data-toggle="music">
@@ -270,7 +261,7 @@ function AudioControls() {
           </button>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content align="end" sideOffset={6} className="z-50 w-64 rounded-md border bg-card p-3 text-sm shadow-pop">
+          <Popover.Content align="end" sideOffset={6} className="z-50 w-72 rounded-[12px] border-2 border-ink bg-card p-3 text-sm shadow-pop">
             <div className="flex items-center justify-between">
               <label htmlFor="vol" className="font-medium">
                 Âm lượng
@@ -282,7 +273,10 @@ function AudioControls() {
               <AudioSwitch label="Nhạc nền" checked={music} onChange={(v) => setSettings({ music: v })} />
               <AudioSwitch label="Hiệu ứng âm thanh" checked={sfx} onChange={(v) => setSettings({ sfx: v })} />
             </div>
-            <p className="mt-2 text-[13px]">Nhạc chỉ phát trong 7 bước chơi, không phát khi làm bài kiểm tra.</p>
+            <div className="mt-2 space-y-1 border-t border-soft-line pt-2">
+              <AudioSwitch label="Tự mở giải thích thuật ngữ" checked={autoTerms} onChange={(v) => setSettings({ autoTerms: v })} />
+              <AudioSwitch label="Giảm chuyển động" checked={reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} />
+            </div>
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
@@ -299,10 +293,30 @@ function AudioSwitch({ label, checked, onChange }: { label: string; checked: boo
         id={id}
         checked={checked}
         onCheckedChange={onChange}
-        className="relative h-5 w-9 shrink-0 rounded-full border border-gray-450 bg-gray-200 transition-colors duration-150 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+        className="relative h-6 w-10 shrink-0 rounded-full border-2 border-ink bg-peach transition-colors duration-150 data-[state=checked]:bg-tangerine"
       >
-        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-pop transition-transform duration-150 data-[state=checked]:translate-x-[17px]" />
+        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full border-2 border-ink bg-white transition-transform duration-150 data-[state=checked]:translate-x-[18px]" />
       </Switch.Root>
+    </div>
+  )
+}
+
+/** XP bar (butter) + XP chip. XP = the existing competency points x 10. A tick sounds when it grows. */
+function XpMeter({ xp, max }: { xp: number; max: number }) {
+  const prev = useRef(xp)
+  useEffect(() => {
+    if (xp > prev.current) playSfx("xp-tick")
+    prev.current = xp
+  }, [xp])
+  const pct = Math.max(0, Math.min(100, (xp / max) * 100))
+  return (
+    <div className="flex min-w-0 items-center gap-2" data-xp={xp}>
+      <div className="xpbar hidden w-28 md:block xl:w-40" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={xp} aria-label="XP">
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <span className="chip chip--xp max-sm:hidden" aria-hidden>
+        ⭐ <NumberFlow value={xp} /> XP
+      </span>
     </div>
   )
 }

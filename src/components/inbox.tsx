@@ -1,6 +1,6 @@
+import { systemToast } from "@/components/SystemToast"
 import { Mail } from "lucide-react"
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { toast } from "sonner"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { INTERRUPTS } from "@/content/interrupts"
 import { useGame } from "@/game/store"
@@ -85,12 +85,7 @@ export function Interruptions() {
       setTimeout(() => {
         update({ interrupts: [...(session.interrupts ?? []), i.id] })
         playNotify()
-        toast(i.from, {
-          id: i.id,
-          description: i.text,
-          duration: 6000,
-          action: { label: "Xem", onClick: () => setOpen(true) },
-        })
+        systemToast("note", `Tin nhắn mới từ ${i.from}.`, { label: "Hộp thư", id: i.id, silent: true, action: { label: "Xem", onClick: () => setOpen(true) } })
       }, Math.max(4500, scaled(i.after))), // never on top of the 4 s glossary callout
     )
     return () => timers.forEach(clearTimeout)

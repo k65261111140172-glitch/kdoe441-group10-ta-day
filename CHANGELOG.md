@@ -1,5 +1,54 @@
 # Change log
 
+## v1.8: sau khi test với người dùng, 2026-12-15
+
+Giao diện mới "Startup Mission": bạn là sinh viên FTU nhập vào cơ thể một TA, có 1 ngày thử việc để đạt KPI. Mọi màn, mọi quyết định, cách tính điểm, câu hỏi trước và sau, dữ liệu gửi về Sheet đều giữ nguyên.
+
+### 1. Quá nhiều chữ
+- **Vấn đề:** Sau đợt test 12/12, góp ý nội bộ của nhóm: mỗi màn quá nhiều chữ, người chơi phải đọc lâu mới biết cần làm gì. Màn Intake có 485 chữ, Kiểm tra cuối có 508 chữ.
+- **Thay đổi:** Mỗi màn tối đa 60 chữ. Mỗi bước chia thành các phần nhỏ, chỉ phần đang làm được mở trong khung "LÀM TIẾP" với đúng một nút chính. Lời thoại dài được rút gọn, bấm ▶ để xem hết. Giải thích và số liệu chi tiết nằm sau "ℹ Chi tiết". Thông báo ngắn hiện ở góc màn hình.
+- **Lý do:** Người chơi nhìn một chỗ, làm một việc, nên đi nhanh hơn và không bỏ sót bước.
+
+Số chữ nhìn thấy trên màn hình (1366×768, chỉ tính từ có chữ cái, không tính CV, thư và tài liệu trong game):
+
+| Màn hình | v1.6d | v1.8 |
+|---|---|---|
+| Chào mừng | 69 | 62 |
+| Khởi động (1 câu) | 58 | 63 |
+| Intake | 485 | 51 |
+| Sourcing | 329 | 55 |
+| Lọc CV, mở CV | 131 | 60 |
+| Lọc CV, kết quả | 122 | 59 |
+| Phone screen, kết quả | 436 | 53 |
+| Sự cố | 255 | 53 |
+| Offer, soạn thư | 164 | 58 |
+| Offer, phản hồi | 202 | 58 |
+| Offer, thư từ chối | 160 | 58 |
+| Offer, kết quả | 375 | 60 |
+| Báo cáo cuối ngày | 131 | 59 |
+| Suy ngẫm | 243 | 57 |
+| Kiểm tra cuối (5 câu, giữ nguyên) | 420 | 335 |
+| Kiểm tra cuối, kết quả | 508 | 54 |
+| Cảm ơn | 50 | 60 |
+| **Tổng** | **4138** | **1255** |
+
+Màn mới tách ra trong v1.8: Intake đang hỏi 44, Phone screen đang gọi 92, Suy ngẫm kế hoạch 53. Còn vượt 60 chữ: câu hỏi khởi động và kiểm tra cuối (giữ nguyên nội dung), và lúc ứng viên trả lời dài trong cuộc gọi phone screen.
+
+### 2. Giao diện nhạt
+- **Vấn đề:** T07: "hơi thiếu màu… element quan trọng có màu background nổi thì dễ nhìn hơn" và "hơi thiếu màu".
+- **Thay đổi:** Bảng màu cam, bơ, hồng, bạc hà trên nền kem, viền đậm và bóng kiểu sticker. Linh vật Sếp Cặp giao nhiệm vụ. Thanh trên cùng có đồng hồ, các bước, XP và KPI. Khung đang làm có nền trắng, viền đen và bóng cam để nổi nhất màn. Font Baloo 2, Be Vietnam Pro, JetBrains Mono đóng gói sẵn trong trò chơi. Có huy hiệu và dấu S, A, B, C ở báo cáo cuối ngày. Thêm nút "Giảm chuyển động".
+- **Lý do:** Phần quan trọng có màu nền nổi để mắt tìm thấy ngay, đúng như T07 góp ý.
+
+### 3. Không để ý thuật ngữ
+- **Vấn đề:** T04: "không hiểu mấy thuật ngữ là gì nên không hiểu một số câu hỏi". Bảng thuật ngữ có sẵn nhưng người chơi không nhận ra.
+- **Thay đổi:** Lần đầu gặp một thuật ngữ, thẻ "MỚI" tự mở ngay cạnh, có định nghĩa và ví dụ. Bấm "Đã hiểu ✓" để nhặt thẻ, thẻ bay lên ô "📖 x/20" trên thanh trên cùng. Báo cáo cuối ghi số thẻ đã nhặt, nhặt đủ được huy hiệu "Từ điển sống". Có thể tắt "Tự mở giải thích thuật ngữ" trong cài đặt.
+- **Lý do:** Giải thích hiện đúng lúc cần, người chơi không phải tự đi tìm.
+
+### Khác
+- Âm thanh hệ thống mới được tạo bằng Web Audio ngay trong trò chơi (không tải được bộ âm thanh Kenney). Nhạc nền và cài đặt âm thanh giữ nguyên.
+- Trang Ghi công và public/SOURCES.md liệt kê font, linh vật, hình minh hoạ và âm thanh mới.
+- Kiểm tra tự động: mỗi màn đúng 1 khung "LÀM TIẾP" và 1 nút chính, đếm chữ, axe, ảnh làm mờ để thấy chỗ nổi nhất, chơi bằng bàn phím, giảm chuyển động, 1366, 1440 và 390.
+
 ## v1.6d – gửi kết quả trước–sau về Google Sheet, 2026-12-12
 
 ### Kiểm tra cuối

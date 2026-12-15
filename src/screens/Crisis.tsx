@@ -1,19 +1,61 @@
 import { nextLabel } from "@/content/steps"
-import { BellRing, Timer } from "lucide-react"
+import { X } from "lucide-react"
 import { motion } from "motion/react"
-import { useEffect, useRef, useState } from "react"
-import { OptionCard, PersonAvatar } from "@/components/bits"
-import { TypingIndicator, bubbleMotion, typeOut } from "@/components/Chat"
-import { FeedbackPanel, NextButton, StepShell, Task, scrollToFeedback } from "@/components/StepShell"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { Dialog as DialogPrimitive } from "radix-ui"
+import { OptionCard, QualityIcon } from "@/components/bits"
+import { DialogueLine, TypingIndicator, bubbleMotion, typeOut } from "@/components/Chat"
+import { Details, FeedbackPanel, FocusBlock, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { PEOPLE } from "@/content/company"
 import { CANCEL_ACTIONS, CANCEL_CONTEXT, CANCEL_MESSAGE, CANCEL_PICK, CRISIS_SECONDS, HM_PUSH, HM_REPLIES, RUSH_STOP, TIMEOUT_NOTE } from "@/content/crisis"
+import type { Option } from "@/content/types"
 import { useGame } from "@/game/store"
-import { useSettings } from "@/lib/settings"
+import { hashStage, useHash } from "@/lib/nav"
+import { reducedMotion, useSettings } from "@/lib/settings"
 import { playNotify, playSfx } from "@/lib/sound"
 import { scaled } from "@/lib/timing"
 import { cn } from "@/lib/utils"
+
+const PARTS = ["Hủy lịch", "Hiring Manager giục"]
+
+/** Short card labels (the full option text is the card's accessible name and sits behind ℹ Chi tiết). */
+const SHORT: Record<string, string> = {
+  call: "Gọi ngay ứng viên",
+  notify: "Báo Hiring Manager",
+  online: "Hẹn online 19:00",
+  scold: "Email nhắc nhở",
+  remove: "Xóa khỏi pipeline",
+  wait: "Chờ đến 16:00",
+  data: "Số liệu, fast-track",
+  clarify: "Hỏi lại",
+  rush: "Offer ngay",
+  refuse: "Từ chối",
+}
+
+type Effect = { icon: "⏱" | "💰" | "⭐"; text: string; good: boolean }
+/**
+ * Consequence chips (⏱ thời gian, 💰 chi phí, ⭐ trải nghiệm ứng viên), read only from the option's
+ * existing KPI effect and its feedback line. Shown after the choice, so they never give the answer away.
+ */
+function effectsOf(o: Option): Effect[] {
+  const k = o.kpi ?? {}
+  const out: Effect[] = []
+  if (k.leadTime) out.push({ icon: "⏱", text: k.leadTime < 0 ? "Nhanh" : "Chậm", good: k.leadTime < 0 })
+  else if (o.id === "notify") out.push({ icon: "⏱", text: "Nhanh", good: true })
+  if (k.risk) out.push({ icon: "💰", text: "Rủi ro", good: false })
+  if (k.cx) out.push({ icon: "⭐", text: k.cx > 0 ? "Tốt" : "Giảm", good: k.cx > 0 })
+  return out
+}
+
+
+/** Content uses "15–20"; the UI writes ranges with "đến". */
+const noDash = (t: string) => t.replace(/\s*[\u2013\u2014]\s*/g, " đến ")
+
+const DIM: Record<Effect["icon"], string> = { "⏱": "Thời gian", "💰": "Chi phí", "⭐": "Trải nghiệm ứng viên" }
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 
 export function Crisis() {
   const { session, cvs, update, next, setClockExtra, review } = useGame()
@@ -35,6 +77,9 @@ export function Crisis() {
   const hm = PEOPLE.hm
   const buzz = cvs.find((c) => c.archetype === "buzzword")
   const timerOn = !settings.noTimeLimit && !submitted && !review
+  // This screen stays mounted (hidden) while the player reviews an earlier step: only show the dialog on its own route.
+  const onScreen = hashStage(useHash()) === "crisis"
+  const dialogOpen = open && onScreen && !submitted && !review
 
   // The cancellation arrives a moment after the step opens.
   useEffect(() => {
@@ -42,7 +87,7 @@ export function Crisis() {
     const t = setTimeout(() => {
       setOpen(true)
       started.current = true
-      playNotify()
+      playSfx("system-alert")
     }, scaled(700))
     return () => clearTimeout(t)
   }, [saved, review])
@@ -99,226 +144,303 @@ export function Crisis() {
   }
 
   const chosenReply = HM_REPLIES.find((r) => r.id === reply)
+  const shown = submitted || review ? PARTS.length : part - 1
+  const time = part === 1 ? "15:45" : "16:05"
 
-  const task = submitted ? (
-    <Task n="2/2" done>
-      Xong. Xem kết quả rồi sang bước Offer.
-    </Task>
-  ) : started.current ? (
-    <Task n={`Sự cố ${part}/2`}>{part === 1 ? `${cand.name} hủy phỏng vấn 16:00. Chọn 2 việc làm ngay.` : "Trả lời chị Chi Lan đang hối thúc."}</Task>
-  ) : (
-    <Task n="Sự cố 0/2">Đọc lịch chiều nay. Tin nhắn mới sắp đến.</Task>
+  /** Pink alert: 🚨 Sự cố, the clock time, and the countdown ring (or the time-out note). */
+  const alert = (body?: ReactNode) => (
+    <div className="flex flex-col gap-3 rounded-[12px] sm:flex-row sm:items-start border-2 border-ink bg-pink p-3" data-crisis-alert>
+      {timerOn && (
+        <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:gap-1">
+          <Ring left={left} limit={limit} />
+          {limit === CRISIS_SECONDS && !timedOut && (
+            <button type="button" onClick={extend} className="btn-ghost h-8 px-2 text-sm font-bold" aria-label="Cần thêm thời gian" title="Cần thêm thời gian" data-extend>
+              <span aria-hidden>＋⏱</span>
+            </button>
+          )}
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {part === 1 && <span className="chip chip--crisis">🚨 Sự cố</span>}
+          <span className="chip chip--time num">🕒 {time}</span>
+        </div>
+        {timedOut && (
+          <p className="text-sm font-semibold" role="status">
+            ⏱ {TIMEOUT_NOTE}
+          </p>
+        )}
+        {body}
+      </div>
+    </div>
   )
 
-  const primary = submitted ? (
-    <NextButton label={nextLabel("crisis")} onClick={next} />
-  ) : !review ? (
-    <Button onClick={() => setOpen(true)} data-open-crisis>
-      {started.current ? "Tiếp tục xử lý sự cố" : "Mở tin nhắn mới"}
-    </Button>
-  ) : undefined
+  const fullLabels = (opts: Option[]) => (
+    <ul className="list-disc space-y-1 pl-5">
+      {opts.map((o) => (
+        <li key={o.id}>{noDash(o.label)}</li>
+      ))}
+    </ul>
+  )
+
+  const dialogBody =
+    part === 1 ? (
+      <div className="space-y-3">
+        {alert(<DialogueLine person={{ ...cand, name: "Gia Hân" }} text={CANCEL_MESSAGE.slice(CANCEL_MESSAGE.indexOf(". ") + 2)} />)}
+        <div className="grid gap-2 md:grid-cols-2" data-next-action={actions.length < CANCEL_PICK && !review ? "" : undefined}>
+          {CANCEL_ACTIONS.map((a) => (
+            <OptionCard
+              key={a.id}
+              multi
+              selected={actions.includes(a.id)}
+              disabled={!actions.includes(a.id) && actions.length >= CANCEL_PICK}
+              onToggle={() => toggle(a.id)}
+            >
+              <span aria-hidden className="font-semibold">
+                {SHORT[a.id] ?? a.label}
+              </span>
+              <span className="sr-only">{noDash(a.label)}</span>
+            </OptionCard>
+          ))}
+        </div>
+        <Details>
+          <p>
+            <b>{cand.name}:</b> “{CANCEL_MESSAGE}”
+          </p>
+          <p>{CANCEL_CONTEXT}</p>
+          {fullLabels(CANCEL_ACTIONS)}
+        </Details>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {alert(
+          <div className="space-y-1.5">
+            {HM_PUSH.slice(0, pushShown).map((m, i) => (
+              <motion.div key={m} {...bubbleMotion}>
+                {i === 0 ? (
+                  <DialogueLine person={{ ...hm, name: "Chi Lan" }} text={m} />
+                ) : (
+                  <div className="dialogue">
+                    <span aria-hidden />
+                    <div className="dialogue__bubble">{m}</div>
+                  </div>
+                )}
+              </motion.div>
+            ))}
+            {hmTyping && <TypingIndicator person={hm} />}
+          </div>,
+        )}
+        <div
+          className="grid gap-2"
+          role="radiogroup"
+          aria-label="Trả lời Hiring Manager"
+          data-next-action={!reply && pushShown === HM_PUSH.length && !review ? "" : undefined}
+        >
+          {HM_REPLIES.map((r) => (
+            <OptionCard key={r.id} selected={reply === r.id} onToggle={() => setReply(r.id)}>
+              <span aria-hidden className="font-semibold">
+                {SHORT[r.id] ?? r.label}
+              </span>
+              <span className="sr-only">{noDash(r.label)}</span>
+            </OptionCard>
+          ))}
+        </div>
+        <Details>{fullLabels(HM_REPLIES)}</Details>
+      </div>
+    )
+
+  const dialog = (
+    <Dialog open={dialogOpen} onOpenChange={setOpen}>
+      <DialogContent showCloseButton={false} className="max-h-[92dvh] gap-0 overflow-y-auto border-0 bg-transparent p-0 pb-3 pr-3 pt-5 shadow-none sm:max-w-3xl">
+        <FocusBlock
+          n={part}
+          partKey={`crisis-dialog:${part}`}
+          title={
+            <DialogPrimitive.Title asChild>
+              <span className="pr-10">{PARTS[part - 1]}</span>
+            </DialogPrimitive.Title>
+          }
+          hint={
+            <DialogPrimitive.Description asChild>
+              <span>{part === 1 ? `Chọn ${CANCEL_PICK} việc ngay.` : "Chọn cách đáp."}</span>
+            </DialogPrimitive.Description>
+          }
+          actions={
+            part === 1 ? (
+              <NextButton
+                label="Xác nhận"
+                arrow={false}
+                disabled={actions.length !== CANCEL_PICK}
+                reason={`Còn ${CANCEL_PICK - actions.length} việc`}
+                onClick={toPart2}
+                data-crisis-next
+              />
+            ) : (
+              <NextButton label="Gửi" arrow={false} disabled={!reply} reason="Chọn 1 câu" onClick={submit} data-crisis-submit />
+            )
+          }
+        >
+          {dialogBody}
+        </FocusBlock>
+        <DialogPrimitive.Close className="btn-ghost absolute right-6 top-8 inline-flex size-9 items-center justify-center p-0 sm:right-7" aria-label="Đóng">
+          <X className="size-4" aria-hidden />
+        </DialogPrimitive.Close>
+      </DialogContent>
+    </Dialog>
+  )
 
   const schedule = (
-    <section className="rounded-lg border bg-card" aria-labelledby="sched-h">
-      <h2 id="sched-h" className="border-b px-4 py-2.5 text-base">
-        Lịch chiều nay
+    <section className="kpi" aria-labelledby="sched-h">
+      <h2 id="sched-h" className="mb-1.5 text-base">
+        🗓️ Lịch chiều nay
       </h2>
-      <ul className="divide-y text-sm">
-        <li className="flex gap-3 px-4 py-2.5">
-          <span className="num w-12 font-semibold">14:00</span> Phone screen, đã xong
+      <ul className="space-y-1.5 text-sm">
+        <li className="flex gap-3">
+          <span className="num w-12 shrink-0 font-semibold">14:00</span> ✓ Phone screen
         </li>
-        <li className="flex gap-3 px-4 py-2.5">
-          <span className="num w-12 font-semibold">16:00</span>
+        <li className="flex gap-3">
+          <span className="num w-12 shrink-0 font-semibold">16:00</span>
           <span>
-            Phỏng vấn vòng 2 với {cand.name}, phòng họp 3B
-            {(started.current || saved) && <span className="block font-medium text-accent-800">Ứng viên vừa báo hủy</span>}
+            Phỏng vấn {cand.name}
+            {started.current && <span className="block font-semibold">🚨 Vừa báo hủy</span>}
           </span>
         </li>
-        <li className="flex gap-3 px-4 py-2.5">
-          <span className="num w-12 font-semibold">17:00</span> Gửi offer
+        <li className="flex gap-3">
+          <span className="num w-12 shrink-0 font-semibold">17:00</span> Gửi offer
         </li>
       </ul>
     </section>
   )
 
-  return (
-    <StepShell stage="crisis" task={task} primary={primary}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {schedule}
-        {(submitted || review) && saved && (
-          <section className="rounded-lg border bg-card p-4 text-sm" aria-label="Lựa chọn của bạn">
-            <h2 className="mb-1.5 text-base">Bạn đã xử lý</h2>
-            <ul className="list-disc space-y-0.5 pl-5">
-              {saved.actions.map((id) => (
-                <li key={id}>{CANCEL_ACTIONS.find((a) => a.id === id)?.label}</li>
-              ))}
-              <li>{HM_REPLIES.find((r) => r.id === saved.hmReply)?.label}</li>
-            </ul>
-          </section>
-        )}
-      </div>
+  // While the dialog is open it holds the one focus block; the page behind it stays quiet.
+  if (dialogOpen)
+    return (
+      <StepShell stage="crisis" bare>
+        {dialog}
+      </StepShell>
+    )
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[92dvh] flex-col gap-0 p-0 sm:max-w-3xl" aria-describedby="crisis-desc">
-          <div className="flex items-center gap-3 border-b px-5 py-3 pr-12">
-            <BellRing className="size-4 shrink-0 text-accent-700" aria-hidden />
-            <DialogTitle className="text-base">{part === 1 ? "Sự cố 1: ứng viên hủy lịch" : "Sự cố 2: Hiring Manager hối thúc"}</DialogTitle>
-            <span className="num ml-auto rounded-sm border border-accent-200 bg-accent-50 px-1.5 py-0.5 text-sm font-semibold text-accent-800">
-              {part === 1 ? "15:45" : "16:05"}
-            </span>
-          </div>
-          {timerOn && (
-            <div className="flex items-center gap-3 border-b border-accent-200 bg-accent-50 px-5 py-2 text-sm text-accent-800" data-crisis-timer>
-              <Timer className="size-4 shrink-0" aria-hidden />
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-accent-200" aria-hidden>
-                <div
-                  className={cn("h-full rounded-full bg-accent-600 transition-[width] duration-1000 ease-linear", left < 20 && "bg-accent-800")}
-                  style={{ width: `${(left / limit) * 100}%` }}
-                />
-              </div>
-              <span className="num w-14 text-right text-base font-semibold" role="timer" aria-label="Thời gian còn lại">
-                {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
-              </span>
-              {limit === CRISIS_SECONDS && !timedOut && (
-                <button type="button" onClick={extend} className="rounded-sm font-medium text-accent-800 underline underline-offset-2 hover:text-gray-900" data-extend>
-                  Cần thêm thời gian
-                </button>
-              )}
-            </div>
-          )}
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-            {timedOut && (
-              <p className="mb-3 rounded-md border border-accent-200 bg-accent-50 p-2.5 text-sm text-accent-800" role="status">
-                {TIMEOUT_NOTE}
-              </p>
-            )}
-            {part === 1 ? (
-              <>
-                <div className="mb-4 flex gap-3">
-                  <PersonAvatar seed={cand.seed} bg={cand.bg} name={cand.name} size={36} />
-                  <div>
-                    <div className="font-semibold">{cand.name}</div>
-                    <p className="leading-snug">{CANCEL_MESSAGE}</p>
-                    <p id="crisis-desc" className="mt-1 text-sm">
-                      {CANCEL_CONTEXT}
-                    </p>
-                  </div>
-                </div>
-                <h3 className="mb-2 flex items-baseline justify-between text-base font-semibold">
-                  Bạn làm gì ngay bây giờ?
-                  <span className="num text-sm font-semibold text-brand-800">
-                    Đã chọn {actions.length}/{CANCEL_PICK}
-                  </span>
-                </h3>
-                <div className="grid gap-2 rounded-md border border-transparent p-1 md:grid-cols-2" data-next-action={actions.length < CANCEL_PICK && !review ? "" : undefined}>
-                  {CANCEL_ACTIONS.map((a) => (
-                    <OptionCard
-                      key={a.id}
-                      multi
-                      selected={actions.includes(a.id)}
-                      disabled={!actions.includes(a.id) && actions.length >= CANCEL_PICK}
-                      onToggle={() => toggle(a.id)}
-                    >
-                      <span className="text-sm">{a.label}</span>
-                    </OptionCard>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                <DialogDescription className="sr-only">Chọn cách trả lời Hiring Manager.</DialogDescription>
-                {pushShown > 0 && (
-                  <div className="mb-3 flex items-end gap-2">
-                    <PersonAvatar seed={hm.seed} bg={hm.bg} name={hm.name} size={32} />
-                    <div className="space-y-1.5">
-                      {HM_PUSH.slice(0, pushShown).map((m) => (
-                        <motion.div key={m} {...bubbleMotion} className="max-w-xl rounded-lg border bg-subtle px-3 py-1.5 leading-snug">
-                          {m}
-                        </motion.div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {hmTyping && (
-                  <div className="mb-3">
-                    <TypingIndicator person={hm} />
-                  </div>
-                )}
-                <h3 className="mb-2 text-base font-semibold">Bạn trả lời chị Chi Lan thế nào?</h3>
-                <div
-                  className="grid gap-2 rounded-md border border-transparent p-1"
-                  role="radiogroup"
-                  aria-label="Trả lời Hiring Manager"
-                  data-next-action={!reply && pushShown === HM_PUSH.length && !review ? "" : undefined}
-                >
-                  {HM_REPLIES.map((r) => (
-                    <OptionCard key={r.id} selected={reply === r.id} onToggle={() => setReply(r.id)}>
-                      <span className="text-sm">{r.label}</span>
-                    </OptionCard>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-          <div className="flex items-center justify-end gap-3 border-t px-5 py-3">
-            {part === 1 ? (
-              <NextButton
-                label="Xử lý lịch hủy"
-                arrow={false}
-                disabled={actions.length !== CANCEL_PICK}
-                reason={`Chọn đủ ${CANCEL_PICK} việc (còn ${CANCEL_PICK - actions.length})`}
-                onClick={toPart2}
-                data-crisis-next
-              />
-            ) : (
-              <NextButton label="Gửi trả lời" arrow={false} disabled={!reply} reason="Chọn 1 cách trả lời" onClick={submit} data-crisis-submit />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+  const primary = submitted ? (
+    !review && <NextButton label={nextLabel("crisis")} onClick={next} />
+  ) : !review ? (
+    <Button onClick={() => setOpen(true)} data-open-crisis>
+      {started.current ? "Tiếp tục xử lý" : "Mở tin nhắn mới"}
+    </Button>
+  ) : undefined
+
+  const hint = submitted || review ? "Xem lại." : started.current ? "Mở lại tin nhắn để xử lý tiếp." : "Đọc lịch chiều nay, tin nhắn mới sắp đến."
+  const picked = [...actions.map((id) => CANCEL_ACTIONS.find((a) => a.id === id)), chosenReply].filter((o): o is Option => !!o)
+
+  return (
+    <StepShell stage="crisis" hint={hint} primary={primary} parts={PARTS} part={shown} aside={!submitted ? schedule : undefined} asideWidth={260}>
+      {!submitted && started.current && alert(<p className="font-semibold">{cand.name} vừa hủy lịch 16:00.</p>)}
+      {!submitted && !started.current && <p className="font-semibold">📩 Tin nhắn mới sắp đến…</p>}
+      {dialog}
 
       {submitted && (
         <FeedbackPanel
-          headline="Kết quả xử lý sự cố"
+          headline="Hậu quả"
           output={
             <div className="space-y-2">
-              <p>Hướng trả lời Hiring Manager: “{chosenReply?.label.split(":")[0]}”.</p>
-              {reply === "rush" && buzz && <p className="rounded-md border border-accent-200 bg-accent-50 p-2.5 text-sm text-accent-800">{RUSH_STOP(buzz.name)}</p>}
-              <ul className="space-y-1 text-sm">
-                {[...actions.map((id) => CANCEL_ACTIONS.find((a) => a.id === id)!), chosenReply!].filter(Boolean).map((o) => (
-                  <li key={o.id}>
-                    <span className="font-semibold">{o.quality === "good" ? "Tốt" : o.quality === "ok" ? "Tạm được" : "Chưa tốt"}:</span> {o.why}
+              <ul className="grid gap-2" aria-label="Lựa chọn của bạn">
+                {picked.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[12px] border-2 border-soft-line bg-card px-3 py-2">
+                    <QualityIcon q={o.quality} className="size-4.5" />
+                    <span className="font-semibold">{SHORT[o.id] ?? o.label}</span>
+                    <span className="flex flex-wrap gap-1.5 sm:ml-auto">
+                      {effectsOf(o).map((e) => (
+                        <span key={e.icon} className={cn("chip", e.good ? "bg-success-100" : "bg-danger-100")} title={`${DIM[e.icon]}: ${e.text.toLowerCase()}`}>
+                          <span aria-hidden>{e.icon}</span>
+                          <span className="sr-only">{DIM[e.icon]}:</span> {e.text}
+                        </span>
+                      ))}
+                      {o.id === "rush" && buzz && <span className="chip bg-danger-100" title="Anh Quân dừng offer">🛑 Dừng</span>}
+                    </span>
                   </li>
                 ))}
               </ul>
+              {saved?.timedOut && (
+                <p className="text-sm font-semibold">
+                  ⏱ Hết giờ <span className="chip ml-1 bg-danger-100">⭐ Giảm</span>
+                </p>
+              )}
             </div>
           }
           criteria={[
             {
-              label: "Giữ liên lạc thân thiện với ứng viên",
+              label: "Gọi lại",
               met: actions.includes("call"),
+              note: "Gọi điện cho ứng viên thể hiện tôn trọng và có lịch mới nhanh nhất.",
             },
             {
-              label: "Báo sớm cho Hiring Manager và người phỏng vấn",
+              label: "Báo sớm",
               met: actions.includes("notify"),
+              note: "Báo ngay cho Hiring Manager và người phỏng vấn để không ai chờ vô ích.",
             },
             {
-              label: "Không trách móc hay loại vội ứng viên",
+              label: "Không trách",
               met: !actions.some((a) => ["scold", "remove", "wait"].includes(a)),
+              note: "Không trách móc, không loại vội và không để ai chờ vô ích.",
             },
             {
-              label: "Trả lời bằng số liệu và giải pháp",
+              label: "Có số liệu",
               met: reply === "data",
               note: reply === "clarify" ? "Hỏi lại ưu tiên là tốt, thêm số liệu sẽ thuyết phục hơn." : undefined,
             },
             {
-              label: "Không bỏ tiêu chí để tuyển nhanh",
+              label: "Giữ tiêu chí",
               met: reply !== "rush",
+              note: "Tuyển nhanh không có nghĩa là bỏ qua must-have.",
             },
           ]}
           facts={["candidateSilent", "leadTime"]}
-        />
+        >
+          <ul className="space-y-1">
+            {picked.map((o) => (
+              <li key={o.id}>
+                <b>
+                  {o.quality === "good" ? "✓ Tốt" : o.quality === "ok" ? "⚠ Tạm được" : "✗ Chưa tốt"}: {noDash(o.label)}.
+                </b>{" "}
+                {o.why}
+              </li>
+            ))}
+          </ul>
+          {reply === "rush" && buzz && <p>{RUSH_STOP(buzz.name)}</p>}
+          {saved?.timedOut && <p>{TIMEOUT_NOTE}</p>}
+        </FeedbackPanel>
       )}
     </StepShell>
+  )
+}
+
+/** Countdown ring driven by the crisis timer; the time is also written in the middle. Static with reduced motion. */
+function Ring({ left, limit }: { left: number; limit: number }) {
+  const r = 26
+  const c = 2 * Math.PI * r
+  const frac = limit > 0 ? left / limit : 0
+  const low = left < 20
+  return (
+    <div className="relative size-16" data-crisis-timer>
+      <svg viewBox="0 0 64 64" className="size-16 -rotate-90" aria-hidden>
+        <circle cx="32" cy="32" r={r} fill="var(--white)" stroke="var(--ink)" strokeWidth="8" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--cream)" strokeWidth="5" />
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          stroke={low ? "var(--coral)" : "var(--tangerine)"}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - frac)}
+          style={{ transition: reducedMotion() ? "none" : "stroke-dashoffset 1s linear" }}
+        />
+      </svg>
+      <span className="num absolute inset-0 grid place-items-center font-display text-[15px] font-extrabold leading-none" role="timer" aria-label="Thời gian còn lại">
+        {low ? "⚠" : ""}
+        {clock(left)}
+      </span>
+    </div>
   )
 }

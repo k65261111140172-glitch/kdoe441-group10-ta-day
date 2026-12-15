@@ -1,5 +1,5 @@
 import { CircleCheck, CircleMinus, CircleX } from "lucide-react"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { FACTS, type FactKey } from "@/content/facts"
 import { characterAvatar } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
@@ -17,9 +17,9 @@ export function HypoBadge({ className, children }: { className?: string; childre
 export function FactChip({ k, className }: { k: FactKey; className?: string }) {
   const f = FACTS[k]
   return (
-    <figure className={cn("border-l-2 border-primary pl-3 text-sm", className)}>
+    <figure className={cn("rounded-r-md border-l-4 border-tangerine bg-brand-50 py-1.5 pl-3 pr-2 text-sm", className)}>
       <blockquote>
-        <span className="font-semibold text-brand-800">Thực tế nghề: </span>
+        <span className="font-display font-extrabold">📌 Thực tế nghề: </span>
         {f.text}
       </blockquote>
       <figcaption className="text-[13px]">Nguồn: {f.source}</figcaption>
@@ -95,9 +95,9 @@ export function OptionCard({
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "flex w-full items-start gap-3 rounded-md border bg-card px-3 py-2.5 text-left transition-colors duration-150",
-        "enabled:hover:border-strong enabled:hover:bg-hover disabled:cursor-default",
-        selected && "border-primary bg-selected enabled:hover:border-primary enabled:hover:bg-selected",
+        "flex w-full items-start gap-3 rounded-[12px] border-2 border-soft-line bg-card px-3 py-2.5 text-left transition-colors duration-150",
+        "enabled:hover:border-ink enabled:hover:bg-hover disabled:cursor-default",
+        selected && "border-ink bg-selected shadow-sticker-sm enabled:hover:border-ink enabled:hover:bg-selected",
         revealed && !selected && "",
         className,
       )}
@@ -105,12 +105,12 @@ export function OptionCard({
       <span
         aria-hidden
         className={cn(
-          "mt-0.5 flex size-4.5 shrink-0 items-center justify-center border border-strong bg-card",
-          multi ? "rounded-sm" : "rounded-full",
-          selected && "border-primary bg-primary",
+          "mt-0.5 flex size-5 shrink-0 items-center justify-center border-2 border-ink bg-card",
+          multi ? "rounded-[5px]" : "rounded-full",
+          selected && "bg-tangerine",
         )}
       >
-        {selected && (multi ? <CheckMark /> : <span className="size-1.5 rounded-full bg-white" />)}
+        {selected && (multi ? <CheckMark /> : <span className="size-2 rounded-full bg-ink" />)}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block leading-snug">{children}</span>
@@ -123,7 +123,7 @@ export function OptionCard({
 
 function CheckMark() {
   return (
-    <svg viewBox="0 0 12 12" className="size-3 text-white" aria-hidden>
+    <svg viewBox="0 0 12 12" className="size-3 text-ink" aria-hidden>
       <path d="M2.5 6.5l2.2 2.2 4.8-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
@@ -142,8 +142,25 @@ export function Pill({ children, className }: { children: ReactNode; className?:
 export function SectionTitle({ children, aside, className }: { children: ReactNode; aside?: ReactNode; className?: string }) {
   return (
     <div className={cn("mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1", className)}>
-      <h2 className="text-lg font-semibold">{children}</h2>
+      <h2 className="text-lg">{children}</h2>
       {aside && <div className="text-sm">{aside}</div>}
     </div>
+  )
+}
+
+/**
+ * v1.8 document frame: a white card with a peach bar ("📄 CV ứng viên", "✉️ Email offer") around a
+ * `.paper` sheet. Text inside the paper is the document itself: it is not counted in the screen's
+ * word limit and glossary terms in it are only highlighted, never auto-opened.
+ */
+export function DocFrame({ label, actions, children, className, paper = true, ...rest }: { label: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; paper?: boolean } & Omit<ComponentProps<"section">, "children">) {
+  return (
+    <section className={cn("doc-frame", className)} {...rest}>
+      <div className="doc-frame__bar">
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {actions}
+      </div>
+      <div className="doc-frame__body">{paper ? <div className="paper" data-paper>{children}</div> : children}</div>
+    </section>
   )
 }

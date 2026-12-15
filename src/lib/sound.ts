@@ -7,9 +7,13 @@
 // - All audio is played through HTMLAudioElement, which also works when index.html is opened from disk.
 import { getSettings, subscribeSettings } from "./settings"
 
-export type Sfx = "typing" | "received" | "sent" | "drop" | "notify" | "success" | "error" | "connect" | "tick" | "ring"
+export type Sfx = "typing" | "received" | "sent" | "drop" | "notify" | "success" | "error" | "connect" | "tick" | "ring" | SystemSfx
+/** v1.8 mission sounds. The Kenney packs could not be downloaded, so these are generated with Web Audio
+ *  (short, under 0.5 s). If public/sfx/<name>.ogg is added later it is used instead. */
+export type SystemSfx = "system-notify" | "system-confirm" | "system-alert" | "system-open" | "xp-tick"
+const SYSTEM_SFX: SystemSfx[] = ["system-notify", "system-confirm", "system-alert", "system-open", "xp-tick"]
 
-const SFX_VOL: Record<Sfx, number> = { typing: 0.2, tick: 0.15, received: 0.3, sent: 0.3, drop: 0.3, notify: 0.3, success: 0.3, error: 0.3, connect: 0.3, ring: 0.3 }
+const SFX_VOL: Record<Sfx, number> = { typing: 0.2, tick: 0.15, received: 0.3, sent: 0.3, drop: 0.3, notify: 0.3, success: 0.3, error: 0.3, connect: 0.3, ring: 0.3, "system-notify": 0.3, "system-confirm": 0.3, "system-alert": 0.3, "system-open": 0.25, "xp-tick": 0.2 }
 const MUSIC_VOL = 0.15
 const MUSIC_DUCKED = 0.05
 const FADE_MS = 600
@@ -18,7 +22,7 @@ let unlocked = false
 let musicWanted = false
 let ducks = 0
 let ctx: AudioContext | null = null
-const failed = new Set<string>()
+const failed = new Set<string>(["system-notify", "system-confirm", "system-alert", "system-open", "xp-tick"])
 const bases: Partial<Record<Sfx, HTMLAudioElement>> = {}
 let lastSfx = ""
 
@@ -83,6 +87,12 @@ function synth(name: Sfx, vol: number) {
     case "tick": return beep(1800, 0, 0.03, "square", 0.08)
     case "ring": return [0, 0.5].forEach((s) => (beep(440, s, 0.4, "sine", 0.18), beep(480, s, 0.4, "sine", 0.18)))
     case "typing": return beep(2000 + Math.random() * 600, 0, 0.025, "square", 0.06)
+    // v1.8 mission sounds: bright two-note chimes, a soft alert and a coin-like tick
+    case "system-notify": return beep(784, 0, 0.12, "triangle"), beep(1175, 0.08, 0.2, "triangle")
+    case "system-confirm": return beep(659, 0, 0.1, "triangle"), beep(988, 0.07, 0.12, "triangle"), beep(1319, 0.14, 0.22, "triangle")
+    case "system-alert": return beep(587, 0, 0.14, "square", 0.12), beep(587, 0.2, 0.14, "square", 0.12), beep(784, 0.2, 0.2, "triangle")
+    case "system-open": return beep(523, 0, 0.08, "triangle", 0.18), beep(784, 0.05, 0.16, "triangle", 0.18)
+    case "xp-tick": return beep(1568, 0, 0.05, "triangle", 0.2), beep(2093, 0.04, 0.08, "triangle", 0.16)
   }
 }
 
@@ -98,7 +108,8 @@ export function playSfx(name: Sfx) {
   lastSfx = name
   const vol = clamp(SFX_VOL[name] * master())
   if (failed.has(name) || typeof Audio === "undefined") return synth(name, vol)
-  const base = (bases[name] ??= fileAudio(`./sfx/${name}.wav`, () => failed.add(name)))
+  const file = (SYSTEM_SFX as string[]).includes(name) ? `./sfx/${name}.ogg` : `./sfx/${name}.wav`
+  const base = (bases[name] ??= fileAudio(file, () => failed.add(name)))
   const a = base.cloneNode() as HTMLAudioElement
   a.volume = vol
   void a.play().catch(() => {

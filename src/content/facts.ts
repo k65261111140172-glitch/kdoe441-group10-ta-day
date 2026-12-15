@@ -21,7 +21,7 @@ export const SOURCES = {
 export const FACTS = {
   connector: { text: "TA là “người kết nối” giữa Hiring Manager và ứng viên.", source: SOURCES.P02 },
   kpiHeadcount: { text: "KPI chính của TA là số headcount tuyển được so với kế hoạch.", source: SOURCES.P02 },
-  leadTime: { text: "Lead time cho vị trí cấp nhân viên (staff) thường là 15–20 ngày.", source: SOURCES.P02 },
+  leadTime: { text: "Lead time cho vị trí cấp nhân viên (staff) thường là 15 đến 20 ngày.", source: SOURCES.P02 },
   strictHM: { text: "Hiring Manager có thể rất khắt khe về tiêu chí.", source: SOURCES.P02 },
   salaryGap: { text: "Khi lương chênh lệch với kỳ vọng, TA phải thuyết phục ứng viên.", source: SOURCES.P02 },
   probationDropout: { text: "TA theo dõi tỷ lệ nghỉ việc trong 2 tháng thử việc đầu tiên.", source: SOURCES.P02 },
@@ -33,17 +33,17 @@ export const FACTS = {
   coordination: { text: "Áp lực lớn nhất với TA mới là phối hợp với nhiều phòng ban.", source: SOURCES.P04 },
   offersDeclined: { text: "87% hiring manager tại Việt Nam cho biết đã từng có offer bị ứng viên từ chối.", source: SOURCES.RW },
   probationMax: { text: "Thời gian thử việc tối đa 60 ngày với công việc yêu cầu trình độ cao đẳng trở lên (Điều 25).", source: SOURCES.LC },
-  notice: { text: "Người lao động nghỉ việc phải báo trước 45 ngày (HĐ không xác định thời hạn) hoặc 30 ngày (HĐ 12–36 tháng).", source: SOURCES.LC },
+  notice: { text: "Người lao động nghỉ việc phải báo trước 45 ngày (HĐ không xác định thời hạn) hoặc 30 ngày (HĐ 12 đến 36 tháng).", source: SOURCES.LC },
   dataDelete: { text: "Phải xóa dữ liệu của ứng viên không trúng tuyển, trừ khi ứng viên đồng ý khác.", source: SOURCES.PDPL },
-  jdEnglish: { text: "Trong các tin tuyển dụng FDI nhóm thu thập: một vị trí yêu cầu tối thiểu IELTS 6.0, một vị trí khác coi IELTS 7.0 là điểm cộng lớn; cấp entry-level yêu cầu 0–1 năm kinh nghiệm.", source: SOURCES.JD },
+  jdEnglish: { text: "Trong các tin tuyển dụng FDI nhóm thu thập: một vị trí yêu cầu tối thiểu IELTS 6.0, một vị trí khác coi IELTS 7.0 là điểm cộng lớn; cấp entry-level yêu cầu 0 đến 1 năm kinh nghiệm.", source: SOURCES.JD },
 } satisfies Record<string, Fact>
 
 export type FactKey = keyof typeof FACTS
 
 /** Full source descriptions, listed on the About page. */
 export const SOURCE_DETAILS: { label: string; detail: string }[] = [
-  { label: SOURCES.P02, detail: "ngành bán lẻ, ~10 năm kinh nghiệm — phỏng vấn do nhóm thực hiện, đã ẩn danh" },
-  { label: SOURCES.P04, detail: "ngành logistics — phỏng vấn do nhóm thực hiện, đã ẩn danh" },
+  { label: SOURCES.P02, detail: "ngành bán lẻ, ~10 năm kinh nghiệm, phỏng vấn do nhóm thực hiện, đã ẩn danh" },
+  { label: SOURCES.P04, detail: "ngành logistics, phỏng vấn do nhóm thực hiện, đã ẩn danh" },
   { label: SOURCES.RW, detail: "nguồn nhóm trích dẫn cho số liệu 87% hiring manager từng có offer bị từ chối" },
   { label: SOURCES.LC, detail: "Điều 25 (thời gian thử việc) và quy định về thời hạn báo trước khi nghỉ việc" },
   { label: SOURCES.PDPL, detail: "Quy định xóa dữ liệu cá nhân của ứng viên không trúng tuyển" },

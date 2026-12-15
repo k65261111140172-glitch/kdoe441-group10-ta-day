@@ -1,4 +1,4 @@
-import { getSettings } from "./settings"
+import { getSettings, reducedMotion } from "./settings"
 
 /**
  * Global multiplier for every scripted wait (typing dots, call connecting,
@@ -15,7 +15,8 @@ export const DELAY_SCALE = (() => {
 
 /** Scaled wait in ms for a base duration. */
 export function scaled(ms: number) {
-  return getSettings().instant ? 0 : Math.round(ms * DELAY_SCALE)
+  // reduced motion (system or "Giảm chuyển động") shows messages at once, like "Tin nhắn hiện ngay"
+  return getSettings().instant || reducedMotion() ? 0 : Math.round(ms * DELAY_SCALE)
 }
 
 /** Typing time for a chat message: clamp(900, 35 ms × characters, 2500) × DELAY_SCALE. */

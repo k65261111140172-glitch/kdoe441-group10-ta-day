@@ -43,6 +43,6 @@ export const INTERRUPTS: Interrupt[] = [
     after: 5000,
     from: "Phòng C&B",
     time: "17:05",
-    text: "Khung lương đã duyệt cho vị trí này: 12–15 triệu gross mỗi tháng.",
+    text: "Khung lương đã duyệt cho vị trí này: 12 đến 15 triệu gross mỗi tháng.",
   },
 ]

@@ -1,12 +1,10 @@
 import { nextLabel } from "@/content/steps"
-import { Check, Info, Search, X } from "lucide-react"
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Search } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { HypoBadge } from "@/components/bits"
-import { useGlossary } from "@/components/glossary"
-import { FeedbackPanel, NextButton, StepShell, Task, scrollToFeedback } from "@/components/StepShell"
+import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Slider } from "@/components/ui/slider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { PROFILES, profileLine } from "@/content/profiles"
 import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS } from "@/content/sourcing"
 import { channelYield, evaluateBoolean, sourcingResult } from "@/game/engine"
@@ -30,7 +28,15 @@ const OPERATORS: { label: string; insert: string; aria?: string }[] = [
   { label: ")", insert: ")", aria: "Đóng ngoặc" },
   { label: '" "', insert: '""', aria: "Cặp ngoặc kép" },
 ]
-const COACH_KEY = "taday.coach.boolean"
+/** One icon and a short name per channel (the full name and blurb sit behind ℹ Chi tiết). */
+const CHANNEL_UI: Record<string, { icon: string; short: string }> = {
+  linkedin: { icon: "💼", short: "LinkedIn" },
+  topcv: { icon: "📄", short: "TopCV" },
+  facebook: { icon: "👥", short: "Facebook" },
+  university: { icon: "🎓", short: "Trường ĐH" },
+  referral: { icon: "🤝", short: "Referral" },
+}
+const PARTS = ["Chia ngân sách kênh", "Ghép chuỗi Boolean"]
 
 /** Map a typed string to an answer-key option when it is one of them, else "custom". */
 function toBooleanId(text: string) {
@@ -39,31 +45,17 @@ function toBooleanId(text: string) {
 
 export function Sourcing() {
   const { session, update, next, setClockExtra, review } = useGame()
-  const { openGlossary } = useGlossary()
   const saved = session?.sourcing
-  const [draft] = useState(() => (saved ? undefined : loadDraft<{ alloc: Record<string, number>; text: string }>(session?.id, "sourcing")))
+  const [draft] = useState(() => (saved ? undefined : loadDraft<{ alloc: Record<string, number>; text: string; part?: number }>(session?.id, "sourcing")))
   const [alloc, setAlloc] = useState<Record<string, number>>(saved?.alloc ?? draft?.alloc ?? Object.fromEntries(CHANNELS.map((c) => [c.id, 0])))
   const savedText = saved ? (saved.booleanId === "custom" ? saved.booleanText : (BOOLEAN_OPTIONS.find((b) => b.id === saved.booleanId)?.query ?? "")) : (draft?.text ?? "")
   const [text, setText] = useState(savedText)
   const [debounced, setDebounced] = useState(savedText)
   const [submitted, setSubmitted] = useState(!!saved)
+  /** 0 budget, 1 Boolean; PARTS.length once the search ran */
+  const [part, setPart] = useState(saved ? PARTS.length : (draft?.part ?? 0))
   const box = useRef<HTMLTextAreaElement>(null)
-  const [coach, setCoach] = useState(() => {
-    try {
-      return !localStorage.getItem(COACH_KEY)
-    } catch {
-      return false
-    }
-  })
-  const dismissCoach = () => {
-    setCoach(false)
-    try {
-      localStorage.setItem(COACH_KEY, "1")
-    } catch {
-      /* private mode: show again next time */
-    }
-  }
-  useDraft(session?.id, "sourcing", { alloc, text }, !submitted && !review)
+  useDraft(session?.id, "sourcing", { alloc, text, part }, !submitted && !review)
 
   useEffect(() => {
     setClockExtra(submitted ? 45 : 0)
@@ -87,8 +79,7 @@ export function Sourcing() {
   const nowCompiled = compileBoolean(text)
   const textOk = !("error" in nowCompiled) && text.trim().length > 5
   const canSubmit = used === BUDGET_POINTS && textOk
-  /** Current sub-step: 1 budget, 2 Boolean, 3 search. 4 = done. */
-  const cur = submitted ? 4 : used !== BUDGET_POINTS ? 1 : !textOk ? 2 : 3
+  const shown = review || submitted ? PARTS.length : part
 
   /** Insert a token at the cursor with single spaces around it, then put the cursor after it. */
   const insert = (token: string) => {
@@ -103,7 +94,6 @@ export function Sourcing() {
     const nextText = (token === ")" ? before.replace(/\s+$/, "") : before) + tok + tail + after
     const caret = (token === ")" ? before.replace(/\s+$/, "") : before).length + tok.length - (token === '""' ? 1 : 0)
     setText(nextText)
-    if (coach) dismissCoach()
     requestAnimationFrame(() => {
       el?.focus()
       el?.setSelectionRange(caret, caret)
@@ -130,6 +120,7 @@ export function Sourcing() {
     })
     clearDraft(session?.id, "sourcing")
     setSubmitted(true)
+    setPart(PARTS.length)
     scrollToFeedback()
   }
 
@@ -138,130 +129,90 @@ export function Sourcing() {
   const boolEval = boolId === "custom" ? evaluateBoolean(saved!.booleanText) : undefined
   const boolGood = boolId === "custom" ? boolEval!.tech >= 2 && !boolEval!.narrow && !boolEval!.broad : boolOpt?.quality !== "bad"
 
-  const reason =
-    used !== BUDGET_POINTS
-      ? `Làm bước 1 trước: chia đủ ${BUDGET_POINTS} điểm (còn ${left})`
-      : liveError
-        ? "Sửa lỗi trong chuỗi Boolean trước"
-        : "Làm bước 2 trước: viết chuỗi tìm kiếm"
-  const primary = submitted && <NextButton label={nextLabel("sourcing")} onClick={next} />
-
-  const task =
-    cur === 4 ? (
-      <Task n="3/3" done>
-        Xong. Xem kết quả rồi sang Lọc CV.
-      </Task>
-    ) : cur === 1 ? (
-      <Task n="Bước 1/3">{`Chia đủ ${BUDGET_POINTS} điểm cho các [kênh](channel).`}</Task>
-    ) : cur === 2 ? (
-      <Task n="Bước 2/3">Ghép chuỗi [Boolean](boolean) từ từ khóa trong JD.</Task>
+  const primary =
+    shown >= PARTS.length ? (
+      !review && <NextButton label={nextLabel("sourcing")} onClick={next} />
+    ) : shown === 0 ? (
+      <NextButton label="Xong, sang Boolean" onClick={() => setPart(1)} disabled={used !== BUDGET_POINTS} reason={`Còn ${left} điểm`} data-part-next />
     ) : (
-      <Task n="Bước 3/3">Bấm "Tìm hồ sơ" để chạy kế hoạch.</Task>
+      <NextButton
+        label="Tìm hồ sơ"
+        icon={<Search className="size-4" aria-hidden />}
+        arrow={false}
+        onClick={submit}
+        disabled={!canSubmit}
+        reason={liveError ? "Sửa lỗi trong chuỗi" : used !== BUDGET_POINTS ? `Còn ${left} điểm ở bước 1` : "Ghép chuỗi trước"}
+        data-submit
+      />
     )
 
+  const hint =
+    shown === 0 ? `Kéo để chia đủ ${BUDGET_POINTS} điểm cho các [kênh](channel).` : shown === 1 ? "Bấm từ khóa và toán tử để ghép chuỗi [Boolean](boolean)." : ""
+
   return (
-    <StepShell stage="sourcing" primary={primary} task={task} wide>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SubStep
-          n={1}
-          cur={cur}
-          title="Chia ngân sách cho các kênh"
-          id="channels-h"
-          aside={
-            <span className={cn("num text-base font-semibold", left === 0 ? "text-brand-800" : "text-gray-900")} aria-live="polite">
-              Còn lại {left}/{BUDGET_POINTS} điểm
-            </span>
-          }
-          extra={
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" className="rounded-sm" aria-label="Một điểm nghĩa là gì">
-                  <Info className="size-4" aria-hidden />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-xs text-[13px]">1 điểm bằng khoảng 30 phút làm việc hoặc một khoản phí đăng tin. Số liệu giả định.</TooltipContent>
-            </Tooltip>
-          }
-        >
-          <ul className="divide-y rounded-lg border bg-card">
+    <StepShell stage="sourcing" primary={primary} hint={hint} parts={PARTS} part={shown} onOpenPart={(i) => setPart(i)}>
+      {shown === 0 && (
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start">
+          <ul className="space-y-2" aria-label="Kênh tuyển dụng">
             {CHANNELS.map((c) => {
               const pts = alloc[c.id] ?? 0
               const y = channelYield(pts, c.perPoint, c.quality)
+              const ui = CHANNEL_UI[c.id] ?? { icon: "•", short: c.name }
               return (
-                <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_150px_96px] sm:items-center">
-                  <div className="min-w-0">
-                    <h3 className="text-[15px] font-semibold leading-tight">{c.name}</h3>
-                    <p className="text-[13px] leading-snug">
-                      {c.blurb} Tốc độ {c.speed.toLowerCase()}.
-                    </p>
-                  </div>
-                  <div className="col-span-2 flex items-center gap-3 sm:col-span-1">
-                    <Slider
-                      value={[pts]}
-                      min={0}
-                      max={c.maxPoints}
-                      step={1}
-                      disabled={submitted}
-                      onValueChange={([v]) => setPoints(c.id, v, c.maxPoints)}
-                      aria-label={`Điểm cho ${c.name}`}
-                      className="flex-1"
-                      data-channel={c.id}
-                    />
-                    <span className="num w-8 text-right text-base font-semibold">{pts}</span>
-                  </div>
-                  <div className="num col-start-2 row-start-1 text-right text-[13px] leading-tight sm:col-start-auto sm:row-start-auto" aria-live="polite">
-                    <span className="block font-semibold">{y.candidates} ứng viên</span>
-                    {y.qualified} phù hợp
-                  </div>
+                <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_2rem_3.5rem] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_2rem_3.5rem]">
+                  <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold" title={c.name}>
+                    <span aria-hidden className="text-xl leading-none">
+                      {ui.icon}
+                    </span>
+                    <span className="truncate">{ui.short}</span>
+                  </span>
+                  <Slider
+                    value={[pts]}
+                    min={0}
+                    max={c.maxPoints}
+                    step={1}
+                    disabled={submitted}
+                    onValueChange={([v]) => setPoints(c.id, v, c.maxPoints)}
+                    aria-label={`Điểm cho ${c.name}`}
+                    className="order-last col-span-3 sm:order-none sm:col-span-1"
+                    data-channel={c.id}
+                  />
+                  <span className="num text-right text-base font-bold">{pts}</span>
+                  <span className="num text-right text-sm font-semibold text-money" aria-label={`${y.qualified} phù hợp`}>
+                    ✓ {y.qualified}
+                  </span>
                 </li>
               )
             })}
-            <li className="num flex items-center justify-between px-4 py-2 text-sm font-semibold">
-              <span>Tổng</span>
-              <span>
-                {result.candidates} ứng viên, {result.qualified} phù hợp
-              </span>
-            </li>
           </ul>
-          <HypoBadge className="mt-2">Số ứng viên là dữ liệu giả định</HypoBadge>
-        </SubStep>
+          <div className="rounded-[12px] border-2 border-ink bg-accent-50 p-3 text-center" aria-live="polite" data-big-number>
+            <div className="big-num big-num--money num">{result.qualified}</div>
+            <div className="mt-1 text-sm font-semibold">ứng viên phù hợp</div>
+            <HypoBadge className="mt-2">Giả định</HypoBadge>
+          </div>
+          <Details className="md:col-span-2">
+            <p>1 điểm bằng khoảng 30 phút làm việc hoặc một khoản phí đăng tin. Cột ✓ là số ứng viên phù hợp.</p>
+            <ul className="space-y-1">
+              {CHANNELS.map((c) => (
+                <li key={c.id}>
+                  <b>{c.name}:</b> {c.blurb} Tốc độ {c.speed.toLowerCase()}.
+                </li>
+              ))}
+            </ul>
+          </Details>
+        </div>
+      )}
 
-        <div className="space-y-4">
-          <SubStep
-            n={2}
-            cur={cur}
-            title="Viết chuỗi tìm kiếm Boolean"
-            id="bool-h"
-            aside={
-              <button type="button" onClick={() => openGlossary(["boolean"])} className="rounded-sm text-sm font-medium text-primary hover:underline">
-                Xem cú pháp
-              </button>
-            }
-          >
+      {shown === 1 && (
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start">
+          <div className="min-w-0">
             <label htmlFor="bool-input" className="sr-only">
               Chuỗi Boolean
             </label>
-            {coach && cur === 2 && !review && (
-              <div className="relative mb-2.5 flex items-start gap-2 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" role="note" data-coach>
-                <span className="flex-1">
-                  <strong className="font-semibold">Bắt đầu từ đây.</strong> Bấm từ khóa và toán tử bên dưới, hoặc gõ thẳng vào ô.
-                </span>
-                <button
-                  type="button"
-                  onClick={dismissCoach}
-                  className="-my-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-brand-800"
-                  aria-label="Đóng gợi ý"
-                  data-coach-dismiss
-                >
-                  <X className="size-4" aria-hidden />
-                </button>
-                <span className="absolute -bottom-1.5 left-5 size-3 rotate-45 bg-primary" aria-hidden />
-              </div>
-            )}
             <div
               className={cn(
-                "flex items-start gap-2 rounded-md border bg-card px-3 py-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-brand-200",
-                liveError && "border-destructive",
+                "flex items-start gap-2 rounded-[10px] border-2 border-ink bg-card px-3 py-2 focus-within:shadow-[3px_3px_0_var(--tangerine)]",
+                liveError && "border-coral",
               )}
             >
               <Search className="mt-1 size-4 shrink-0" aria-hidden />
@@ -270,145 +221,85 @@ export function Sourcing() {
                 id="bool-input"
                 value={text}
                 disabled={submitted}
-                onChange={(e) => {
-                  setText(e.target.value)
-                  if (coach) dismissCoach()
-                }}
+                onChange={(e) => setText(e.target.value)}
                 rows={2}
                 spellCheck={false}
                 aria-describedby="bool-status"
                 aria-invalid={!!liveError}
                 className="min-h-12 w-full resize-none bg-transparent font-mono text-sm leading-relaxed outline-none"
-                placeholder="Bấm từ khóa và toán tử bên dưới, hoặc gõ trực tiếp"
+                placeholder="Bấm chip bên dưới hoặc gõ vào đây"
                 data-boolean
               />
             </div>
-            {!submitted && (
-              <div className="mt-2 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Từ khóa trong JD">
-                  <span className="w-20 text-sm font-semibold">Từ khóa</span>
-                  {KEYWORDS.map((k) => (
-                    <button key={k} type="button" onClick={() => insert(k.includes(" ") ? `"${k}"` : k)} className="chip-btn" data-keyword={k}>
-                      {k}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Toán tử">
-                  <span className="w-20 text-sm font-semibold">Toán tử</span>
-                  {OPERATORS.map((o) => (
-                    <button
-                      key={o.label}
-                      type="button"
-                      onClick={() => insert(o.insert)}
-                      className="chip-btn min-w-10 justify-center font-mono font-semibold"
-                      aria-label={o.aria}
-                      data-operator={o.label}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
-                  <button type="button" onClick={() => setText(SAMPLE)} className="ml-auto rounded-sm text-sm font-medium text-primary hover:underline" data-sample>
-                    Dùng chuỗi mẫu
+            <div className="mt-2.5 space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Từ khóa trong JD">
+                <span className="w-16 text-sm font-semibold">Từ khóa</span>
+                {KEYWORDS.map((k) => (
+                  <button key={k} type="button" onClick={() => insert(k.includes(" ") ? `"${k}"` : k)} className="chip-btn" data-keyword={k}>
+                    {k}
                   </button>
-                </div>
-              </div>
-            )}
-
-            <div id="bool-status" className="mt-2.5" aria-live="polite">
-              {liveError ? (
-                <p className="text-sm font-medium text-destructive">{liveError}</p>
-              ) : debounced.trim() ? (
-                <p className="num text-sm">
-                  <span className="text-base font-semibold">{matches.length} hồ sơ khớp</span> trong {PROFILES.length} hồ sơ mẫu
-                </p>
-              ) : (
-                <p className="text-sm">Số hồ sơ khớp hiện ở đây khi bạn ghép chuỗi.</p>
-              )}
-            </div>
-          </SubStep>
-
-          <SubStep n={3} cur={cur} title="Tìm hồ sơ" id="search-h">
-            {!submitted ? (
-              <NextButton
-                label="Tìm hồ sơ"
-                icon={<Search className="size-4" aria-hidden />}
-                arrow={false}
-                onClick={submit}
-                disabled={!canSubmit}
-                reason={reason}
-                align="start"
-                data-submit
-              />
-            ) : matches.length > 0 && !liveError ? (
-              <ol className="divide-y rounded-lg border bg-card text-sm" aria-label="5 hồ sơ đầu tiên">
-                {matches.slice(0, 5).map((p) => (
-                  <li key={p.id} className="px-3 py-1.5 leading-snug">
-                    <span className="font-semibold">{p.name}</span>, {profileLine(p)}
-                  </li>
                 ))}
-              </ol>
-            ) : (
-              <p className="text-sm">Chuỗi này không khớp hồ sơ mẫu nào. Xem nhận xét bên dưới.</p>
-            )}
-          </SubStep>
-        </div>
-      </div>
-
-      {submitted && (
-        <FeedbackPanel
-          headline="Kết quả sourcing sau 1 tuần (mô phỏng)"
-          output={
-            <div className="overflow-x-auto rounded-md border">
-              <Table className="num">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Kênh</TableHead>
-                    <TableHead className="text-right">Điểm</TableHead>
-                    <TableHead className="text-right">Ứng viên</TableHead>
-                    <TableHead className="text-right">Phù hợp</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {result.rows
-                    .filter((r) => r.points > 0)
-                    .map((r) => (
-                      <TableRow key={r.id}>
-                        <TableCell>{r.name}</TableCell>
-                        <TableCell className="text-right">{r.points}</TableCell>
-                        <TableCell className="text-right">{r.candidates}</TableCell>
-                        <TableCell className="text-right">{r.qualified}</TableCell>
-                      </TableRow>
-                    ))}
-                  <TableRow className="font-semibold">
-                    <TableCell>Tổng</TableCell>
-                    <TableCell className="text-right">{result.used}</TableCell>
-                    <TableCell className="text-right">{result.candidates}</TableCell>
-                    <TableCell className="text-right">
-                      {result.qualified} ({Math.round(result.ratio * 100)}%)
-                    </TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Toán tử">
+                <span className="w-16 text-sm font-semibold">Toán tử</span>
+                {OPERATORS.map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    onClick={() => insert(o.insert)}
+                    className="chip-btn min-w-10 justify-center bg-lilac font-mono font-semibold"
+                    aria-label={o.aria}
+                    data-operator={o.label}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+                <button type="button" onClick={() => setText(SAMPLE)} className="ml-auto rounded-sm text-sm font-semibold text-link hover:underline" data-sample>
+                  Dùng chuỗi mẫu
+                </button>
+              </div>
             </div>
+          </div>
+          <div id="bool-status" className="rounded-[12px] border-2 border-ink bg-accent-50 p-3 text-center" aria-live="polite" data-big-number>
+            {liveError ? (
+              <p className="text-sm font-semibold text-coral-text">⚠ {liveError}</p>
+            ) : (
+              <>
+                <div className="big-num num">{debounced.trim() ? matches.length : "?"}</div>
+                <div className="num mt-1 text-sm font-semibold">{debounced.trim() ? `hồ sơ khớp trên ${PROFILES.length}` : "hồ sơ khớp"}</div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {shown >= PARTS.length && saved && (
+        <FeedbackPanel
+          headline="Sau 1 tuần (mô phỏng)"
+          output={
+            <p className="flex items-baseline gap-2" data-big-number>
+              <span className="big-num big-num--money num">{result.qualified}</span>
+              <span className="font-semibold">ứng viên phù hợp</span>
+            </p>
           }
           criteria={[
             {
-              label: "Dùng ít nhất 3 kênh",
+              label: "Dùng từ 3 kênh",
               met: result.criteria.mix,
               note: `Bạn dùng ${result.channelsUsed} kênh.`,
             },
             {
-              label: "Tỷ lệ phù hợp từ 28% trở lên",
+              label: "Tỷ lệ phù hợp từ 28%",
               met: result.criteria.ratio,
               note: `Của bạn: ${Math.round(result.ratio * 100)}%.`,
             },
             {
-              label: "Có ít nhất 12 ứng viên phù hợp",
+              label: "Từ 12 người phù hợp",
               met: result.criteria.volume,
               note: `Của bạn: ${result.qualified}.`,
             },
             {
-              label: "Ưu tiên kênh hợp với entry-level",
+              label: "Ưu tiên kênh entry-level",
               met: result.criteria.entry,
               note: "Trường đại học và referral cộng lại từ 3 điểm.",
             },
@@ -419,7 +310,54 @@ export function Sourcing() {
             },
           ]}
           facts={["screeningTime"]}
-        />
+        >
+          <div className="overflow-x-auto rounded-md border border-soft-line bg-card">
+            <Table className="num">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Kênh</TableHead>
+                  <TableHead className="text-right">Điểm</TableHead>
+                  <TableHead className="text-right">Ứng viên</TableHead>
+                  <TableHead className="text-right">Phù hợp</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {result.rows
+                  .filter((r) => r.points > 0)
+                  .map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell>{r.name}</TableCell>
+                      <TableCell className="text-right">{r.points}</TableCell>
+                      <TableCell className="text-right">{r.candidates}</TableCell>
+                      <TableCell className="text-right">{r.qualified}</TableCell>
+                    </TableRow>
+                  ))}
+                <TableRow className="font-semibold">
+                  <TableCell>Tổng</TableCell>
+                  <TableCell className="text-right">{result.used}</TableCell>
+                  <TableCell className="text-right">{result.candidates}</TableCell>
+                  <TableCell className="text-right">
+                    {result.qualified} ({Math.round(result.ratio * 100)}%)
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+          <p className="font-mono text-[13px]" data-boolean-result>
+            {saved.booleanId === "custom" ? saved.booleanText : boolOpt?.query}
+          </p>
+          {matches.length > 0 && !liveError ? (
+            <ol className="divide-y divide-soft-line rounded-md border border-soft-line bg-card" aria-label="5 hồ sơ đầu tiên">
+              {matches.slice(0, 5).map((p) => (
+                <li key={p.id} className="px-3 py-1.5 leading-snug">
+                  <span className="font-semibold">{p.name}</span>, {profileLine(p)}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>Chuỗi này không khớp hồ sơ mẫu nào.</p>
+          )}
+        </FeedbackPanel>
       )}
     </StepShell>
   )
@@ -434,43 +372,4 @@ function customNote(e: ReturnType<typeof evaluateBoolean>) {
   if (!e.nots) tips.push("thêm NOT để loại cấp senior")
   if (!e.hasEnglish) tips.push("thêm IELTS")
   return tips.length ? `Gợi ý: ${tips.join(", ")}.` : "Cấu trúc tốt: có AND, OR trong ngoặc và NOT."
-}
-
-/**
- * One numbered sub-step. Only the current one is highlighted; done ones get a
- * quiet teal check; later ones are dimmed, inert and say which step comes first.
- */
-function SubStep({ n, cur, title, id, aside, extra, children }: { n: number; cur: number; title: string; id: string; aside?: ReactNode; extra?: ReactNode; children: ReactNode }) {
-  const state = cur === n ? "current" : cur > n ? "done" : "todo"
-  return (
-    <section
-      aria-labelledby={id}
-      className={cn("rounded-lg border p-3 sm:p-4", state === "current" ? "border-primary bg-card ring-1 ring-primary" : "bg-subtle")}
-      data-substep={n}
-      data-state={state}
-    >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 id={id} className="flex items-center gap-2 text-lg font-semibold">
-          <span
-            className={cn(
-              "num flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-              state === "current" && "bg-primary text-primary-foreground",
-              state === "done" && "bg-brand-50 text-brand-800 ring-1 ring-brand-200",
-              state === "todo" && "border border-gray-900 text-gray-900",
-            )}
-            aria-hidden
-          >
-            {state === "done" ? <Check className="size-3.5" /> : n}
-          </span>
-          {title}
-          {extra}
-          {state === "done" && <span className="sr-only">(xong)</span>}
-        </h2>
-        {state === "todo" ? <span className="text-sm font-medium">Làm bước {n - 1} trước</span> : aside && <div className="text-sm">{aside}</div>}
-      </div>
-      <div className={cn(state === "todo" && "pointer-events-none opacity-50")} inert={state === "todo" || undefined}>
-        {children}
-      </div>
-    </section>
-  )
 }

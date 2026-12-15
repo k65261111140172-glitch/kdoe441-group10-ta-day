@@ -17,7 +17,7 @@ export const COMPETENCIES: Competency[] = [
     name: "Multi-Channel Talent Sourcing",
     vi: "Tìm nguồn ứng viên đa kênh",
     actions: [
-      "Chọn 1 tin tuyển dụng FDI thật, liệt kê 5 kênh có thể đăng/tìm và đoán kênh nào ra ứng viên phù hợp nhất — rồi hỏi một TA xem bạn đoán đúng không.",
+      "Chọn 1 tin tuyển dụng FDI thật, liệt kê 5 kênh có thể đăng/tìm và đoán kênh nào ra ứng viên phù hợp nhất, rồi hỏi một TA xem bạn đoán đúng không.",
       "Tập viết 3 chuỗi Boolean (AND, OR, NOT, ngoặc kép) cho 3 vị trí khác nhau và thử tìm trên LinkedIn để xem số kết quả thay đổi thế nào.",
     ],
   },
@@ -27,7 +27,7 @@ export const COMPETENCIES: Competency[] = [
     vi: "Sàng lọc, đánh giá và lựa chọn ứng viên",
     actions: [
       "Lấy 3 JD thật, tách rõ must-have và nice-to-have cho mỗi JD trong một bảng 2 cột.",
-      "Viết 5 câu hỏi phỏng vấn hành vi theo STAR (Tình huống – Nhiệm vụ – Hành động – Kết quả) và tập hỏi với một người bạn.",
+      "Viết 5 câu hỏi phỏng vấn hành vi theo STAR (Tình huống, Nhiệm vụ, Hành động, Kết quả) và tập hỏi với một người bạn.",
     ],
   },
   {
@@ -107,7 +107,7 @@ export const COMPETENCIES: Competency[] = [
     name: "Operational Rigor, Time Management & Resilience",
     vi: "Kỷ luật vận hành, quản lý thời gian và sức bền",
     actions: [
-      "Dùng một bảng checklist hằng ngày trong 1 tuần: 3 việc ưu tiên nhất, việc nào gấp – việc nào quan trọng.",
+      "Dùng một bảng checklist hằng ngày trong 1 tuần: 3 việc ưu tiên nhất, việc nào gấp, việc nào quan trọng.",
       "Ghi lại một tình huống bị “dồn việc” gần đây và viết bạn sẽ xử lý khác đi thế nào.",
     ],
   },

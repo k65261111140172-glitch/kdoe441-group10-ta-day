@@ -68,7 +68,7 @@ export const HM_REPLIES: Option[] = [
   {
     id: "data",
     label:
-      "Trả lời bằng số liệu: lead time thường 15–20 ngày cho vị trí staff, đề xuất fast-track phỏng vấn trong 48 giờ, gộp 2 vòng",
+      "Trả lời bằng số liệu: lead time thường 15 đến 20 ngày cho vị trí staff, đề xuất fast-track phỏng vấn trong 48 giờ, gộp 2 vòng",
     why: "Dữ liệu đặt kỳ vọng thực tế, kèm giải pháp nhanh mà không bỏ tiêu chí.",
     quality: "good",
     comp: { analytics: 3, hmPartner: 3, workforce: 2, comms: 2 },

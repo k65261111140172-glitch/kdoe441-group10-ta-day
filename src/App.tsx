@@ -1,3 +1,4 @@
+import { useSettings } from "@/lib/settings"
 import { MotionConfig } from "motion/react"
 import { useEffect, useRef } from "react"
 import { GlossaryProvider } from "@/components/glossary"
@@ -119,7 +120,7 @@ function Game({ hidden, hash }: { hidden: boolean; hash: string }) {
 function Footer() {
   const { session, restart } = useGame()
   return (
-    <footer className="border-t bg-card">
+    <footer className="border-t-[1.5px] border-soft-line bg-cream">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-sm">
         <a href="#guide" className="hover:text-foreground hover:underline">
           Hướng dẫn
@@ -157,7 +158,7 @@ function Router() {
       <a
         href="#main"
         onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}
-        className="sr-only z-50 rounded-md bg-primary px-3 py-2 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-2"
+        className="sr-only z-50 rounded-md border-2 border-ink bg-tangerine px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-2"
       >
         Bỏ qua đến nội dung chính
       </a>
@@ -175,14 +176,15 @@ function Router() {
 }
 
 export default function App() {
+  const { reduceMotion } = useSettings()
   return (
     <GameProvider>
-      <MotionConfig reducedMotion="user" transition={{ duration: 0.2, ease: "easeOut" }}>
+      <MotionConfig reducedMotion={reduceMotion ? "always" : "user"} transition={{ duration: 0.2, ease: "easeOut" }}>
         <TooltipProvider delayDuration={150}>
           <GlossaryProvider>
             <InboxProvider>
               <Router />
-              <Toaster position="top-right" offset={64} visibleToasts={1} />
+              <Toaster position="top-right" offset={72} visibleToasts={1} />
             </InboxProvider>
           </GlossaryProvider>
         </TooltipProvider>

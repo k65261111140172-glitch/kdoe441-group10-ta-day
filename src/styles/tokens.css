@@ -1,100 +1,117 @@
-/* Design tokens — the ONLY place colour, type, space, radius, shadow and
-   motion values are defined. Components read the ROLE tokens (via the
-   Tailwind theme in index.css), never raw hex values.
-   Brand ramps generated with .claude/skills/professional-web-ui/scripts/ramp.py:
-     python ramp.py "#0F766E" --name brand
-     python ramp.py "#F59E0B" --name accent
-   Accent (amber) is reserved for: the in-game clock, warnings, the ATS match badge. */
+/* Design tokens: the ONLY place colour, type, space, radius, shadow and motion values are defined.
+   v1.8 "Startup Mission" theme: cream notebook, ink outlines, sticker shadows, warm accents.
+   No blue or cyan anywhere. Every accent is a light fill with dark ink text (all pairs pass WCAG AA). */
 :root {
-  /* NEUTRALS — warm grey (project palette) */
+  /* THEME PALETTE (from ta-cute-biz-theme) */
+  --cream: #fff7ea; /* page */
+  --white: #ffffff; /* cards */
+  --peach: #fff0d9; /* soft raised / hover / document bars */
+  --ink: #1f1a17; /* text and outlines, 16:1 on cream */
+  --ink-2: #4a403a; /* secondary text, 9:1 on cream (never faded grey) */
+  --dots: #eadbc4; /* dot grid */
+  --soft-line: #e3d3ba; /* quiet outline: everything that is NOT the focus */
+  --tangerine: #ff8a3d; /* primary action, focus tag (ink text 7.3:1) */
+  --butter: #ffd84d; /* current objective, XP, term highlighter */
+  --mint: #7ed9b2; /* done */
+  --money: #177a4c; /* money and KPI numbers as text (5.4:1 on white; the kit's #1E8E5A was 4.1:1) */
+  --lilac: #c8b6ff; /* mission header, story */
+  --pink: #ff9cc6; /* crisis */
+  --coral: #ff6b6b; /* error fills */
+  --coral-text: #b42318; /* error as text */
+
+  /* NEUTRALS: warm beige-grey */
   --gray-0: #ffffff;
-  --gray-25: #fafaf9;
-  --gray-50: #f5f5f4;
-  --gray-100: #eeece9;
-  --gray-200: #e7e5e4;
-  --gray-300: #d6d3d1;
-  --gray-400: #a8a29e;
-  --gray-450: #8f8984; /* control boundaries: >= 3:1 on page, surface and subtle */
-  --gray-500: #716b66; /* borders and icons only, never text */
-  --gray-600: #57534e;
-  --gray-700: #44403c;
-  --gray-800: #292524;
-  --gray-900: #1c1917;
+  --gray-25: #fffbf4;
+  --gray-50: #fff4e4;
+  --gray-100: #fbebd3;
+  --gray-200: #efe1c9;
+  --gray-300: #e3d3ba;
+  --gray-400: #c9b79c;
+  --gray-450: #8a7a66; /* control boundaries, >= 3:1 */
+  --gray-500: #6e6153;
+  --gray-600: #4a403a;
+  --gray-700: #3a322d;
+  --gray-800: #2a2420;
+  --gray-900: #1f1a17;
 
-  /* BRAND — teal #0F766E */
-  --brand-50: #e8fcf9;
-  --brand-100: #def2ef;
-  --brand-200: #b8e5df;
-  --brand-300: #79d0c6;
-  --brand-400: #58b0a7;
-  --brand-500: #369188;
-  --brand-600: #07736b; /* filled buttons, links: 5.72:1 with white */
-  --brand-700: #055a53;
-  --brand-800: #03413d;
-  --brand-900: #022b27;
+  /* BRAND: tangerine. 50 to 300 are fills, 400 is the button, 600+ are text colours */
+  --brand-50: #fff4ec;
+  --brand-100: #ffe6d3;
+  --brand-200: #ffcba6;
+  --brand-300: #ffac73;
+  --brand-400: #ff8a3d;
+  --brand-500: #e0701f;
+  --brand-600: #a3470a; /* links and text: 6.1:1 on white, 5.7:1 on cream */
+  --brand-700: #803708;
+  --brand-800: #5e2906;
+  --brand-900: #3f1b04;
 
-  /* ACCENT — amber #F59E0B (clock, warnings, ATS badge only) */
-  --accent-50: #fff5eb;
-  --accent-100: #fee9d1;
-  --accent-200: #fed29f;
-  --accent-300: #fea92d;
-  --accent-400: #d98b05;
-  --accent-500: #b07005; /* large text / icons on white: 4.07:1 */
-  --accent-600: #895704; /* text on white: 6.12:1 */
-  --accent-700: #6c4301; /* text on accent-50: 7.99:1 */
-  --accent-800: #4f3001;
-  --accent-900: #351e00;
+  /* ACCENT: butter yellow (XP, current objective, clock) */
+  --accent-50: #fffbea;
+  --accent-100: #fff3c4;
+  --accent-200: #ffe98a;
+  --accent-300: #ffd84d;
+  --accent-400: #e8b900;
+  --accent-500: #9a7400;
+  --accent-600: #7a5c00;
+  --accent-700: #5c4500;
+  --accent-800: #3f2f00;
+  --accent-900: #2a1f00;
 
-  /* SEMANTIC — muted, generated with ramp.py */
-  --success-50: #e7feeb;
-  --success-600: #017835;
-  --success-700: #015e28;
-  --warning-50: var(--accent-50);
-  --warning-600: var(--accent-600);
-  --warning-700: var(--accent-700);
-  --danger-50: #fff4f2;
-  --danger-600: #b42318;
-  --danger-700: #940401;
+  /* SEMANTIC */
+  --success-50: #e3f8ee;
+  --success-100: #d9f5e8;
+  --success-600: var(--money);
+  --success-700: #115c39;
+  --warning-50: #fff3c4;
+  --warning-600: #7a5c00;
+  --warning-700: #5c4500;
+  --danger-50: #ffe1e1;
+  --danger-100: #ffd9d9;
+  --danger-600: var(--coral-text);
+  --danger-700: #8f1c13;
+  --crisis-50: #ffe1ee;
 
   /* ROLES */
-  --bg-page: var(--gray-25);
-  --bg-surface: var(--gray-0);
-  --bg-subtle: var(--gray-50);
-  --bg-hover: var(--gray-100);
-  --bg-selected: var(--brand-50);
-  --border: var(--gray-200);
-  --border-strong: var(--gray-450);
-  --text: var(--gray-900);
-  /* No grey text (team rule 1.4): secondary text uses the same near-black, only smaller.
-     gray-900 on page/surface/subtle is >= 16:1. Greys are for borders, dividers and backgrounds. */
-  --text-secondary: var(--gray-900);
-  --text-muted: var(--gray-900);
-  --text-on-brand: #ffffff;
+  --bg-page: var(--cream);
+  --bg-surface: var(--white);
+  --bg-subtle: var(--peach);
+  --bg-hover: var(--peach);
+  --bg-selected: #fff3c4;
+  --border: var(--soft-line);
+  --border-strong: var(--ink);
+  --text: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--ink-2);
+  --text-on-brand: var(--ink);
   --link: var(--brand-600);
-  --focus: var(--brand-500);
+  --focus: var(--tangerine);
 
   /* TYPE */
-  --font-body: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-figures: var(--font-body);
-  --font-code: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
-  --font-resume: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
-  --fs-13: 0.8125rem;
-  --fs-15: 0.9375rem;
+  --font-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Baloo 2", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-figures: var(--font-display);
+  --font-code: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-resume: var(--font-body);
   --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
   --fs-14: 0.875rem;
+  --fs-15: 0.9375rem;
   --fs-16: 1rem;
   --fs-20: 1.25rem;
   --fs-24: 1.5rem;
   --fs-32: 2rem;
-  --lh-body: 1.5;
-  --lh-heading: 1.25;
+  --lh-body: 1.55;
+  --lh-heading: 1.2;
 
-  /* SHAPE & ELEVATION — shadows only for floating layers */
-  --r-sm: 6px; /* controls */
-  --r-md: 8px; /* controls, small containers */
-  --r-lg: 12px; /* containers */
-  --elev-pop: 0 4px 16px rgb(28 25 23 / 0.08), 0 1px 3px rgb(28 25 23 / 0.06);
-  --elev-modal: 0 16px 48px rgb(28 25 23 / 0.16);
+  /* SHAPE AND SHADOW */
+  --r-sm: 10px; /* controls */
+  --r-md: 12px;
+  --r-lg: 14px; /* containers */
+  --shadow-sticker: 4px 4px 0 var(--ink);
+  --shadow-sticker-sm: 2px 2px 0 var(--ink);
+  --elev-pop: 3px 3px 0 var(--ink);
+  --elev-modal: 6px 6px 0 var(--ink);
 
   /* MOTION */
   --dur-fast: 120ms;
@@ -102,7 +119,7 @@
   --ease-std: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* LAYOUT */
-  --topbar: 56px;
+  --topbar: 60px;
   --container: 1200px;
   --reading: 720px;
 }

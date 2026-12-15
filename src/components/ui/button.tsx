@@ -4,23 +4,24 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:border disabled:border-border disabled:bg-gray-100 disabled:text-gray-900 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap transition-colors duration-150 disabled:pointer-events-none disabled:text-ink aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-brand-700",
+        // the primary action: tangerine sticker button (.btn-sys). Only one per screen, inside the "LÀM TIẾP" block.
+        default: "btn-sys",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "rounded-[10px] border-2 border-ink bg-coral text-sm font-semibold text-ink hover:bg-danger-100",
         outline:
-          "border border-input bg-card hover:bg-hover",
+          "btn-ghost text-sm disabled:border-soft-line disabled:bg-peach",
         secondary:
-          "border border-brand-200 bg-secondary text-secondary-foreground hover:bg-brand-100",
+          "btn-ghost bg-accent-50 text-sm disabled:bg-peach",
         ghost:
-          "hover:bg-hover",
-        link: "text-primary underline-offset-4 hover:underline",
+          "rounded-[10px] font-display text-sm font-bold hover:bg-hover",
+        link: "text-sm font-semibold text-link underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        default: "min-h-11 px-4 py-1.5 has-[>svg]:px-3.5",
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",

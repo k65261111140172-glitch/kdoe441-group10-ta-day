@@ -1,169 +1,311 @@
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Info } from "lucide-react"
 import { motion } from "motion/react"
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { playSfx } from "@/lib/sound"
-import { COURSE_LABELS, STEPS, enterLabel, forwardFrom, prevReviewable, type StageKey } from "@/content/steps"
+import { COURSE_LABELS, MISSIONS, STEPS, enterLabel, forwardFrom, prevReviewable, type StageKey } from "@/content/steps"
 import type { Criterion } from "@/content/types"
 import type { FactKey } from "@/content/facts"
 import { useGame } from "@/game/store"
 import { Button } from "@/components/ui/button"
-import { RichText } from "@/components/glossary"
+import { RichText, TermCardSlot, plain } from "@/components/glossary"
+import { MascotBadge } from "@/components/SystemToast"
 import { gotoStage } from "@/lib/nav"
+import { xpInfo } from "@/lib/xp"
 import { cn } from "@/lib/utils"
 import { FactChip, QualityIcon } from "./bits"
 
-
-/**
- * Every step: title + one instruction line ("Xem thêm" opens the brief), the
- * task area, and a footer that sticks to the bottom of the window with
- * "Quay lại" on the left and the primary action on the right.
+/*
+ * v1.8 step layout. Quiet by default, one loud block:
+ *   mission header (one line: mascot, NV id + title, "Bước n trên m", +XP)
+ *   done parts   -> one quiet line each, "✓ Xong"
+ *   THE FOCUS    -> .is-focus "LÀM TIẾP": part number + title, one hint sentence, the term card,
+ *                   the controls, and the screen's only primary button (bottom right, sticky on phones)
+ *   later parts  -> one quiet dashed line each, "🔒 Sau bước n"
+ *   aside        -> quiet context column on the right (.side-panel)
  */
 export function StepShell({
   stage,
   children,
   aside,
   primary,
-  asideFirst = true,
-  asideWidth = 320,
+  asideFirst = false,
+  asideWidth = 300,
   wide,
   task,
+  hint,
   result,
   bare,
   back,
+  parts,
+  part = 0,
+  focusTitle,
+  onOpenPart,
 }: {
   stage: StageKey
-  /** on narrow screens, show the aside above the main column */
+  children: ReactNode
+  /** quiet context column (hiring manager's request, mini KPIs) */
+  aside?: ReactNode
+  /** the screen's ONLY primary button; it is placed inside the focus block, bottom right */
+  primary?: ReactNode
+  /** on narrow screens, show the aside above the focus block */
   asideFirst?: boolean
   asideWidth?: number
   /** use the full 7xl container (kanban, two-column composers) */
   wide?: boolean
-  children: ReactNode
-  aside?: ReactNode
-  /** the step's main action, shown bottom-right */
-  primary?: ReactNode
-  /** the single "do this now" anchor (teal card under the title); defaults to the step's instruction */
+  /** one sentence (max 15 words) saying what to do now; "[label](termKey)" marks glossary terms */
+  hint?: ReactNode
+  /** @deprecated v1.7 name of `hint` */
   task?: ReactNode
-  /** replaces the teal task card after the step's action is done (e.g. the candidate's reply) */
+  /** replaces the hint after the part's action is done (e.g. the candidate's reply) */
   result?: ReactNode
-  /** no title or task card: the screen draws its own heading (report, results) */
+  /** the screen draws its own focus block (exported FocusBlock) under the mission header */
   bare?: boolean
-  /** replaces "Quay lại bước trước" bottom-left (e.g. previous question inside a test) */
+  /** replaces "Quay lại" bottom-left (e.g. previous question inside a test) */
   back?: ReactNode
+  /** the parts of this step, short titles (each becomes a numbered block) */
+  parts?: string[]
+  /** index of the part in progress; parts.length = every part done (the focus shows the result) */
+  part?: number
+  /** title of the focus block; defaults to the current part, then "Kết quả", then the step title */
+  focusTitle?: ReactNode
+  /** lets the player reopen a done part ("✓ Xong, xem lại") */
+  onOpenPart?: (index: number) => void
 }) {
   const meta = STEPS[stage]
   const { session, review } = useGame()
-  const [open, setOpen] = useState(false)
   const prev = prevReviewable(stage)
-  const seen = new Set<string>()
+  const allDone = !!parts && part >= parts.length
+  const n = parts ? Math.min(part, parts.length - 1) : 0
+
+  const hintNode = result && !review ? result : (hint ?? task ?? (meta.instruction ? meta.instruction : undefined))
+  const hintEl = typeof hintNode === "string" ? <RichText text={hintNode} /> : hintNode
+  const title = focusTitle ?? (parts ? (allDone ? "Kết quả" : parts[n]) : plain(meta.title))
+
+  const backBtn =
+    back && !review ? (
+      back
+    ) : prev ? (
+      <button type="button" onClick={() => gotoStage(prev)} className="btn-ghost inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[15px]" data-back>
+        <ArrowLeft className="size-4" aria-hidden /> Quay lại
+      </button>
+    ) : null
+  const main =
+    review && session ? (
+      <Button onClick={() => gotoStage(forwardFrom(stage, session.stage))} className="gap-1.5" data-continue>
+        {enterLabel(forwardFrom(stage, session.stage))} <ArrowRight className="size-4" aria-hidden />
+      </Button>
+    ) : (
+      primary
+    )
+  const actions = (backBtn || main) && (
+    <>
+      {backBtn}
+      {main}
+    </>
+  )
 
   return (
     <div className={cn("mx-auto flex min-h-[calc(100dvh-var(--topbar))] flex-col px-4", wide ? "max-w-7xl" : "max-w-6xl")}>
-      <div className="flex-1 pb-6 pt-4">
+      <div className="flex-1 pb-10 pt-4">
         {review && (
-          <div className="mb-3 flex items-center gap-2 rounded-md border bg-subtle px-3 py-2 text-sm" role="status">
+          <div className="mb-3 flex items-center gap-2 rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2 text-sm" role="status">
             <Info className="size-4 shrink-0" aria-hidden />
-            <span>Bạn đang xem lại bước này. Lựa chọn đã được ghi nhận.</span>
+            <span>Đang xem lại, lựa chọn đã lưu.</span>
           </div>
         )}
+
+        <MissionHeader stage={stage} step={parts && !allDone ? { n: part + 1, of: parts.length } : undefined} />
 
         {bare ? (
-          <h1 className="sr-only">
-            <RichText text={meta.title} seen={seen} />
-          </h1>
-        ) : (
-        <header className="mb-4">
-          <h1 className="text-xl">
-            <RichText text={meta.title} seen={seen} />
-          </h1>
-          {result && !review ? (
-            <div className="mt-2">{result}</div>
-          ) : (task || meta.instruction || meta.brief) && (
-            <div
-              className={cn(
-                "mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1",
-                !review && "rounded-md border border-brand-200 border-l-[3px] border-l-primary bg-brand-50 py-2 pl-3 pr-2",
-              )}
-              data-anchor={review ? undefined : ""}
-            >
-              <div className="min-w-0 text-[15px] leading-snug">{task ?? (meta.instruction && <RichText text={meta.instruction} seen={seen} />)}</div>
-              {meta.brief && (
-                <button
-                  type="button"
-                  onClick={() => setOpen(!open)}
-                  aria-expanded={open}
-                  aria-controls={`brief-${stage}`}
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-sm font-medium text-primary hover:underline"
-                >
-                  {open ? "Thu gọn" : "Xem bối cảnh"}
-                  <ChevronDown className={cn("size-3.5 transition-transform duration-150", open && "rotate-180")} aria-hidden />
-                </button>
-              )}
-            </div>
-          )}
-          {meta.brief && open && (
-            <dl id={`brief-${stage}`} className="mt-2 grid gap-x-6 gap-y-1.5 rounded-md border bg-card px-3 py-2.5 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="font-semibold">{COURSE_LABELS.context}</dt>
-                <dd>{meta.brief.context}</dd>
+          <div className="mt-4">
+            {children}
+            {/* a bare screen draws its own focus block; a primary passed anyway still shows (never dropped) */}
+            {primary && actions && (
+              <div className="focus-actions mt-4" role="group" aria-label="Điều hướng bước" data-step-nav>
+                {actions}
               </div>
-              <div>
-                <dt className="font-semibold">{COURSE_LABELS.task}</dt>
-                <dd>{meta.brief.task}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">{COURSE_LABELS.input}</dt>
-                <dd>{meta.brief.input.join(", ")}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">{COURSE_LABELS.output}</dt>
-                <dd>{meta.brief.output}</dd>
-              </div>
-            </dl>
-          )}
-        </header>
-        )}
-
-        {aside ? (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-5" style={{ ["--aside" as string]: `${asideWidth}px` }}>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_var(--aside)]">
-              <div className="min-w-0">{children}</div>
-              <aside className={cn("min-w-0 space-y-4", asideFirst && "order-first lg:order-none")}>{aside}</aside>
-            </div>
+            )}
           </div>
         ) : (
-          children
+          <div className={cn("mt-5 grid grid-cols-[minmax(0,1fr)] gap-6", aside && "lg:grid-cols-[minmax(0,1fr)_var(--aside)]")} style={{ ["--aside" as string]: `${asideWidth}px` }}>
+            <div className="min-w-0 space-y-4">
+              {parts?.slice(0, allDone ? parts.length : part).map((p, i) => (
+                <PartLine key={p} n={i + 1} title={p} state="done" onOpen={onOpenPart && !allDone && !review ? () => onOpenPart(i) : undefined} />
+              ))}
+              <FocusBlock n={!parts ? undefined : allDone ? <Check className="size-4" aria-hidden /> : n + 1} title={title} hint={hintEl} partKey={`${stage}:${part}`} actions={actions}>
+                {children}
+              </FocusBlock>
+              {parts && !allDone && parts.slice(part + 1).map((p, i) => <PartLine key={p} n={part + 2 + i} title={p} state="locked" after={part + 1 + i} />)}
+            </div>
+            {aside && (
+              <aside className={cn("side-panel min-w-0 space-y-4", asideFirst && "order-first lg:order-none")} aria-label="Thông tin tham khảo">
+                {aside}
+              </aside>
+            )}
+          </div>
         )}
       </div>
+    </div>
+  )
+}
 
-      <nav aria-label="Điều hướng bước" className="sticky bottom-0 z-30 -mx-4 flex min-h-14 items-center justify-between gap-3 border-t bg-card px-4 py-2">
-        {back && !review ? (
-          back
-        ) : prev ? (
-          <button
-            type="button"
-            onClick={() => gotoStage(prev)}
-            className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-2 text-sm font-medium text-primary hover:bg-hover"
-            data-back
-          >
-            <ArrowLeft className="size-4" aria-hidden /> Quay lại
-          </button>
-        ) : (
-          <span />
-        )}
-        {review && session ? (
-          <Button onClick={() => gotoStage(forwardFrom(stage, session.stage))} className="gap-1.5" data-continue>
-            {enterLabel(forwardFrom(stage, session.stage))} <ArrowRight className="size-4" aria-hidden />
-          </Button>
-        ) : (
-          primary
-        )}
-      </nav>
+/** One-line mission header: mascot badge, "NV-02 Tìm ứng viên", "Bước 2 trên 3", "+120 XP", and "ℹ Chi tiết" (the brief). */
+export function MissionHeader({ stage, step }: { stage: StageKey; step?: { n: number; of: number } }) {
+  const meta = STEPS[stage]
+  const mission = MISSIONS[stage]
+  const { session, cvs } = useGame()
+  const [open, setOpen] = useState(false)
+  const xp = useMemo(() => (session && mission ? xpInfo(session, stage, cvs) : undefined), [session, stage, cvs, mission])
+  const done = !!session?.stepTimes?.[stage]
+  return (
+    <section className="sys-window" aria-label="Nhiệm vụ hiện tại">
+      <div className="sys-window__header">
+        <MascotBadge />
+        <h1 className="m-0 text-[1rem] leading-tight" data-mission={mission?.id}>
+          {mission ? `${mission.id} ${mission.title}` : plain(meta.title)}
+        </h1>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          {step && step.of > 1 && (
+            <span className="font-body text-sm font-semibold" data-part-count>
+              Bước {step.n} trên {step.of}
+            </span>
+          )}
+          {xp && xp.stepMax > 0 && (
+            <span className="chip chip--xp" title="XP của nhiệm vụ này">
+              ⭐ +{done ? xp.stepEarned : xp.stepMax} XP
+            </span>
+          )}
+          {meta.brief && (
+            <button
+              type="button"
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              aria-controls={`brief-${stage}`}
+              className="inline-flex size-8 items-center justify-center gap-0.5 rounded-md font-body text-base font-semibold text-link hover:bg-hover"
+              aria-label="Chi tiết nhiệm vụ"
+              title="Chi tiết nhiệm vụ"
+              data-details
+            >
+              <span aria-hidden>ℹ</span>
+              <ChevronDown className={cn("size-3.5 transition-transform duration-150", open && "rotate-180")} aria-hidden />
+            </button>
+          )}
+        </span>
+      </div>
+      {meta.brief && open && (
+        <dl id={`brief-${stage}`} className="grid gap-x-6 gap-y-1.5 px-4 py-3 text-sm sm:grid-cols-2" data-details-body>
+          <div>
+            <dt className="font-semibold">{COURSE_LABELS.context}</dt>
+            <dd>{meta.brief.context}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">{COURSE_LABELS.task}</dt>
+            <dd>{meta.brief.task}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">{COURSE_LABELS.input}</dt>
+            <dd>{meta.brief.input.join(", ")}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">{COURSE_LABELS.output}</dt>
+            <dd>{meta.brief.output}</dd>
+          </div>
+        </dl>
+      )}
+    </section>
+  )
+}
+
+/** A part that is not the current one: done ("✓ Xong") or locked ("🔒 Sau bước n"). Quiet. */
+export function PartLine({ n, title, state, after, onOpen }: { n: number; title: ReactNode; state: "done" | "locked"; after?: number; onOpen?: () => void }) {
+  return (
+    <section className={cn("part-block", state === "done" ? "block--done" : "block--locked")} data-part={state}>
+      <h2 className="block__title">
+        <span className="step-num">{state === "done" ? <Check className="size-3.5" aria-hidden /> : n}</span>
+        <span className="min-w-0">{title}</span>
+        <span className="ml-auto shrink-0 text-[0.9rem]">
+          {state === "done" ? (
+            onOpen ? (
+              <button type="button" onClick={onOpen} className="font-body font-semibold text-link hover:underline">
+                ✓ Xong, xem lại
+              </button>
+            ) : (
+              "✓ Xong"
+            )
+          ) : (
+            `🔒 Sau bước ${after}`
+          )}
+        </span>
+      </h2>
+    </section>
+  )
+}
+
+/**
+ * THE loud block ("LÀM TIẾP"). Exactly one per screen. Holds the part number and title, one hint
+ * sentence, the auto-opening term card, the controls and the only primary button (in `actions`).
+ */
+export function FocusBlock({
+  n,
+  title,
+  hint,
+  children,
+  actions,
+  partKey,
+  className,
+}: {
+  n?: ReactNode
+  title: ReactNode
+  hint?: ReactNode
+  children?: ReactNode
+  actions?: ReactNode
+  /** changes when the player moves to another part; closes an open term card */
+  partKey?: string
+  className?: string
+}) {
+  const ref = useRef<HTMLElement>(null)
+  const id = useId()
+  return (
+    <section ref={ref} className={cn("is-focus", className)} data-focus-label="LÀM TIẾP" data-anchor="" aria-labelledby={id}>
+      <h2 id={id} className="block__title">
+        {n !== undefined && <span className="step-num">{n}</span>}
+        <span className="min-w-0">{title}</span>
+      </h2>
+      {hint && <div className="focus-hint">{hint}</div>}
+      <TermCardSlot partKey={partKey ?? String(title)} />
+      <div className="mt-3 min-w-0">{children}</div>
+      {actions ? (
+        <div className="focus-actions" role="group" aria-label="Điều hướng bước" data-step-nav>
+          {actions}
+        </div>
+      ) : (
+        <div className="h-4" />
+      )}
+    </section>
+  )
+}
+
+/** "ℹ Chi tiết": background and full explanations, closed by default (not rendered while closed). */
+export function Details({ children, label = "Chi tiết", className }: { children: ReactNode; label?: string; className?: string }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <div className={className}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={id} className="inline-flex items-center gap-1 rounded-md text-sm font-semibold text-link hover:underline" data-details>
+        <span aria-hidden>ℹ</span> {label}
+        <ChevronDown className={cn("size-3.5 transition-transform duration-150", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div id={id} className="mt-2 space-y-2 text-sm" data-details-body>
+          {children}
+        </div>
+      )}
     </div>
   )
 }
 
 /**
- * Primary action. When disabled it always says why, in dark text beside it (`reason`);
+ * Primary action (tangerine sticker button). When disabled it always says why, beside it (`reason`);
  * with `onReason` the reason is a link that takes the player to what is missing.
  */
 export function NextButton({
@@ -185,7 +327,7 @@ export function NextButton({
   onReason?: () => void
   arrow?: boolean
   icon?: ReactNode
-  /** "start": button first, reason to its right (for buttons inside the task area) */
+  /** "start": button first, reason to its right */
   align?: "start" | "end"
 } & Omit<ComponentProps<"button">, "onClick" | "disabled">) {
   const id = useId()
@@ -193,11 +335,11 @@ export function NextButton({
   const hint =
     why &&
     (onReason ? (
-      <button type="button" id={id} onClick={onReason} className="text-left text-sm font-medium underline decoration-dotted underline-offset-4 hover:text-primary" data-reason-hint>
+      <button type="button" id={id} onClick={onReason} className="text-left text-sm font-semibold underline decoration-dotted underline-offset-4 hover:text-link" data-reason-hint>
         {reason}
       </button>
     ) : (
-      <span id={id} className="text-sm font-medium" data-reason-hint>
+      <span id={id} className="text-sm font-semibold" data-reason-hint>
         {reason}
       </span>
     ))
@@ -213,12 +355,12 @@ export function NextButton({
   )
 }
 
-/** "Bước 1/3" + the instruction, for the task card. `done` turns the number into a teal check. */
+/** "Bước 1/3" + the instruction (v1.7). Kept for screens that build their own hint line. */
 export function Task({ n, done, children }: { n?: string; done?: boolean; children: ReactNode }) {
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
       {n && (
-        <span className="num inline-flex items-center gap-1 text-sm font-semibold text-brand-800">
+        <span className="num inline-flex items-center gap-1 text-sm font-semibold">
           {done && <Check className="size-3.5 self-center" aria-hidden />}
           {n}
         </span>
@@ -228,7 +370,10 @@ export function Task({ n, done, children }: { n?: string; done?: boolean; childr
   )
 }
 
-/** Feedback after a step: what came out (max 2 sentences), the criteria, and the real-world facts. */
+/**
+ * Feedback after a step, inside the focus block: a headline and at most one short sentence (`output`),
+ * the criteria as ✓/⚠ rows with a word, and the notes and real-world facts behind "ℹ Chi tiết".
+ */
 export function FeedbackPanel({
   headline,
   output,
@@ -245,53 +390,56 @@ export function FeedbackPanel({
   const met = criteria.filter((c) => c.met).length
   const { review } = useGame()
   useEffect(() => {
-    if (!review) playSfx("success")
+    if (!review) playSfx("system-confirm")
   }, [review])
+  const notes = criteria.filter((c) => c.note)
   return (
     <motion.section
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       aria-live="polite"
-      className="mt-5 rounded-lg border bg-card"
+      className="mt-4 rounded-[12px] border-[1.5px] border-soft-line bg-cream/60 p-3"
       id="feedback"
+      data-feedback
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-4 py-3">
-        <h2 className="text-base">{headline}</h2>
-        <span className="num text-sm">
-          <span className="font-semibold">
-            {met}/{criteria.length}
-          </span>{" "}
-          tiêu chí đạt
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[1.05rem]">{headline}</h3>
+        <span className={cn("chip", met === criteria.length ? "bg-success-100" : "bg-accent-100")}>
+          {met === criteria.length ? "✓" : "⚠"} {met}/{criteria.length} đạt
         </span>
       </div>
-      <div className="grid gap-5 p-4 md:grid-cols-2">
-        <div className="min-w-0 space-y-3">
-          {output && <div>{output}</div>}
+      {output && <div className="mt-1">{output}</div>}
+      <ul className="mt-2 grid gap-1.5 sm:grid-cols-2" aria-label={COURSE_LABELS.feedback}>
+        {criteria.map((c) => (
+          <li key={c.label} className="flex items-start gap-2 leading-snug">
+            <QualityIcon q={c.met} className="mt-0.5 size-4.5" />
+            <span>
+              {c.label} <span className="sr-only">{c.met ? "đạt" : "chưa đạt"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {(notes.length > 0 || facts.length > 0 || children) && (
+        <Details className="mt-2">
+          {notes.map((c) => (
+            <p key={c.label}>
+              <b>
+                {c.met ? "✓" : "⚠"} {c.label}:
+              </b>{" "}
+              {c.note}
+            </p>
+          ))}
           {children}
           {facts.map((f) => (
             <FactChip key={f} k={f} />
           ))}
-        </div>
-        <div className="min-w-0">
-          <h3 className="mb-1.5 text-sm font-semibold">{COURSE_LABELS.feedback}</h3>
-          <ul className="space-y-1.5">
-            {criteria.map((c) => (
-              <li key={c.label} className="flex gap-2">
-                <QualityIcon q={c.met} className="mt-0.5 size-4.5" />
-                <div className="leading-snug">
-                  {c.label}
-                  {c.note && !c.met && <div className="text-[13px]">{c.note}</div>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+        </Details>
+      )}
     </motion.section>
   )
 }
 
 export function scrollToFeedback() {
-  setTimeout(() => document.getElementById("feedback")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80)
+  setTimeout(() => document.getElementById("feedback")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 80)
 }

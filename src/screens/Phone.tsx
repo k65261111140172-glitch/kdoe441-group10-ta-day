@@ -2,8 +2,8 @@ import { nextLabel } from "@/content/steps"
 import { PhoneCall, PhoneOff } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
-import { HypoBadge, OptionCard, PersonAvatar, QualityIcon } from "@/components/bits"
-import { FeedbackPanel, NextButton, StepShell, Task, scrollToFeedback } from "@/components/StepShell"
+import { DocFrame, HypoBadge, OptionCard, PersonAvatar, QualityIcon } from "@/components/bits"
+import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { BAND, MUST_HAVES, type MustKey } from "@/content/company"
 import {
   MUST_REVEAL,
@@ -22,8 +22,9 @@ import { isQualified, phoneCandidate } from "@/game/engine"
 import { useGame } from "@/game/store"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
 import { duck, playSfx } from "@/lib/sound"
+import { reducedMotion } from "@/lib/settings"
 import { scaled, typingTime, wait } from "@/lib/timing"
-import { bubbleMotion } from "@/components/Chat"
+import { DialogueLine, TypingIndicator, bubbleMotion } from "@/components/Chat"
 import { cn } from "@/lib/utils"
 
 type Line = {
@@ -68,6 +69,28 @@ const MINUTES: Record<PhoneType, number> = {
 }
 const CALL_BUDGET = 15
 
+/** One picture per question type on the question cards. */
+const TYPE_ICON: Record<PhoneType, string> = {
+  behavioural: "🕰️",
+  skill: "🧮",
+  practical: "💵",
+  motivation: "💡",
+  leading: "👉",
+  personal: "🏠",
+}
+
+/** One or two words per question type on the cards (the full type name and description are for screen readers and ℹ Chi tiết). */
+const TYPE_SHORT: Record<PhoneType, string> = {
+  behavioural: "Hành vi",
+  skill: "Kỹ năng",
+  practical: "Thực tế",
+  motivation: "Động lực",
+  leading: "Dẫn dắt",
+  personal: "Riêng tư",
+}
+
+const PARTS = ["Gọi điện", "Quyết định"]
+
 /** The candidate's reply; a candidate who misses a must-have gives it away where the question touches it. */
 function replyFor(script: PhoneScript, type: PhoneType, miss?: MustKey): { text: string; reveals: boolean } {
   if (miss === "start" && type === "practical")
@@ -98,6 +121,12 @@ function buildLines(script: PhoneScript, asked: PhoneType[], miss: MustKey | und
   return out
 }
 
+/** "Mời phỏng vấn với Hiring Manager, ghi chú: ..." -> the action and the note, shown on two lines. */
+function splitDecision(label: string) {
+  const at = label.indexOf(", ghi chú: ")
+  return at < 0 ? { head: label, note: "" } : { head: label.slice(0, at), note: label.slice(at + 11) }
+}
+
 export function Phone() {
   const { session, cvs, update, next, setClockExtra, review } = useGame()
   const { cv, fallback } = phoneCandidate(cvs, session!)
@@ -108,7 +137,7 @@ export function Phone() {
   const miss = failing ? cv.misses[0] : undefined
   const cvHasClaim = cv.experience.some((e) => e.bullets.includes(script.cvBulletEn))
 
-  const [draft] = useState(() => (saved ? undefined : loadDraft<{ asked: PhoneType[]; seconds: number }>(session?.id, "phone")))
+  const [draft] = useState(() => (saved ? undefined : loadDraft<{ asked: PhoneType[]; seconds: number; part?: number }>(session?.id, "phone")))
   const [asked, setAsked] = useState<PhoneType[]>((saved?.asked as PhoneType[]) ?? draft?.asked ?? [])
   const [lines, setLines] = useState<Line[]>(() =>
     saved ? buildLines(script, saved.asked as PhoneType[], miss, true) : draft ? buildLines(script, draft.asked, miss, draft.asked.length >= PHONE_PICK) : [],
@@ -119,10 +148,13 @@ export function Phone() {
   const [submitted, setSubmitted] = useState(!!saved)
   const [seconds, setSeconds] = useState(draft?.seconds ?? 0)
   const [caption, setCaption] = useState<{ id: string; n: number } | null>(null)
+  /** 0 the call, 1 the decision; PARTS.length once the notes are saved */
+  const [part, setPart] = useState(saved ? PARTS.length : draft && draft.asked.length >= PHONE_PICK ? (draft.part ?? 0) : 0)
   const skip = useRef(false)
-  const scroller = useRef<HTMLDivElement>(null)
+  const logEnd = useRef<HTMLDivElement>(null)
   const callDone = asked.length >= PHONE_PICK && !typing && !caption
   const ended = callDone || submitted
+  const shown = review || submitted ? PARTS.length : part
 
   useDraft(
     session?.id,
@@ -131,6 +163,7 @@ export function Phone() {
       ? {
           asked: answeredOnly(asked, typing),
           seconds: Math.floor(seconds / 5) * 5,
+          part,
         }
       : null,
     !submitted && !review && phase === "connected",
@@ -171,14 +204,16 @@ export function Phone() {
     return () => clearInterval(t)
   }, [phase, ended])
   useEffect(() => {
-    scroller.current?.scrollTo({
-      top: scroller.current.scrollHeight,
-      behavior: "smooth",
-    })
-  }, [lines, typing])
-  useEffect(() => {
     setClockExtra(asked.length * 5)
   }, [asked.length, setClockExtra])
+  // Keep the newest line in view (the bottom bar covers the end of the page on phones).
+  useEffect(() => {
+    if (!asked.length || submitted) return
+    logEnd.current?.scrollIntoView({
+      block: "nearest",
+      behavior: reducedMotion() ? "auto" : "smooth",
+    })
+  }, [lines.length, typing, caption, asked.length, submitted])
 
   const ask = async (t: PhoneType) => {
     if (typing || submitted || phase !== "connected" || asked.includes(t) || asked.length >= PHONE_PICK) return
@@ -212,6 +247,7 @@ export function Phone() {
     update({ phone: { candidateId: cv.id, asked, decision } })
     clearDraft(session?.id, "phone")
     setSubmitted(true)
+    setPart(PARTS.length)
     scrollToFeedback()
   }
 
@@ -224,245 +260,326 @@ export function Phone() {
     answered.reduce((a, t) => a + INFO_GAIN[t], 0),
   )
   const minutes = answered.reduce((a, t) => a + MINUTES[t], 0)
-
-  const primary = submitted ? (
-    <NextButton label={nextLabel("phone")} onClick={next} />
-  ) : (
-    <NextButton
-      label="Lưu ghi chú phone screen"
-      arrow={false}
-      disabled={!callDone || !decision}
-      onClick={submit}
-      reason={!callDone ? `Hỏi đủ ${PHONE_PICK} câu để kết thúc cuộc gọi` : "Chọn bước tiếp theo với ứng viên"}
-      data-submit
-    />
-  )
   const firstName = cv.name.split(" ").slice(-1)[0]
-  const task = submitted ? (
-    <Task n="2/2" done>
-      Xong. Xem nhận xét rồi sang bước Sự cố.
-    </Task>
-  ) : callDone ? (
-    <Task n="Bước 2/2">Chọn bước tiếp theo với {cv.name}.</Task>
-  ) : (
-    <Task n={`Câu ${Math.min(asked.length, PHONE_PICK)}/${PHONE_PICK}`}>Hỏi từng câu một để kiểm chứng claim trên CV.</Task>
+  const candP = {
+    name: firstName,
+    seed: `${cv.name} - Candidate`,
+    bg: "amber" as const,
+  }
+  const busy = phase === "dialing" || typing || !!caption
+
+  const primary =
+    shown >= PARTS.length ? (
+      !review && <NextButton label={nextLabel("phone")} onClick={next} />
+    ) : shown === 0 ? (
+      <NextButton
+        label="Gác máy"
+        icon={<PhoneOff className="size-4" aria-hidden />}
+        arrow={false}
+        onClick={() => {
+          setPart(1)
+          window.scrollTo({
+            top: 0,
+            behavior: reducedMotion() ? "auto" : "smooth",
+          })
+        }}
+        disabled={!callDone}
+        reason={asked.length < PHONE_PICK ? `Còn ${PHONE_PICK - asked.length} câu` : "Chờ trả lời"}
+        data-part-next
+      />
+    ) : (
+      <NextButton label="Lưu ghi chú" arrow={false} disabled={!callDone || !decision} onClick={submit} reason="Chưa chọn" data-submit />
+    )
+
+  const hint =
+    shown === 0
+      ? phase === "dialing"
+        ? "Chờ ứng viên nghe máy."
+        : callDone
+          ? "Bấm gác máy."
+          : asked.length
+            ? "Hỏi tiếp."
+            : "Hỏi 3 câu [phone screen](phoneScreen)."
+      : shown === 1
+        ? "Chọn 1 bước."
+        : "Xem lại."
+
+  /** One line of the call: a dialogue bubble, and under each answer the lesson of that question type. */
+  const renderLine = (l: Line) => {
+    if (l.from === "me")
+      return (
+        <motion.div key={l.id} {...bubbleMotion} data-line="me">
+          <DialogueLine me>
+            <ShortText text={l.text} />
+          </DialogueLine>
+        </motion.div>
+      )
+    const type = l.type ? PHONE_TYPES.find((x) => x.id === l.type) : undefined
+    const live = caption?.id === l.id
+    return (
+      <motion.div key={l.id} {...bubbleMotion} data-line="cand">
+        <DialogueLine
+          person={candP}
+          text={live ? sentences(l.text).slice(0, caption.n).join(" ") : l.text}
+          className={l.reveal ? "[&_.dialogue__bubble]:border-ink [&_.dialogue__bubble]:bg-butter" : undefined}
+        />
+        {type && !live && (
+          <div className="ml-[58px] mt-1 flex flex-wrap items-start gap-x-2 gap-y-1 text-[13px] font-semibold leading-snug" data-feedback={type.id}>
+            <span className="flex items-center gap-1">
+              <span aria-hidden>
+                <QualityIcon q={type.quality} className="size-4" />
+              </span>
+              {QUALITY_WORD[type.quality]}
+            </span>
+            <Details label="Vì sao">
+              <p>{type.why}</p>
+            </Details>
+          </div>
+        )}
+        {l.reveal && !live && <p className="ml-[58px] mt-1 text-[13px] font-semibold">⚠ Thiếu must-have</p>}
+      </motion.div>
+    )
+  }
+
+  // Only the latest exchange stays on screen; earlier lines fold behind "ℹ Lời thoại trước".
+  const lastMe = lines.map((l) => l.from).lastIndexOf("me")
+  const older = lastMe > 0 ? lines.slice(0, lastMe) : []
+  const current = lastMe > 0 ? lines.slice(lastMe) : lines
+
+  const callBar = (
+    <div className="flex items-center gap-3 rounded-[12px] border-2 border-ink bg-peach px-3 py-2">
+      <PersonAvatar seed={`${cv.name} - Candidate`} bg="amber" name={cv.name} size={40} className="border-2 border-ink" />
+      <div className="min-w-0" aria-live="polite">
+        <span className="sr-only">{cv.name}</span>
+        <div className="num flex items-center gap-1.5 font-semibold">
+          {ended ? <PhoneOff className="size-3.5" aria-hidden /> : <PhoneCall className="size-3.5" aria-hidden />}
+          {(phase === "connected" && asked.length > 0) || submitted ? (
+            <span className="sr-only">{ended ? "Đã kết thúc" : "Đã kết nối"}</span>
+          ) : (
+            <span>{phase === "dialing" ? "Đang đổ chuông" : ended ? "Đã kết thúc" : "Đã kết nối"}</span>
+          )}
+          {phase === "connected" && !submitted && (
+            <span role="timer" aria-label="Thời gian cuộc gọi">
+              {fmt(seconds)}
+            </span>
+          )}
+        </div>
+      </div>
+      {busy && !review ? (
+        <button type="button" onClick={() => (skip.current = true)} className="btn-ghost ml-auto h-9 shrink-0 px-3 text-sm" data-skip>
+          Bỏ qua chờ
+        </button>
+      ) : (
+        <span className="chip chip--req num ml-auto shrink-0">
+          <span aria-hidden>❓</span>
+          <span className="sr-only">Câu</span> {Math.min(asked.length, PHONE_PICK)}/{PHONE_PICK}
+        </span>
+      )}
+    </div>
+  )
+
+  const notes = (
+    <ul className="space-y-1.5 text-sm">
+      {learned.map((it) => (
+        <li key={it.text} className="flex gap-2 leading-snug">
+          <QualityIcon q={it.q} className="mt-0.5 size-4" />
+          <span>
+            {it.text}
+            {it.more && (
+              <Details className="mt-0.5">
+                <p>{it.more}</p>
+              </Details>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 
   const aside = (
     <>
-      <section className="rounded-lg border bg-card p-4" aria-labelledby="claim-h">
-        <h2 id="claim-h" className="text-sm font-semibold">
-          Claim cần kiểm chứng
-        </h2>
-        <p className="mt-1 font-medium leading-snug">“{cvHasClaim ? script.claim : "Excel: Pivot Table, VLOOKUP"}”</p>
-        <dl className="mt-2.5 space-y-0.5 border-t pt-2.5 text-sm">
-          <div>
-            <dt className="inline font-semibold">Tiếng Anh: </dt>
-            <dd className="inline">{cv.english}</dd>
-          </div>
-          <div>
-            <dt className="inline font-semibold">Nhận việc: </dt>
-            <dd className="inline">{cv.availability}</dd>
-          </div>
-          <div>
-            <dt className="inline font-semibold">Kỹ năng: </dt>
-            <dd className="inline">{cv.tech}</dd>
-          </div>
-        </dl>
-      </section>
-      <section className="space-y-2.5 rounded-lg border bg-card p-4" aria-label="Chỉ số cuộc gọi">
-        <Meter label="Trải nghiệm ứng viên" value={cx} text={`${cx}/100`} tone={cx < 50 ? "bad" : "good"} />
-        <Meter label="Thông tin thu được" value={info} text={`${info}/100`} />
-        <Meter label="Thời gian" value={(minutes / CALL_BUDGET) * 100} text={`${minutes}/${CALL_BUDGET} phút`} tone={minutes > CALL_BUDGET ? "bad" : undefined} />
-        <HypoBadge>Ứng viên, lời thoại và chỉ số là giả định</HypoBadge>
-      </section>
+      {fallback && (
+        <p className="text-sm font-semibold" role="note">
+          📌 Chưa có shortlist, anh Quân chọn sẵn hồ sơ.
+        </p>
+      )}
+      {!submitted && (
+        <DocFrame label="📄 CV">
+          <p className="leading-snug">
+            <mark className="claim">{cvHasClaim ? script.claim : "Excel: Pivot Table, VLOOKUP"}</mark>
+          </p>
+          <dl className="mt-2 space-y-0.5 text-sm">
+            <div>
+              <dt className="inline font-semibold">Tiếng Anh: </dt>
+              <dd className="inline">{cv.english}</dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold">Nhận việc: </dt>
+              <dd className="inline">{cv.availability}</dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold">Kỹ năng: </dt>
+              <dd className="inline">{cv.tech}</dd>
+            </div>
+          </dl>
+        </DocFrame>
+      )}
+      {ended && <DocFrame label="📝 Bạn biết được gì">{notes}</DocFrame>}
+      {shown === 0 && answered.length > 0 && !ended && (
+        <section className="kpi space-y-2" aria-label="Chỉ số cuộc gọi">
+          <Meter icon="⭐" label="Trải nghiệm ứng viên" value={cx} text={`${cx}`} bad={cx < 50} />
+          <Meter icon="🔎" label="Thông tin thu được" value={info} text={`${info}`} />
+          <Meter icon="⏱" label="Phút gọi" value={(minutes / CALL_BUDGET) * 100} text={`${minutes}/${CALL_BUDGET}`} bad={minutes > CALL_BUDGET} />
+          <HypoBadge>Giả định</HypoBadge>
+        </section>
+      )}
     </>
   )
 
   return (
-    <StepShell stage="phone" task={task} aside={aside} primary={primary} asideFirst={false}>
-      {fallback && (
-        <p className="mb-3 rounded-md border border-accent-200 bg-accent-50 p-2.5 text-sm text-accent-800" role="note">
-          Bạn chưa shortlist ai, nên anh Quân lấy một hồ sơ đạt chuẩn để bạn gọi.
-        </p>
-      )}
-
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="flex items-center gap-3 bg-brand-800 px-4 py-2.5 text-white">
-          <PersonAvatar seed={`${cv.name} - Candidate`} bg="amber" name={cv.name} size={36} />
-          <div className="min-w-0" aria-live="polite">
-            <div className="font-semibold leading-tight">{phase === "dialing" ? `Đang gọi ${cv.name}…` : cv.name}</div>
-            <div className="num flex items-center gap-1.5 text-sm">
-              {ended ? <PhoneOff className="size-3.5" aria-hidden /> : <PhoneCall className="size-3.5" aria-hidden />}
-              {phase === "dialing" ? "Đang đổ chuông" : ended ? "Đã kết thúc cuộc gọi" : "Đã kết nối"}
-              {phase === "connected" && !submitted && (
-                <span role="timer" aria-label="Thời gian cuộc gọi" className="-ml-1.5">
-                  , {fmt(seconds)}
-                </span>
-              )}
-            </div>
+    <StepShell stage="phone" primary={primary} hint={hint} parts={PARTS} part={shown} aside={aside} asideWidth={290}>
+      {shown === 0 && (
+        <div className="space-y-3">
+          {callBar}
+          <div role="log" aria-label="Lời thoại cuộc gọi" className="space-y-3">
+            {older.some((l) => l.from === "me") && (
+              <Details label="Lời thoại trước">
+                <div className="space-y-3">{older.map(renderLine)}</div>
+              </Details>
+            )}
+            <AnimatePresence initial={false}>{current.map(renderLine)}</AnimatePresence>
+            {typing && <TypingIndicator person={candP} verb="đang trả lời" />}
+            <div ref={logEnd} className="scroll-mb-36" aria-hidden />
           </div>
-          {(phase === "dialing" || typing || caption) && !review ? (
-            <button
-              type="button"
-              onClick={() => (skip.current = true)}
-              className="ml-auto rounded-md px-2 py-1 text-sm font-medium text-white underline-offset-2 hover:underline"
-              data-skip
-            >
-              Bỏ qua chờ
-            </button>
-          ) : (
-            <span className="num ml-auto text-sm">
-              Câu {Math.min(asked.length, PHONE_PICK)}/{PHONE_PICK}
-            </span>
+          {!ended && (
+            <section aria-labelledby="phone-q">
+              <h3 id="phone-q" className="sr-only">
+                Chọn câu hỏi tiếp theo
+              </h3>
+              <div className="grid grid-cols-2 gap-2" data-next-action={phase === "connected" && !typing && !caption && !review ? "" : undefined}>
+                {order.map((t) => {
+                  const type = PHONE_TYPES.find((x) => x.id === t)!
+                  const isAsked = asked.includes(t)
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      disabled={isAsked || typing || phase !== "connected"}
+                      onClick={() => ask(t)}
+                      className={cn(
+                        "flex items-start gap-2.5 rounded-[12px] border-2 px-3 py-2 text-left text-[15px] leading-snug transition-colors duration-150 disabled:cursor-default",
+                        isAsked ? "border-soft-line bg-selected" : "border-soft-line bg-card enabled:hover:border-ink enabled:hover:bg-hover",
+                      )}
+                      title={type.label}
+                      data-phone-q={t}
+                    >
+                      <span aria-hidden className="text-xl leading-none">
+                        {isAsked ? `✓${TYPE_ICON[t]}` : TYPE_ICON[t]}
+                      </span>
+                      <span className="font-semibold">
+                        {!isAsked && <span aria-hidden>{TYPE_SHORT[t]}</span>}
+                        <span className="sr-only">
+                          {type.typeLabel}: {type.label}
+                          {isAsked && ", đã hỏi"}
+                        </span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
           )}
         </div>
-        <div ref={scroller} role="log" aria-label="Lời thoại cuộc gọi" className="h-[clamp(160px,calc(100dvh-600px),340px)] space-y-2 overflow-y-auto bg-subtle px-3 py-3 sm:px-4">
-          <AnimatePresence initial={false}>
-            {lines.map((l) => {
-              const type = l.type ? PHONE_TYPES.find((x) => x.id === l.type) : undefined
-              return (
-                <motion.div key={l.id} {...bubbleMotion} className={cn("flex flex-col", l.from === "me" ? "items-end" : "items-start")}>
-                  <div
-                    className={cn(
-                      "max-w-[85%] rounded-lg px-3 py-1.5 leading-snug",
-                      l.from === "me" ? "bg-primary text-primary-foreground" : "border bg-card",
-                      l.reveal && "border-accent-300 bg-accent-50",
-                    )}
-                    data-line={l.from}
-                  >
-                    <span className="font-semibold">{l.from === "me" ? "Bạn" : firstName}: </span>
-                    {caption?.id === l.id ? sentences(l.text).slice(0, caption.n).join(" ") : l.text}
-                  </div>
-                  {type && caption?.id !== l.id && (
-                    <p className="mt-1 flex max-w-[85%] items-start gap-1.5 text-[13px]" data-feedback={type.id}>
-                      <QualityIcon q={type.quality} className="mt-px size-4" />
-                      {type.why}
-                    </p>
-                  )}
-                </motion.div>
-              )
-            })}
-          </AnimatePresence>
-          {typing && <Waveform name={cv.name} />}
-        </div>
-      </div>
-
-      {!ended ? (
-        <section className="mt-3" aria-labelledby="phone-q">
-          <h2 id="phone-q" className="mb-2 flex items-baseline justify-between text-base">
-            Chọn câu hỏi tiếp theo
-            <span className="num text-sm font-semibold text-brand-800">Còn {PHONE_PICK - asked.length} câu</span>
-          </h2>
-          <div
-            className="grid gap-2 rounded-md border border-transparent p-1 md:grid-cols-2"
-            data-next-action={phase === "connected" && !typing && !caption && !review ? "" : undefined}
-          >
-            {order.map((t) => {
-              const type = PHONE_TYPES.find((x) => x.id === t)!
-              const isAsked = asked.includes(t)
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  disabled={isAsked || typing || phase !== "connected"}
-                  onClick={() => ask(t)}
-                  className={cn(
-                    "rounded-md border px-3 py-2 text-left text-sm leading-snug transition-colors duration-150 enabled:hover:border-strong enabled:hover:bg-hover disabled:cursor-default",
-                    isAsked ? "border-primary bg-selected" : "bg-card",
-                  )}
-                  data-phone-q={t}
-                >
-                  <span className="block text-[13px] font-semibold">{type.typeLabel}</span>
-                  {script.questions[t].ask}
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      ) : (
-        <motion.section
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
-          className="mt-3 grid gap-4 md:grid-cols-2"
-          aria-label="Sau cuộc gọi"
-        >
-          <div>
-            <h2 className="mb-2 text-base">Bạn biết được gì</h2>
-            <ul className="divide-y rounded-lg border bg-card">
-              {learned.map((it) => (
-                <li key={it.text} className="flex gap-2 px-3 py-2 text-sm leading-snug">
-                  <QualityIcon q={it.q} className="mt-0.5 size-4" />
-                  <span>{it.text}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h2 id="next-h" className="mb-2 text-base">
-              Bước tiếp theo với ứng viên
-            </h2>
-            <div
-              className="grid gap-2 rounded-md border border-transparent p-1"
-              role="radiogroup"
-              aria-labelledby="next-h"
-              data-next-action={!decision && !submitted && !review ? "" : undefined}
-            >
-              {decisions.map((d) => (
-                <OptionCard
-                  key={d.id}
-                  selected={decision === d.id}
-                  disabled={submitted}
-                  onToggle={() => setDecision(d.id)}
-                  result={submitted && decision === d.id ? d.quality : undefined}
-                  why={d.why}
-                >
-                  <span className="text-sm">{d.label}</span>
-                </OptionCard>
-              ))}
-            </div>
-          </div>
-        </motion.section>
       )}
 
-      {submitted && (
+      {shown === 1 && (
+        <Details label="Ghi chú" className="mb-3 lg:hidden">
+          {notes}
+        </Details>
+      )}
+      {shown === 1 && (
+        <div
+          className="grid gap-2"
+          role="radiogroup"
+          aria-label="Bước tiếp theo với ứng viên"
+          data-next-action={!decision && !submitted && !review ? "" : undefined}
+        >
+          {decisions.map((d) => {
+            const { head, note } = splitDecision(d.label)
+            return (
+              <OptionCard key={d.id} selected={decision === d.id} disabled={submitted} onToggle={() => setDecision(d.id)}>
+                <span className="font-semibold">{head}</span>
+                {note && <span className="mt-0.5 block text-sm">📝 {note}</span>}
+              </OptionCard>
+            )
+          })}
+        </div>
+      )}
+
+      {shown >= PARTS.length && submitted && (
         <FeedbackPanel
-          headline="Phone screen: kiểm chứng, không phán xét"
-          output={
-            <p>
-              {failing
-                ? `Ứng viên chưa đạt must-have “${MUST_HAVES.find((m) => m.key === miss)?.label}”. Điều này lẽ ra thấy được ở bước lọc CV.`
-                : verified
-                  ? `${script.verdictLabel}. Ghi chú của bạn đi kèm hồ sơ gửi Hiring Manager.`
-                  : "Bạn chưa kiểm chứng claim, Hiring Manager nhận hồ sơ chưa được kiểm tra."}
-            </p>
-          }
+          headline="Kiểm chứng, không phán xét"
+          output={verified && cvHasClaim && !failing ? <p>{script.verdictLabel}.</p> : undefined}
           criteria={[
             {
-              label: "Kiểm chứng claim bằng câu hành vi hoặc kỹ năng",
+              label: "Kiểm chứng claim",
               met: verified,
-              note: "Hai kiểu câu này cho chi tiết để biết claim có thật không.",
+              note: "Câu hỏi hành vi hoặc bài toán kỹ năng cho chi tiết để biết claim có thật không.",
             },
             {
-              label: "Dùng cả câu hành vi và bài toán kỹ năng",
+              label: "Hành vi, kỹ năng",
               met: asked.includes("behavioural") && asked.includes("skill"),
             },
-            { label: "Không hỏi câu dẫn dắt", met: !asked.includes("leading") },
+            { label: "Không dẫn dắt", met: !asked.includes("leading") },
             {
-              label: "Không hỏi chuyện riêng tư",
+              label: "Không riêng tư",
               met: !asked.includes("personal"),
               note: "Có thể bị coi là phân biệt đối xử.",
             },
             {
-              label: "Quyết định phù hợp sau cuộc gọi",
+              label: "Quyết định đúng",
               met: chosen?.quality === "good",
+              note:
+                chosen &&
+                `Bạn chọn: ${splitDecision(chosen.label).head}. ${chosen.why}${failing ? ` Ứng viên chưa đạt must-have “${MUST_HAVES.find((m) => m.key === miss)?.label}”, điều này lẽ ra thấy được ở bước lọc CV.` : ""}`,
             },
           ]}
           facts={["connector"]}
-        />
+        >
+          {verified && cvHasClaim && <p>{script.learned}</p>}
+          <ul className="space-y-1">
+            {order.map((t) => {
+              const type = PHONE_TYPES.find((x) => x.id === t)!
+              return (
+                <li key={t}>
+                  <span aria-hidden>{TYPE_ICON[t]}</span> <b>{type.typeLabel}:</b> {type.label}. {type.why}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="space-y-3 rounded-md border border-soft-line bg-card p-3" aria-label="Lời thoại cuộc gọi">
+            {lines.map(renderLine)}
+          </div>
+        </FeedbackPanel>
       )}
     </StepShell>
+  )
+}
+
+const QUALITY_WORD = { good: "Tốt", ok: "Tạm được", bad: "Chưa tốt" } as const
+
+/** A long question shows its first 12 words, "…" and ▶; a click shows all of it. The whole line is always there for screen readers. */
+function ShortText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const all = text.split(/\s+/)
+  if (open || all.length <= 14) return <>{text}</>
+  return (
+    <button type="button" className="text-left" aria-expanded={false} onClick={() => setOpen(true)} title="Bấm để xem hết">
+      <span aria-hidden>
+        {all.slice(0, 12).join(" ")}… <span className="font-display font-extrabold">▶</span>
+      </span>
+      <span className="sr-only">{text}</span>
+    </button>
   )
 }
 
@@ -471,16 +588,16 @@ function answeredOnly(asked: PhoneType[], typing: boolean) {
   return typing ? asked.slice(0, -1) : asked
 }
 
-function Meter({ label, value, text, tone }: { label: string; value: number; text: string; tone?: "good" | "bad" }) {
+/** Icon + number + bar; the meter's name is in the title and for screen readers. */
+function Meter({ icon, label, value, text, bad }: { icon: string; label: string; value: number; text: string; bad?: boolean }) {
   const v = Math.max(0, Math.min(100, value))
   return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="num font-semibold">{text}</span>
-      </div>
+    <div className="flex items-center gap-2" title={label}>
+      <span aria-hidden className="w-5 text-center">
+        {icon}
+      </span>
       <div
-        className="h-2 overflow-hidden rounded-full bg-gray-200"
+        className="h-2.5 flex-1 overflow-hidden rounded-full border-[1.5px] border-ink bg-cream"
         role="meter"
         aria-label={label}
         aria-valuemin={0}
@@ -489,18 +606,22 @@ function Meter({ label, value, text, tone }: { label: string; value: number; tex
         aria-valuetext={text}
       >
         <motion.div
-          className={cn("h-full rounded-full", tone === "bad" ? "bg-destructive" : "bg-primary")}
+          className={cn("h-full rounded-full", bad ? "bg-coral" : "bg-mint")}
           initial={false}
           animate={{ width: `${v}%` }}
           transition={{ duration: 0.25, ease: "easeOut" }}
         />
       </div>
+      <span className="num w-14 text-right text-sm font-semibold" aria-hidden>
+        {bad && "⚠"}
+        {text}
+      </span>
     </div>
   )
 }
 
 function learnedItems(script: PhoneScript, asked: PhoneType[], cv: CV, miss: MustKey | undefined, verified: boolean, cvHasClaim: boolean) {
-  const items: { q: "good" | "ok" | "bad"; text: string }[] = []
+  const items: { q: "good" | "ok" | "bad"; text: string; more?: string }[] = []
   if (miss)
     items.push({
       q: "bad",
@@ -509,13 +630,14 @@ function learnedItems(script: PhoneScript, asked: PhoneType[], cv: CV, miss: Mus
   if (verified && cvHasClaim)
     items.push({
       q: script.verdict === "true" ? "good" : "ok",
-      text: `${script.verdictLabel}. ${script.learned}`,
+      text: `${script.verdictLabel}.`,
+      more: script.learned,
     })
   else if (!verified) items.push({ q: "bad", text: "Claim chưa được kiểm chứng." })
   if (asked.includes("practical") && miss !== "start")
     items.push({
       q: "ok",
-      text: `Mong khoảng 16 triệu, cao hơn khung ${BAND.min}–${BAND.max} triệu, và đang chờ nơi khác.`,
+      text: `Mong khoảng 16 triệu, cao hơn khung ${BAND.min} đến ${BAND.max} triệu, và đang chờ nơi khác.`,
     })
   if (asked.includes("motivation"))
     items.push({
@@ -529,31 +651,4 @@ function learnedItems(script: PhoneScript, asked: PhoneType[], cv: CV, miss: Mus
 
 function fmt(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
-}
-
-/** "{Tên} đang trả lời…" with a small animated waveform (static under reduced motion). */
-function Waveform({ name }: { name: string }) {
-  return (
-    <div className="flex items-center gap-2" data-typing>
-      <div className="flex h-8 items-center gap-0.5 rounded-lg border bg-card px-3" aria-hidden>
-        {[0.5, 0.9, 0.6, 1, 0.7, 0.4].map((h, i) => (
-          <motion.span
-            key={i}
-            className="w-1 rounded-full bg-primary"
-            style={{ height: 18 * h }}
-            animate={{ scaleY: [0.4, 1, 0.4] }}
-            transition={{
-              duration: 0.8,
-              repeat: Infinity,
-              delay: i * 0.1,
-              ease: "easeInOut",
-            }}
-          />
-        ))}
-      </div>
-      <p className="text-[13px]" role="status">
-        {name} đang trả lời…
-      </p>
-    </div>
-  )
 }

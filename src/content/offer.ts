@@ -137,7 +137,7 @@ export const REPORT_PICK = 2
 
 export const REPORT_METRICS: Option[] = [
   { id: "fulfillment", label: "Fulfillment rate so với kế hoạch headcount", why: "KPI chính của TA.", quality: "good", comp: { analytics: 2, workforce: 1 } },
-  { id: "ttf", label: "Time-to-fill / lead time so với mục tiêu 15–20 ngày", why: "Cho biết tốc độ tuyển so với mục tiêu.", quality: "good", comp: { analytics: 2 } },
+  { id: "ttf", label: "Time-to-fill / lead time so với mục tiêu 15 đến 20 ngày", why: "Cho biết tốc độ tuyển so với mục tiêu.", quality: "good", comp: { analytics: 2 } },
   { id: "conversion", label: "Tỷ lệ chuyển đổi giữa các vòng (stage conversion)", why: "Cho biết phễu bị “tắc” ở đâu.", quality: "ok", comp: { analytics: 1 } },
   { id: "views", label: "Số lượt xem tin tuyển dụng", why: "Chỉ số cho đẹp, không cho biết đã tuyển được ai.", quality: "bad", comp: {} },
   { id: "cvs", label: "Tổng số CV nhận được", why: "Nhiều CV chưa chắc tốt, có thể chỉ thêm việc sàng lọc.", quality: "bad", comp: {} },

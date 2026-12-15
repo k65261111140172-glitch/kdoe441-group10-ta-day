@@ -24,7 +24,7 @@ function PageShell({ active, children }: { active: "guide" | "changelog" | "abou
   ] as const
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6">
-      <a href="#" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <a href="#" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline">
         <ArrowLeft className="size-4" /> Quay lại trò chơi
       </a>
       <nav className="mb-6 flex gap-4 overflow-x-auto border-b" aria-label="Trang thông tin">
@@ -58,23 +58,23 @@ export function GuidePage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex-1">
           <h1 className="text-2xl">Hướng dẫn sử dụng</h1>
-          <p className="mt-1">Một ngày làm Talent Acquisition Executive, khoảng 15–20 phút.</p>
+          <p className="mt-1">Một ngày làm Talent Acquisition Executive, khoảng 15 đến 20 phút.</p>
         </div>
         <img src={guideImg} alt="" className="w-36 self-center" />
       </div>
       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
         <Item t="Dành cho ai">Sinh viên năm nhất khối kinh doanh/kinh tế chưa từng đi thực tập, muốn hiểu công việc Talent Acquisition (TA) Executive tại doanh nghiệp FDI.</Item>
-        <Item t="Mất bao lâu">Khoảng 15–20 phút (gồm 2 bài kiểm tra ngắn).</Item>
+        <Item t="Mất bao lâu">Khoảng 15 đến 20 phút (gồm 2 bài kiểm tra ngắn).</Item>
         <Item t="Cần chuẩn bị">Laptop hoặc điện thoại có trình duyệt, mã tester do nhóm cấp (T01, T02…). Không cần đăng nhập, không cần Internet sau khi mở trang.</Item>
         <Item t="Đường dẫn">
-          <a href={LIVE_URL} className="break-all font-medium text-primary underline">
+          <a href={LIVE_URL} className="break-all font-medium text-link underline">
             {LIVE_URL}
           </a>
         </Item>
       </dl>
       <H2>Các bước</H2>
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Nhập mã tester, đồng ý tham gia, làm 5 câu khởi động.</li>
+        <li>Nhập mã tester, đồng ý tham gia, bấm “Chấp nhận nhiệm vụ” của Sếp Cặp, làm 5 câu khởi động.</li>
         <li>09:00 Intake: chọn 3 trong 6 câu hỏi cho Hiring Manager.</li>
         <li>10:30 Sourcing: chia 10 điểm cho 5 kênh, viết chuỗi Boolean và xem số hồ sơ khớp.</li>
         <li>13:00 Lọc 6 CV trên bảng ATS: kéo thẻ hoặc dùng menu “Chuyển sang…”.</li>
@@ -85,7 +85,7 @@ export function GuidePage() {
       </ol>
       <H2>Thuật ngữ và xem lại</H2>
       <p>
-        Thuật ngữ có gạch chân chấm: rê chuột, bấm Tab hoặc chạm để xem giải thích. Nút “Thuật ngữ” trên thanh trên cùng mở danh sách đầy đủ. Bấm vào bước đã xong trên thanh bước
+        Thuật ngữ được tô vàng, gạch chân chấm và có dấu ⓘ. Lần đầu gặp, thẻ giải thích tự mở trong khung “LÀM TIẾP”; bấm “Đã hiểu ✓” để nhặt thẻ (tắt được trong phần cài đặt). Sau đó rê chuột, bấm Tab rồi Enter, hoặc chạm để xem lại; Esc để đóng. Nút “Thuật ngữ” trên thanh trên cùng mở danh sách đầy đủ. Bấm vào bước đã xong trên thanh bước
         hoặc nút “Quay lại” để xem lại (chỉ xem, không sửa). Tải lại trang không làm mất tiến độ.
       </p>
       <H2>6 thành phần của bài tập (cho giảng viên)</H2>
@@ -124,6 +124,39 @@ function Markdown({ src }: { src: string }) {
   const lines = src.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)
   const out: ReactNode[] = []
   let list: string[] = []
+  let rows: string[][] = []
+  const flushTable = () => {
+    if (rows.length) {
+      const [head, ...body] = rows.filter((r) => !r.every((c) => /^:?-+:?$/.test(c)))
+      out.push(
+        <div key={out.length} className="mb-4 overflow-x-auto rounded-md border border-soft-line">
+          <table className="num w-full text-sm">
+            <thead className="bg-peach">
+              <tr>
+                {head.map((c, i) => (
+                  <th key={i} className="px-2 py-1.5 text-left font-semibold">
+                    {inline(c)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {body.map((r, i) => (
+                <tr key={i} className="border-t border-soft-line">
+                  {r.map((c, j) => (
+                    <td key={j} className="px-2 py-1">
+                      {inline(c)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      )
+    }
+    rows = []
+  }
   const flush = () => {
     if (list.length)
       out.push(
@@ -136,6 +169,12 @@ function Markdown({ src }: { src: string }) {
     list = []
   }
   for (const l of lines) {
+    if (l.startsWith("|")) {
+      flush()
+      rows.push(l.replace(/^\||\|$/g, "").split("|").map((c) => c.trim()))
+      continue
+    }
+    flushTable()
     if (l.startsWith("- ")) list.push(l.slice(2))
     else {
       flush()
@@ -166,15 +205,18 @@ function Markdown({ src }: { src: string }) {
     }
   }
   flush()
+  flushTable()
   return <>{out}</>
 }
 
 function inline(s: string) {
-  return s.split(/(`[^`]+`)/).map((p, i) =>
+  return s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((p, i) =>
     p.startsWith("`") ? (
       <code key={i} className="rounded bg-muted px-1 text-sm">
         {p.slice(1, -1)}
       </code>
+    ) : p.startsWith("**") && p.endsWith("**") && p.length > 4 ? (
+      <strong key={i}>{p.slice(2, -2)}</strong>
     ) : (
       p
     ),
@@ -194,6 +236,7 @@ const AUDIO_CREDITS: [string, string, string][] = [
   ["sfx/connect.wav", "nối máy", "Interface Sounds, Kenney, CC0"],
   ["sfx/tick.wav", "phụ đề cuộc gọi", "Interface Sounds, Kenney, CC0"],
   ["sfx/ring.wav", "chuông điện thoại", "tạo bằng Web Audio API, Nhóm 10"],
+  ["system-notify, system-confirm, system-alert, system-open, xp-tick", "âm báo nhiệm vụ (v1.8)", "tạo bằng Web Audio API ngay trong trình duyệt, Nhóm 10"],
 ]
 
 export function AboutPage() {
@@ -215,16 +258,19 @@ export function AboutPage() {
           </li>
         ))}
       </ul>
-      <H2>Phông chữ</H2>
+      <H2>Phông chữ (đóng gói sẵn qua Fontsource)</H2>
       <ul className="list-disc space-y-1 pl-5">
-        <li>Inter và JetBrains Mono, SIL Open Font License 1.1</li>
-        <li>Source Serif 4 (CV), SIL Open Font License 1.1</li>
+        <li>Baloo 2, Copyright 2019 The Baloo 2 Project Authors, SIL Open Font License 1.1</li>
+        <li>Be Vietnam Pro, Copyright 2021 The Be Vietnam Pro Project Authors, SIL Open Font License 1.1</li>
+        <li>JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors, SIL Open Font License 1.1</li>
       </ul>
-      <H2>Hình ảnh và biểu tượng</H2>
+      <H2>Giao diện, linh vật, hình ảnh và biểu tượng</H2>
       <ul className="list-disc space-y-1 pl-5">
+        <li>Giao diện “Startup Mission” và linh vật “Sếp Cặp”: thiết kế gốc của Nhóm 10, K65</li>
         <li>DiceBear Notionists (CC0), ảnh đại diện nhân vật</li>
-        <li>unDraw, hình minh họa (unDraw License)</li>
+        <li>unDraw, hình minh họa (unDraw License), đổi màu nhấn sang cam</li>
         <li>Lucide (ISC), biểu tượng</li>
+        <li>Emoji: ký tự Unicode, hiển thị bằng phông emoji của hệ điều hành</li>
       </ul>
       <H2>Thư viện (MIT)</H2>
       <p>shadcn/ui, Radix, Recharts, Motion, dnd-kit, Sonner, NumberFlow, tw-animate-css</p>
@@ -237,7 +283,7 @@ export function AboutPage() {
           </li>
         ))}
       </ul>
-      <p className="mt-2">Một số âm thanh được tạo bằng Web Audio API: tiếng chuông điện thoại, và nhạc nền dự phòng khi trình duyệt không phát được file OGG.</p>
+      <p className="mt-2">Một số âm thanh được tạo bằng Web Audio API: tiếng chuông điện thoại, 5 âm báo nhiệm vụ của v1.8, và nhạc nền dự phòng khi trình duyệt không phát được file OGG.</p>
       <p className="mt-6 border-t pt-3 text-sm" lang="vi">
         Kiểm tra phông chữ: Trường, thương, tưởng tượng, Đặng, Nguyễn, ữ, ự, ặ, ỗ, <span className="num">0123456789</span>
       </p>
@@ -266,7 +312,7 @@ export function AdminPage() {
   }
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6">
-      <a href="#" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <a href="#" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline">
         <ArrowLeft className="size-4" /> Quay lại trò chơi
       </a>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -342,10 +388,10 @@ export function AdminPage() {
                   <TableCell className="font-semibold">{s.testerCode}</TableCell>
                   <TableCell>{new Date(s.startedAt).toLocaleString("vi-VN")}</TableCell>
                   <TableCell className="font-sans">{s.stage}</TableCell>
-                  <TableCell className="text-right">{s.pre ? scoreTest(s.pre) : "–"}</TableCell>
-                  <TableCell className="text-right">{s.post ? scoreTest(s.post) : "–"}</TableCell>
-                  <TableCell className="text-right">{s.feedback?.usefulness ?? "–"}</TableCell>
-                  <TableCell className="text-right">{s.feedback?.intention ?? "–"}</TableCell>
+                  <TableCell className="text-right">{s.pre ? scoreTest(s.pre) : "chưa có"}</TableCell>
+                  <TableCell className="text-right">{s.post ? scoreTest(s.post) : "chưa có"}</TableCell>
+                  <TableCell className="text-right">{s.feedback?.usefulness ?? "chưa có"}</TableCell>
+                  <TableCell className="text-right">{s.feedback?.intention ?? "chưa có"}</TableCell>
                   <TableCell className="text-right">{(((s.finishedAt ?? new Date(s.updatedAt).getTime()) - s.startedAt) / 60000).toFixed(1)}</TableCell>
                   <TableCell className="font-sans" data-status={sendStatus(s, queue)}>
                     {{ sent: "Đã gửi", queued: "Chưa gửi", unfinished: "Chưa xong" }[sendStatus(s, queue)]}

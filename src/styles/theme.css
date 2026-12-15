@@ -1,0 +1,607 @@
+/* =========================================================
+   v1.8 "Startup Mission" components (from ta-cute-biz-theme/theme/cute-biz-theme.css, adapted).
+   Rule: QUIET BY DEFAULT, ONE LOUD BLOCK. Everything that is not the current task has a thin beige
+   outline and no shadow. Exactly one block per screen has .is-focus ("LÀM TIẾP").
+   ========================================================= */
+
+/* ---------- Mission header (compact, quiet) ---------- */
+.sys-window {
+  background: var(--white);
+  border: 1.5px solid var(--soft-line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.sys-window__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  padding: 0.4rem 0.8rem;
+  background: #f1ebff; /* lilac tint */
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+.sys-window__header--loud {
+  background: var(--lilac);
+  border-bottom: 2px solid var(--ink);
+  font-size: 1.05rem;
+}
+.sys-window__body {
+  padding: 0.9rem 1rem 1rem;
+}
+/* mascot badge: Sếp Cặp the briefcase */
+.sys-hex {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--butter);
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+}
+.sys-hex img {
+  width: 22px;
+  height: 20px;
+}
+
+/* ---------- Chips ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--soft-line);
+  background: var(--white);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.chip--time {
+  background: var(--peach);
+}
+.chip--xp {
+  background: var(--butter);
+  border-color: var(--ink);
+}
+.chip--money {
+  background: var(--success-100);
+  color: var(--money);
+}
+.chip--crisis {
+  background: var(--pink);
+  border-color: var(--ink);
+}
+.chip--req {
+  border: 2px solid var(--ink);
+  background: var(--white);
+}
+
+/* ---------- HUD (one row, 60px) ---------- */
+.hud {
+  background: var(--white);
+  border-bottom: 1.5px solid var(--soft-line);
+}
+.hud__clock {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.hud__node {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--white);
+}
+.hud__node[data-state="done"] {
+  background: var(--mint);
+}
+.hud__node[data-state="now"] {
+  background: var(--tangerine);
+  transform: scale(1.25);
+}
+.hud__node[data-state="todo"] {
+  border-color: var(--gray-450);
+}
+.xpbar {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--peach);
+  border: 2px solid var(--ink);
+  overflow: hidden;
+}
+.xpbar > span {
+  display: block;
+  height: 100%;
+  background: var(--butter);
+  border-right: 2px solid var(--ink);
+  transition: width 400ms var(--ease-std);
+}
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 38px;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--soft-line);
+  background: var(--white);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.hud-btn:hover {
+  background: var(--peach);
+}
+
+/* ---------- Dialogue (chats and calls) ---------- */
+.dialogue {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 0.65rem;
+  align-items: start;
+}
+.dialogue--me {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+}
+.dialogue__portrait {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--peach);
+  border: 2px solid var(--ink);
+  overflow: hidden;
+}
+.dialogue__name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+.dialogue__bubble {
+  display: block;
+  background: var(--white);
+  border: 1.5px solid var(--soft-line);
+  border-radius: 4px 14px 14px 14px;
+  padding: 0.5rem 0.8rem;
+  max-width: 56ch;
+  text-align: left;
+}
+.dialogue--me .dialogue__bubble {
+  background: var(--accent-100);
+  border-radius: 14px 4px 14px 14px;
+}
+.dialogue__bubble [data-clamped="true"] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Toasts (Sonner custom) ---------- */
+.sys-toast {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: min(340px, calc(100vw - 32px));
+  background: var(--white);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.55rem 0.8rem;
+  box-shadow: var(--shadow-sticker-sm);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.sys-toast b {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.sys-toast--success {
+  background: var(--success-50);
+}
+.sys-toast--warn {
+  background: var(--accent-100);
+}
+.sys-toast--crisis {
+  background: var(--crisis-50);
+}
+
+/* ---------- Buttons ---------- */
+.btn-sys {
+  font-family: var(--font-display);
+  user-select: none;
+  font-weight: 800;
+  font-size: 1.05rem;
+  background: var(--tangerine);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  min-height: 44px;
+  box-shadow: var(--shadow-sticker);
+  transition:
+    transform 80ms,
+    box-shadow 80ms;
+}
+/* hover never moves the box (a 1px shift under a resting cursor flickers); only the shadow grows */
+.btn-sys:hover:not(:disabled) {
+  box-shadow: 5px 5px 0 var(--ink);
+  filter: brightness(1.04);
+}
+.btn-sys:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.btn-sys:disabled {
+  background: var(--peach);
+  box-shadow: none;
+  border-color: var(--gray-450);
+  cursor: not-allowed;
+  opacity: 1;
+}
+.btn-ghost {
+  background: var(--white);
+  color: var(--ink);
+  border: 1.5px solid var(--soft-line);
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--peach);
+}
+
+/* ---------- Documents (CV, email, JD) ---------- */
+.cv-card {
+  background: var(--white);
+  border: 1.5px solid var(--soft-line);
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.match {
+  height: 10px;
+  background: var(--peach);
+  border-radius: 99px;
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+.match > span {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 0.05rem 0.45rem;
+  border-radius: 99px;
+  border: 1.5px solid var(--ink);
+  white-space: nowrap;
+}
+.badge--ok {
+  background: var(--success-100);
+}
+.badge--miss {
+  background: var(--danger-100);
+  color: var(--coral-text);
+}
+.badge--warn {
+  background: var(--accent-100);
+}
+.doc-frame {
+  background: var(--white);
+  border: 1.5px solid var(--soft-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.doc-frame__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem;
+  background: var(--peach);
+  border-bottom: 1.5px solid var(--soft-line);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.doc-frame__body {
+  padding: 0.75rem;
+}
+.paper {
+  background: var(--white);
+  color: var(--ink);
+  padding: 0.9rem 1.1rem;
+  border: 1px dashed #cdbfa8;
+  border-radius: 6px;
+}
+.paper mark,
+mark.claim {
+  background: var(--butter);
+  color: inherit;
+  padding: 0 0.15em;
+  border-radius: 3px;
+}
+
+/* ---------- Big numbers ---------- */
+.big-num {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 2.2rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.big-num--money {
+  color: var(--money);
+}
+
+/* =========================================================
+   FOCUS RULE: one place to look
+   ========================================================= */
+.part-block {
+  background: var(--white);
+  border: 1.5px solid var(--soft-line);
+  border-radius: var(--r-lg);
+  padding: 0.7rem 1rem;
+}
+.block__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+/* done and locked steps: quiet, faded chrome; the text stays dark enough to read (WCAG AA) */
+.block--done {
+  background: rgb(237 249 243 / 0.6);
+  border-color: rgb(227 211 186 / 0.6);
+  color: var(--ink-2);
+}
+.block--locked {
+  background: transparent;
+  border-style: dashed;
+  border-color: rgb(227 211 186 / 0.9);
+  color: var(--ink-2);
+}
+.block--done .block__title,
+.block--locked .block__title {
+  font-size: 1rem;
+}
+.block--done .step-num,
+.block--locked .step-num {
+  opacity: 0.6;
+}
+.step-num {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--soft-line);
+  background: var(--white);
+  font: 800 0.85rem/1 var(--font-display);
+}
+.block--done .step-num {
+  background: var(--mint);
+}
+
+/* The one loud thing */
+.is-focus {
+  position: relative;
+  background: var(--white);
+  border: 3px solid var(--ink) !important;
+  border-radius: var(--r-lg);
+  box-shadow:
+    8px 8px 0 var(--tangerine),
+    8px 8px 0 3px var(--ink) !important;
+  padding: 1.1rem 1.2rem 0;
+  margin-top: 6px;
+}
+.is-focus::before {
+  content: attr(data-focus-label);
+  position: absolute;
+  top: -15px;
+  left: 14px;
+  z-index: 1;
+  background: var(--tangerine);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  font: 800 0.8rem/1 var(--font-display);
+  padding: 0.3rem 0.55rem;
+  transform: rotate(-2deg);
+}
+.is-focus .step-num {
+  background: var(--tangerine);
+  border: 2px solid var(--ink);
+}
+.is-focus > .block__title {
+  font-size: 1.35rem;
+}
+.focus-hint {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  font-size: 1rem;
+}
+/* the only primary button lives here, bottom right; on phones it sticks to the bottom of the window */
+.focus-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 16px -1.2rem 0;
+  padding: 10px 1.2rem 14px;
+  background: var(--white);
+  border-radius: 0 0 11px 11px;
+}
+.focus-actions > [data-back] {
+  margin-right: auto;
+}
+@media (max-width: 639px) {
+  .is-focus {
+    padding: 1rem 0.9rem 0;
+    box-shadow:
+      5px 5px 0 var(--tangerine),
+      5px 5px 0 3px var(--ink) !important;
+  }
+  .focus-actions {
+    margin: 14px -0.9rem 0;
+    padding: 10px 0.9rem calc(10px + env(safe-area-inset-bottom));
+    border-top: 1.5px solid var(--soft-line);
+  }
+}
+
+/* context column: quiet */
+.side-panel .part-block,
+.side-panel .kpi {
+  box-shadow: none;
+}
+.kpi {
+  background: var(--white);
+  border: 1.5px solid var(--soft-line);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+/* =========================================================
+   GLOSSARY TERMS: impossible to miss, never blocking
+   ========================================================= */
+.term {
+  background: linear-gradient(transparent 55%, var(--butter) 55%);
+  border-bottom: 2px dotted var(--ink);
+  font-weight: 700;
+  cursor: help;
+  padding: 0 0.1em;
+  color: inherit;
+  border-radius: 0;
+  text-align: inherit;
+}
+.term::after {
+  content: " ⓘ";
+  font-size: 0.8em;
+}
+.term-card {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  max-width: 360px;
+  margin-top: 0.6rem;
+  background: var(--accent-50);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem 0.7rem;
+  box-shadow: var(--shadow-sticker-sm);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.term-card::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 26px;
+  width: 14px;
+  height: 14px;
+  background: var(--accent-50);
+  border-left: 2px solid var(--ink);
+  border-top: 2px solid var(--ink);
+  transform: rotate(45deg);
+}
+.term-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.term-card__new {
+  background: var(--butter);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  font-size: 0.72rem;
+  padding: 0.05rem 0.35rem;
+}
+.term-card__ex {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+.term-card__ok {
+  justify-self: end;
+  font-family: var(--font-display);
+  font-weight: 800;
+  background: var(--white);
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  padding: 0.15rem 0.6rem;
+}
+.term-pop {
+  max-width: min(22rem, calc(100vw - 1.5rem));
+  background: var(--accent-50);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem;
+  box-shadow: var(--shadow-sticker-sm);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+/* ---------- Grade stamp and badges (end of day) ---------- */
+.stamp {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: var(--butter);
+  box-shadow: var(--shadow-sticker);
+  font: 800 3rem/1 var(--font-display);
+  transform: rotate(-8deg);
+}
+.achv {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1.5px solid var(--soft-line);
+  border-radius: 12px;
+  background: var(--white);
+  padding: 0.35rem 0.7rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+/* ---------- Motion ---------- */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sys-enter {
+  animation: pop-in 0.25s ease-out both;
+}

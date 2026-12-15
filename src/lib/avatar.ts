@@ -7,7 +7,8 @@ const notionistsStyle = new Style(notionists as never)
 const initialsStyle = new Style(initials as never)
 const cache = new Map<string, string>()
 
-const BG = { teal: "ccfbf1", amber: "fef3c7" } as const
+// v1.8: no blue or cyan. "teal" is now a light lilac, "amber" a light butter (key names kept for the callers)
+const BG = { teal: "e9e1ff", amber: "ffefc2" } as const
 
 export function characterAvatar(seed: string, bg: "teal" | "amber" = "teal"): string {
   const key = `n:${seed}:${bg}`

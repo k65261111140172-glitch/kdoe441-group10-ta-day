@@ -82,12 +82,12 @@ export const GLOSSARY = {
   leadTime: {
     term: "Time-to-fill, lead time",
     short: "Lead time",
-    text: "Số ngày từ khi mở vị trí đến khi ứng viên nhận offer. Vị trí cấp nhân viên thường mất 15–20 ngày.",
+    text: "Số ngày từ khi mở vị trí đến khi ứng viên nhận offer. Vị trí cấp nhân viên thường mất 15 đến 20 ngày.",
   },
   cx: {
     term: "Candidate experience (CX)",
     short: "Candidate experience",
-    text: "Cảm nhận của ứng viên về cách công ty đối xử với họ, kể cả khi bị từ chối. Game chấm thang 1–5.",
+    text: "Cảm nhận của ứng viên về cách công ty đối xử với họ, kể cả khi bị từ chối. Game chấm thang 1 đến 5.",
   },
   offer: {
     term: "Offer",
@@ -97,7 +97,7 @@ export const GLOSSARY = {
   band: {
     term: "Khung lương (salary band)",
     short: "Khung lương",
-    text: "Mức lương thấp nhất và cao nhất công ty đã duyệt cho vị trí. Trong game: 12–15 triệu gross mỗi tháng (giả định).",
+    text: "Mức lương thấp nhất và cao nhất công ty đã duyệt cho vị trí. Trong game: 12 đến 15 triệu gross mỗi tháng (giả định).",
   },
   probation: {
     term: "Thử việc (probation)",
@@ -140,3 +140,31 @@ export const STEP_TERMS: Partial<Record<StageKey, TermKey[]>> = {
 
 /** Order in the glossary sheet = order the terms appear in the game. */
 export const GLOSSARY_ORDER = Object.values(STEP_TERMS).flat() as TermKey[]
+
+/**
+ * v1.8 term cards: the card that opens by itself the first time a term appears, and when a marked
+ * term is tapped. `def` at most 20 words, `ex` at most 10 words tied to the task where it appears.
+ * The full explanation stays in GLOSSARY[...].text (the "Thuật ngữ" panel).
+ */
+export const TERM_CARDS: Record<TermKey, { def: string; ex: string }> = {
+  ta: { def: "Người tìm, sàng lọc và tuyển nhân sự cho công ty. Hôm nay bạn là TA.", ex: "TA hỏi Hiring Manager để hiểu cần tuyển ai." },
+  hiringManager: { def: "Quản lý trực tiếp của vị trí cần tuyển, người quyết định nhận ai.", ex: "Chị Chi Lan là Hiring Manager." },
+  intake: { def: "Buổi trao đổi đầu tiên để thống nhất tuyển ai, khi nào, lương bao nhiêu.", ex: "Hỏi 3 câu trong buổi intake." },
+  jd: { def: "Bản mô tả công việc: nhiệm vụ và yêu cầu với ứng viên.", ex: "JD cũ thiếu yêu cầu đi làm trong 30 ngày." },
+  mustHave: { def: "Yêu cầu bắt buộc. Thiếu một điều là loại. Nice-to-have chỉ là điểm cộng.", ex: "IELTS 6.0 là must-have." },
+  sourcing: { def: "Tìm và thu hút ứng viên phù hợp vào pipeline trước khi lọc.", ex: "Chia 10 điểm ngân sách cho các kênh." },
+  channel: { def: "Nơi tìm ứng viên, như LinkedIn, TopCV, trường đại học, người giới thiệu.", ex: "TopCV hợp ứng viên mới ra trường." },
+  boolean: { def: "Cách ghép từ khoá bằng AND, OR, NOT để lọc hồ sơ chính xác hơn.", ex: 'Excel AND "xuất nhập khẩu"' },
+  pipeline: { def: "Tất cả ứng viên bạn đang theo dõi cho vị trí này, ở mọi vòng.", ex: "Pipeline 24 nghĩa là đang theo 24 người." },
+  ats: { def: "Phần mềm lưu hồ sơ và theo dõi ứng viên qua từng vòng tuyển.", ex: "Kéo thẻ CV giữa các cột ATS." },
+  matchPercent: { def: "Điểm ATS chấm theo từ khoá trùng với JD. Không đo năng lực thật.", ex: "Match 91% vẫn có thể thiếu IELTS." },
+  shortlist: { def: "Danh sách ngắn hồ sơ đạt mọi must-have, đi tiếp vòng sau.", ex: "Kéo CV đạt yêu cầu vào cột Shortlist." },
+  phoneScreen: { def: "Cuộc gọi khoảng 15 phút để kiểm tra thông tin trên CV.", ex: "Hỏi ứng viên một câu bằng tiếng Anh." },
+  leadTime: { def: "Số ngày từ khi mở vị trí đến khi ứng viên nhận offer.", ex: "Vị trí nhân viên thường mất 15 đến 20 ngày." },
+  cx: { def: "Cảm nhận của ứng viên về cách công ty đối xử với họ, chấm 1 đến 5.", ex: "Báo lịch rõ ràng giúp CX tăng." },
+  offer: { def: "Lời mời nhận việc chính thức: lương, ngày bắt đầu, thử việc.", ex: "Soạn offer cho ứng viên đạt yêu cầu." },
+  band: { def: "Mức lương thấp nhất và cao nhất đã duyệt cho vị trí.", ex: "Khung lương 12 đến 15 triệu gross." },
+  probation: { def: "Giai đoạn đầu để hai bên đánh giá nhau. Luật cho tối đa 60 ngày.", ex: "Chọn thử việc 60 ngày." },
+  fulfillment: { def: "Số vị trí đã tuyển chia cho số vị trí cần tuyển. KPI chính của TA.", ex: "Tuyển 3 trên 4 vị trí là 75%." },
+  conversion: { def: "Tỷ lệ ứng viên đi tiếp từ vòng này sang vòng sau.", ex: "10 CV, 3 người qua phone screen." },
+}

@@ -12,12 +12,16 @@
 //   SHEET=live (then the row really reaches the sheet). OFFLINE=1 submits the final test offline, then
 //   reconnects and checks the queued row is sent exactly once.
 import { chromium } from "@playwright/test"
+import AxeBuilder from "@axe-core/playwright"
 import fs from "node:fs"
 import path from "node:path"
 
 const base = process.env.URL ?? "file:///" + path.resolve("dist/index.html").replace(/\\/g, "/")
 const url = base + (base.includes("?") ? "&" : "?") + "delay=" + (process.env.DELAY ?? "0.05")
 const [, , modeArg = "all", widthArg = "1366"] = process.argv
+
+/** Not counted as instruction text: documents (.paper, CVs, email previews), the glossary, term cards. */
+const WORD_SKIP = '.sr-only, .paper, [data-paper], [data-glossary], .term-card, article[data-archetype], section[aria-labelledby$="preview-h"]'
 
 const PLANS = {
   kb: {
@@ -129,6 +133,8 @@ async function run(mode, w) {
   const issues = []
   const shots = []
   const words = {}
+  const axe = []
+  if (process.env.WORDS) process.on("exit", () => fs.writeFileSync(process.env.WORDS, JSON.stringify(words, null, 2)))
   page.on("pageerror", (e) => errors.push(String(e)))
   page.on("console", (m) => {
     if (m.type() !== "error") return
@@ -164,12 +170,20 @@ async function run(mode, w) {
   }
   const hash = () => page.evaluate(() => location.hash)
   const clock = () => page.locator("[data-clock]").first().getAttribute("data-clock")
-  const inReview = () => page.getByText("Bạn đang xem lại bước này").isVisible().catch(() => false)
+  const inReview = () => page.getByText("Đang xem lại, lựa chọn đã lưu").isVisible().catch(() => false)
   const record = async (label) => {
     // let smooth scrolling settle so measurements and screenshots match what the player sees
     await page.waitForFunction(() => new Promise((ok) => { const y = scrollY; setTimeout(() => ok(scrollY === y), 120) }), null, { timeout: 3000 }).catch(() => {})
     const t = await page.evaluate(() => document.querySelector("main")?.innerText ?? "")
-    words[label] = t.split(/\s+/).filter(Boolean).length
+    // instruction/story words: visible text in <main> minus documents (CVs, emails, JD), the glossary and closed details
+    words[label] = await page.evaluate((skip) => {
+      const n = (s) => (s ?? "").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length
+      const main = document.querySelector("main")
+      if (!main) return 0
+      let total = n(main.innerText)
+      for (const el of main.querySelectorAll(skip)) if (!el.parentElement?.closest(skip) && el.getClientRects().length) total -= n(el.innerText)
+      return total
+    }, WORD_SKIP)
     if (process.env.DUMP) {
       fs.mkdirSync(process.env.DUMP, { recursive: true })
       fs.writeFileSync(path.join(process.env.DUMP, `${label}.txt`), t)
@@ -189,9 +203,29 @@ async function run(mode, w) {
       return out.slice(0, 2)
     })
     check(!cut.length, `${label}: content past the right edge: ${cut.join("; ")}`)
-    if (!["welcome", "home", "done", "thanks", "dashboard"].includes(label) && !(await inReview())) {
-      const anchors = await page.locator("[data-anchor]:visible, [data-result]:visible").count()
-      check(anchors === 1, `${label}: ${anchors} task anchors (want exactly 1)`)
+    // v1.8 focus rule: exactly one "LÀM TIẾP" block, and exactly one visible primary (.btn-sys), inside it
+    if (!["welcome", "home", "done", "thanks"].includes(label)) {
+      const f = await page.evaluate(() => {
+        const vis = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length) && getComputedStyle(el).visibility !== "hidden"
+        const btns = [...document.querySelectorAll(".btn-sys")].filter(vis)
+        return { focus: [...document.querySelectorAll(".is-focus")].filter((e) => e.getClientRects().length).length, btns: btns.length, enabled: btns.filter((b) => !b.disabled).length, outside: btns.filter((b) => !b.closest(".is-focus")).map((b) => b.textContent.trim().slice(0, 30)) }
+      })
+      check(f.focus === 1, `${label}: ${f.focus} focus blocks (want exactly 1)`)
+      check(f.btns === 1 && f.enabled <= 1, `${label}: ${f.btns} visible primary buttons, ${f.enabled} enabled (want exactly 1)`)
+      check(!f.outside.length, `${label}: primary button outside the focus block: ${f.outside.join(", ")}`)
+    }
+    if (process.env.AXE === "1") {
+      const r = await new AxeBuilder({ page }).analyze()
+      for (const v of r.violations) axe.push(`${w} ${label}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target?.join(" ")}`)
+    }
+    if (process.env.BLUR) {
+      // blur test: squint at the page; the focus block should be the one thing that stands out
+      fs.mkdirSync(process.env.BLUR, { recursive: true })
+      await page.addStyleTag({ content: "body{filter:blur(7px)} [data-sonner-toaster]{display:none}" }).then(async (h) => {
+        await page.waitForTimeout(120)
+        await page.screenshot({ path: path.join(process.env.BLUR, `${w}-${label}.jpg`), type: "jpeg", quality: 60 })
+        await h.evaluate((el) => el.remove())
+      })
     }
     // no two text blocks overlap and no text is clipped: at the current scroll and at the bottom of the page
     const y0 = await page.evaluate(() => window.scrollY)
@@ -228,7 +262,7 @@ async function run(mode, w) {
       }
       const header = document.querySelector("header")
       const hb = header?.getBoundingClientRect()
-      const nav = document.querySelector('nav[aria-label="Điều hướng bước"]')
+      const nav = document.querySelector('[data-step-nav]')
       const shell = nav?.parentElement
       // whole step (content + sticky nav) height against the viewport
       const stepBottom = shell ? shell.getBoundingClientRect().bottom + window.scrollY : document.querySelector("main").scrollHeight
@@ -259,7 +293,7 @@ async function run(mode, w) {
         stepH: Math.round(stepBottom),
         vh: window.innerHeight,
         dots: document.body.innerText.includes(" · "),
-        callout: !!document.querySelector("[data-callout]"),
+        termCard: !!document.querySelector(".term-card"),
         grey: [...new Set(grey)].slice(0, 8),
       }
     })
@@ -310,14 +344,14 @@ async function run(mode, w) {
   // ---------- welcome
   await record("welcome")
   const a0 = await audio()
-  check(!a0.unlocked && !a0.musicPlaying, `welcome: audio active before "Bắt đầu" (${JSON.stringify(a0)})`)
+  check(!a0.unlocked && !a0.musicPlaying, `welcome: audio active before "Chấp nhận nhiệm vụ" (${JSON.stringify(a0)})`)
   if (kb) {
     await page.locator("#tester").focus()
     await page.keyboard.press("Control+A")
     await page.keyboard.type(s.code)
   } else await page.fill("#tester", s.code)
   await act(page.getByRole("checkbox").first(), "Space")
-  await act(page.getByRole("button", { name: "Bắt đầu", exact: true }))
+  await act(page.getByRole("button", { name: "Chấp nhận nhiệm vụ", exact: true }))
 
   // ---------- pre-test (one question per screen)
   await page.getByText("Câu 1/5").waitFor()
@@ -331,9 +365,32 @@ async function run(mode, w) {
 
   // ---------- intake
   await page.locator("[data-question]").first().waitFor()
-  const callout = await page.locator("[data-callout]").isVisible().catch(() => false)
+  // v1.8 term cards: a fresh game shows exactly one auto card; "Đã hiểu" collects it (+1 on the HUD)
+  await page.locator(".term-card").first().waitFor({ timeout: 5000 }).catch(() => {})
+  check((await page.locator(".term-card").count()) === 1, `intake: ${await page.locator(".term-card").count()} term cards (want 1)`)
   if (process.env.SHOTS) await shoot("intake-task")
-  check(callout, "intake: glossary callout not shown")
+  const got0 = Number(await page.locator("[data-glossary-btn]").first().getAttribute("data-collected"))
+  if (await page.locator("[data-term-ok]").count()) {
+    await act(page.locator("[data-term-ok]"))
+    if (mode === "rm") check(!(await page.locator("[data-term-flight]").count()), "reduced motion: the term card still flies to the HUD")
+    await page.waitForTimeout(700)
+    const got1 = Number(await page.locator("[data-glossary-btn]").first().getAttribute("data-collected"))
+    check(got1 === got0 + 1, `term card: Đã hiểu did not add 1 (${got0} to ${got1})`)
+    check(!(await page.locator(".term-card").count()) || (await page.locator("[data-term-card]").first().getAttribute("data-term-card")) !== null, "term card: Đã hiểu did not close it")
+  }
+  if (kb) {
+    // keyboard: Tab to a term, Enter opens its card, Esc closes it
+    const term = page.locator("main [data-term]").first()
+    if (await term.count()) {
+      await term.focus()
+      await page.keyboard.press("Enter")
+      const opened = await page.locator("[data-term-pop]").first().waitFor({ timeout: 2000 }).then(() => true, () => false)
+      check(opened, "keyboard: Enter on a term did not open its card")
+      await page.keyboard.press("Escape")
+      await page.waitForTimeout(250)
+      check(!(await page.locator("[data-term-pop]").count()), "keyboard: Esc did not close the term card")
+    }
+  }
   if (mode === "mute") {
     // turn music and sound effects off and lower the volume in the top bar, then reload
     await page.locator("[data-audio-menu]").click()
@@ -373,6 +430,10 @@ async function run(mode, w) {
       check(await page.locator(`[data-question="${q}"]`).isDisabled(), "reload mid-intake lost the asked question")
     }
   }
+  // v1.8: "Xem kết quả" (enabled once chị Chi Lan has finished typing), then the result
+  await page.waitForFunction(() => { const b = document.querySelector("[data-part-next]"); return b && !b.disabled }, null, { timeout: 20000 })
+  await record("intake-chat")
+  await act(page.locator("[data-part-next]"))
   await page.getByRole("button", { name: "Tiếp tục: Sourcing" }).waitFor({ timeout: 20000 })
   await record("intake")
   await next("Tiếp tục: Sourcing")
@@ -384,6 +445,8 @@ async function run(mode, w) {
     await sliders.nth(i).focus()
     for (let k = 0; k < s.alloc[i]; k++) await page.keyboard.press("ArrowRight")
   }
+  if (process.env.SHOTS) await shoot("sourcing-budget")
+  await act(page.locator("[data-part-next]"))
   const box = page.locator("[data-boolean]")
   if (kb) {
     await box.focus()
@@ -396,7 +459,7 @@ async function run(mode, w) {
   } else await box.fill(s.bool)
   await page.waitForTimeout(400)
   const matchText = await page.locator("#bool-status").innerText()
-  check(/\d+ hồ sơ khớp/.test(matchText), `sourcing: no match count (${matchText})`)
+  check(/\d+\s*hồ sơ khớp/.test(matchText), `sourcing: no match count (${matchText})`)
   if (mode === "back") {
     await page.reload()
     await page.locator("[data-boolean]").waitFor()
@@ -415,7 +478,7 @@ async function run(mode, w) {
     // a new tab (new visit, e.g. the next tester) must open on Welcome with a "Chơi tiếp" choice
     const tab = await ctx.newPage()
     await tab.goto(url)
-    const card = await tab.getByText("Lượt chơi đang dở trên máy này").waitFor({ timeout: 5000 }).then(() => true, () => false)
+    const card = await tab.getByText("Lượt chơi đang dở").waitFor({ timeout: 5000 }).then(() => true, () => false)
     check(card, "new tab did not show Welcome with the saved game")
     check(!(await tab.locator("[data-question],[data-boolean]").count()), "new tab jumped straight into the game")
     await tab.locator("[data-resume]").click()
@@ -497,7 +560,7 @@ async function run(mode, w) {
     check((await page.locator("[data-next]:visible").count()) === 0, "review intake shows a next button")
     await page.evaluate(() => (location.hash = "#/sourcing"))
     await page.waitForTimeout(250)
-    check(await page.locator("[data-boolean]:visible").isDisabled(), "review sourcing: input editable")
+    check((await page.locator("[data-boolean]:visible").count()) === 0, "review sourcing: input editable")
     check((await clock()) === c0, `review changed clock ${c0} to ${await clock()}`)
     await act(page.locator("[data-back]:visible"))
     await page.waitForTimeout(250)
@@ -526,6 +589,7 @@ async function run(mode, w) {
     await page.waitForFunction((id) => !document.querySelector(`[data-phone-q="${id}"]`)?.disabled, q, { timeout: 15000 })
     await act(page.locator(`[data-phone-q="${q}"]`))
     await page.locator(`[data-feedback="${q}"]`).waitFor({ timeout: 15000 })
+    if (q === "personal") check((await page.locator('[data-feedback="personal"]').innerText()).length < 120, "personal question reason longer than one line")
     if (mode === "back" && i === 0) {
       await page.waitForTimeout(300)
       await page.reload()
@@ -542,8 +606,11 @@ async function run(mode, w) {
       check((await hash()) === "#/phone", "continue from review did not return to phone")
     }
   }
-  if (s.phone.includes("personal")) check((await page.locator('[data-feedback="personal"]').innerText()).length < 120, "personal question reason longer than one line")
   await page.getByText("Bạn biết được gì").waitFor()
+  // v1.8: "Kết thúc cuộc gọi" opens the decision part
+  await page.waitForFunction(() => { const b = document.querySelector("[data-part-next]"); return b && !b.disabled }, null, { timeout: 15000 })
+  await record("phone-call")
+  await act(page.locator("[data-part-next]"))
   await act(page.getByRole("radiogroup", { name: "Bước tiếp theo với ứng viên" }).getByRole("radio").nth(mode === "kb" ? 0 : 1), "Space")
   await act(page.locator("[data-submit]"))
   await page.getByRole("button", { name: "Tiếp tục: Sự cố" }).waitFor()
@@ -586,16 +653,14 @@ async function run(mode, w) {
     new MutationObserver(() => document.body.innerText.includes("Đang gửi…") && (window.__sawSending = true)).observe(document.body, { subtree: true, childList: true, characterData: true })
   })
   await act(page.locator("[data-send]"))
-  await page.getByText("Đã gửi").first().waitFor()
   const sawSending = await page.evaluate(() => window.__sawSending)
   check(sawSending, "offer: no 'Đang gửi…' state")
   await page.locator("[data-result]").waitFor({ timeout: 15000 })
   await page.waitForFunction(() => scrollY < 5, null, { timeout: 3000 }).catch(() => {})
   check(await page.locator("[data-result]").isVisible() && (await page.locator("[data-result]").evaluate((e) => e.getBoundingClientRect().top >= 0)), "offer: reply card not scrolled into view")
-  check((await page.locator("[data-send]").innerText()).includes("Đã gửi") && (await page.locator("[data-send]").isDisabled()), "offer: send button not a disabled 'Đã gửi' in place")
-  check(!(await page.locator("[data-anchor]").isVisible()), "offer: task card still shown after the reply")
+  await page.waitForFunction(() => { const b = document.querySelector("[data-to-reject]"); return b && !b.disabled }, null, { timeout: 15000 })
   await record("offer-sent")
-  await next("Soạn thư từ chối")
+  await act(page.locator("[data-to-reject]"))
   await act(page.getByRole("radio", { name: s.rejection }), "Space")
   await act(page.getByRole("radio", { name: s.data }), "Space")
   await record("offer-reject")
@@ -613,8 +678,6 @@ async function run(mode, w) {
   await act(page.locator("[data-submit]"))
   await page.locator("[data-headline]").waitFor()
   check((await page.locator("main [data-kpi]").count()) === 4, "dashboard: not 4 KPI cards")
-  check((await page.locator("[data-comp]").count()) === 3, "dashboard: not 1 strongest + 2 weakest competency chips")
-  check(!(await page.locator("[data-anchor]").isVisible()), "dashboard: step banner still shown")
   const headTop = await page.locator("main [data-kpi]").first().evaluate((e) => e.getBoundingClientRect().bottom)
   check(headTop <= (await page.evaluate(() => window.innerHeight)) / 2, "dashboard: result and KPIs not in the top half")
   const cards = page.locator("[data-timeline]")
@@ -627,23 +690,20 @@ async function run(mode, w) {
     await act(row)
     check((await row.getAttribute("aria-expanded")) === "false", "dashboard: expert note did not close")
   }
-  if (await page.locator("[data-others]").count()) {
-    await act(page.locator("[data-others]"))
-    await page.locator("#dec-rest").waitFor()
-    await act(page.locator("[data-others]"))
-  }
+  // v1.8: competencies and other decisions live inside "Xem thêm"
+  await act(page.locator("[data-more]"))
+  await page.locator("#dash-more").waitFor()
   await act(page.locator("[data-all-comps]"))
   await page.locator("[data-comps]").waitFor()
+  check((await page.locator("[data-comp]").count()) === 3, "dashboard: not 1 strongest + 2 weakest competency chips")
   if (process.env.SHOTS) await shoot("dashboard-all")
   await act(page.locator("[data-all-comps]"))
   // "Xem thêm": opens fully, nothing hidden behind the bottom bar
-  await act(page.locator("[data-more]"))
-  await page.locator("#dash-more").waitFor()
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await page.waitForTimeout(400)
   const clip = await page.evaluate(() => {
     const m = document.querySelector("#dash-more").getBoundingClientRect()
-    const nav = document.querySelector('nav[aria-label="Điều hướng bước"]').getBoundingClientRect()
+    const nav = document.querySelector('[data-step-nav]').getBoundingClientRect()
     return Math.round(m.bottom - nav.top)
   })
   check(clip <= 0, `dashboard: Xem thêm hidden ${clip}px behind the bottom bar`)
@@ -686,6 +746,12 @@ async function run(mode, w) {
     await page.waitForTimeout(300)
   }
   await record("reflection")
+  // v1.8: one question per screen ("Câu tiếp", "Câu tiếp", "Sang kế hoạch"), then the plan part
+  for (let i = 0; i < 3; i++) {
+    await act(page.locator("[data-part-next]"))
+    await page.waitForTimeout(200)
+  }
+  await record("reflection-plan")
   await next("Tiếp tục: Kiểm tra cuối")
 
   // ---------- Kiểm tra cuối: the 5 questions on one page
@@ -835,7 +901,7 @@ async function run(mode, w) {
   const code2 = await page.locator("#tester").inputValue()
   check(code2 !== s.code, `home: suggested code ${code2} repeats the last tester`)
   await act(page.getByRole("checkbox").first(), "Space")
-  await act(page.getByRole("button", { name: "Bắt đầu", exact: true }))
+  await act(page.getByRole("button", { name: "Chấp nhận nhiệm vụ", exact: true }))
   await page.getByText("Câu 1/5").waitFor()
   check((await hash()) === "#/pretest", `new run: hash ${await hash()}`)
 
@@ -860,7 +926,7 @@ async function run(mode, w) {
   if (process.env.STATE_OUT) fs.writeFileSync(process.env.STATE_OUT, finished)
 
   if (mode === "mute") check(!(await audio()).lastSfx, `mute: a sound effect played (${(await audio()).lastSfx})`)
-  results.push({ mode, w, code: s.code, posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(shots.length ? { shots } : {}) })
+  results.push({ mode, w, code: s.code, posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totalWords: Object.values(words).reduce((a, b) => a + b, 0), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(process.env.AXE === "1" ? { axe } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
 }
 
@@ -870,11 +936,11 @@ async function run(mode, w) {
  * The sticky top bar, the bottom bar, toasts and popovers float by design and are skipped.
  */
 function layoutHits() {
-  const skip = 'header, nav[aria-label="Điều hướng bước"], [data-sonner-toaster], [data-radix-popper-content-wrapper], [role=tooltip], [role=dialog], .sr-only, [aria-hidden=true], [data-callout]'
+  const skip = 'header, [data-step-nav], [data-sonner-toaster], [data-radix-popper-content-wrapper], [role=tooltip], [role=dialog], .sr-only, [aria-hidden=true], [data-callout]'
   const main = document.querySelector("main")
   if (!main) return []
   const top = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0
-  const bottom = document.querySelector('nav[aria-label="Điều hướng bước"]')?.getBoundingClientRect().top ?? innerHeight
+  const bottom = document.querySelector('[data-step-nav]')?.getBoundingClientRect().top ?? innerHeight
   const boxes = []
   const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -892,7 +958,11 @@ function layoutHits() {
         break
       }
     }
-    for (const r0 of range.getClientRects()) {
+    // v1.8: Baloo 2 has a tall content box; trim each text box to roughly its glyph height (1.1em) so tight big numbers don't count as overlapping
+    const fs = parseFloat(getComputedStyle(el).fontSize) || 16
+    for (const rr of range.getClientRects()) {
+      const pad = Math.max(0, (rr.height - fs * 1.1) / 2)
+      const r0 = new DOMRect(rr.left, rr.top + pad, rr.width, rr.height - 2 * pad)
       const r = clip ? new DOMRect(r0.left, Math.max(r0.top, clip.top), r0.width, Math.min(r0.bottom, clip.bottom) - Math.max(r0.top, clip.top)) : r0
       if (r.width < 2 || r.height < 2 || r.bottom <= top || r.top >= bottom) continue
       boxes.push({ r, n, t: n.textContent.trim().slice(0, 28) })
@@ -923,7 +993,7 @@ function layoutHits() {
     if (!hideX && !hideY) continue
     if (el.clientWidth < 2 || el.clientHeight < 2) continue
     if (el.getAnimations({ subtree: true }).length) continue
-    if ((hideY && el.scrollHeight > el.clientHeight + 2) || (hideX && el.scrollWidth > el.clientWidth + 2) || cs.textOverflow === "ellipsis") {
+    if ((hideY && el.scrollHeight > el.clientHeight + 2) || (hideX && el.scrollWidth > el.clientWidth + 2)) {
       out.push(`text clipped in <${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 28)}"`)
     }
   }

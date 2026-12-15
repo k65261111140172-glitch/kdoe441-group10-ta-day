@@ -5,7 +5,7 @@ import type { StageKey } from "./steps"
 
 export const EXPERT_NOTE: Partial<Record<StageKey, string>> = {
   intake: "Hỏi ngày cần người, JD còn đúng không và band lương trước khi đăng tin.",
-  sourcing: "Trộn 3–4 kênh, ưu tiên kênh hợp entry-level, chuỗi tìm có AND, OR trong ngoặc và NOT.",
+  sourcing: "Trộn 3 đến 4 kênh, ưu tiên kênh hợp entry-level, chuỗi tìm có AND, OR trong ngoặc và NOT.",
   screening: "Đối chiếu từng CV với must-have, coi match % chỉ để tham khảo.",
   phone: "Hỏi một câu hành vi và một bài toán nhỏ để kiểm chứng claim, không hỏi chuyện riêng.",
   crisis: "Gọi ngay cho ứng viên, báo người phỏng vấn, trả lời Hiring Manager bằng số liệu.",

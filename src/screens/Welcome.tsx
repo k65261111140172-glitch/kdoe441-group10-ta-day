@@ -1,10 +1,10 @@
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, ChevronDown, Settings2 } from "lucide-react"
 import { Switch } from "radix-ui"
 import { useId, useMemo, useState } from "react"
-import hero from "@/assets/illustrations/undraw_hr-presentation_uunk.svg"
+import { Mascot, MascotBadge } from "@/components/SystemToast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { NAV_STEPS, STEPS } from "@/content/steps"
+import { MASCOT, NAV_STEPS, STEPS } from "@/content/steps"
 import type { Session } from "@/game/session"
 import { useGame } from "@/game/store"
 import { setSettings, useSettings, type Settings } from "@/lib/settings"
@@ -18,17 +18,32 @@ export function Welcome() {
   const suggested = useMemo(() => nextTesterCode(), [])
   const [code, setCode] = useState(suggested)
   const [consent, setConsent] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const settingsId = useId()
   // T01… for testers; TEAM01… for the team's own test runs (the sheet marks them Include = N)
   const valid = /^(T\d{2,3}|TEAM\d{1,3})$/.test(code.trim().toUpperCase())
   const ready = valid && consent
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-var(--topbar))] max-w-5xl flex-col px-4">
-      <div className="grid flex-1 content-center gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
-        <div className="self-center">
-          <h1 className="text-balance text-[2rem] leading-tight">Một ngày làm Talent Acquisition Executive</h1>
-          <p className="mt-3 max-w-lg text-base">Một ngày tuyển dụng ở công ty FDI tại Hà Nội, từ 09:00 đến 18:00. Khoảng 15–20 phút.</p>
-          <img src={hero} alt="" className="mt-8 hidden w-64 lg:block" />
+      <div className="grid flex-1 content-center gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-center lg:gap-12">
+        {/* the mission: Sếp Cặp and his order */}
+        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-end">
+          <Mascot size={120} className="sys-enter max-sm:w-24" />
+          <section className="sys-window sys-enter w-full flex-1 border-2 border-ink shadow-sticker" aria-labelledby="mission-h">
+            <div className="sys-window__header sys-window__header--loud">
+              <MascotBadge />
+              <h1 id="mission-h" className="m-0 text-[1.15rem] leading-tight">
+                {MASCOT}
+              </h1>
+              <span className="chip ml-auto bg-card font-body text-[13px]">⏱ 15 đến 20 phút</span>
+            </div>
+            <div className="sys-window__body">
+              <p className="text-pretty text-lg font-semibold leading-snug" data-mission-text>
+                Phát hiện linh hồn sinh viên FTU trong cơ thể một TA. Nhiệm vụ: vượt qua 1 ngày thử việc và đạt KPI để quay về.
+              </p>
+            </div>
+          </section>
         </div>
 
         <div className="space-y-4">
@@ -42,8 +57,8 @@ export function Welcome() {
             />
           )}
           <form
-            className="rounded-lg border bg-card p-5"
-            aria-label={saved ? "Bắt đầu lượt chơi mới" : undefined}
+            className="block p-5"
+            aria-label={saved ? "Bắt đầu lượt chơi mới" : "Nhận nhiệm vụ"}
             onSubmit={(e) => {
               e.preventDefault()
               if (ready) {
@@ -53,7 +68,7 @@ export function Welcome() {
               }
             }}
           >
-            <label htmlFor="tester" className="text-sm font-medium">
+            <label htmlFor="tester" className="text-sm font-semibold">
               Mã tester
             </label>
             <Input
@@ -62,36 +77,47 @@ export function Welcome() {
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               maxLength={7}
               autoComplete="off"
-              className={cn("num mt-1.5 h-10 text-base uppercase", !valid && code && "border-destructive")}
+              className={cn("num mt-1.5 h-11 border-2 text-lg font-semibold uppercase", valid ? "border-ink" : code && "border-coral")}
               aria-invalid={!valid}
               aria-describedby={!valid ? "tester-err" : undefined}
             />
             {!valid && (
-              <p id="tester-err" className="mt-1 text-[13px] text-danger-700">
-                Chữ T và 2–3 chữ số, ví dụ T01. Nhóm chạy thử dùng TEAM01.
+              <p id="tester-err" className="mt-1 text-[13px] font-semibold text-coral-text">
+                ⚠ Chữ T và 2 đến 3 chữ số, ví dụ T01. Nhóm chạy thử dùng TEAM01.
               </p>
             )}
 
-            <label className="mt-4 flex cursor-pointer items-center gap-2.5">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 shrink-0 accent-primary" />
+            <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-[15px] leading-snug">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-[18px] shrink-0 accent-tangerine" />
               <span>Tôi đồng ý tham gia ẩn danh và có thể dừng bất cứ lúc nào.</span>
             </label>
 
-            <fieldset className="mt-4 space-y-1 border-t pt-3">
+            <button
+              type="button"
+              onClick={() => setShowSettings(!showSettings)}
+              aria-expanded={showSettings}
+              aria-controls={settingsId}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-link hover:underline"
+              data-settings-toggle
+            >
+              <Settings2 className="size-4" aria-hidden /> Cài đặt
+              <ChevronDown className={cn("size-3.5 transition-transform duration-150", showSettings && "rotate-180")} aria-hidden />
+            </button>
+            <fieldset id={settingsId} hidden={!showSettings} className="mt-2 space-y-1 border-t-[1.5px] border-soft-line pt-2">
               <legend className="sr-only">Cài đặt</legend>
-              <SettingRow k="music" label="Nhạc nền" settings={settings} />
-              <SettingRow k="sfx" label="Hiệu ứng âm thanh" settings={settings} />
-              <SettingRow k="instant" label="Tin nhắn hiện ngay" settings={settings} />
-              <SettingRow k="noTimeLimit" label="Không giới hạn thời gian" settings={settings} />
+              <SettingRow k="music" label="🎵 Nhạc nền" settings={settings} />
+              <SettingRow k="sfx" label="🔔 Hiệu ứng âm thanh" settings={settings} />
+              <SettingRow k="instant" label="💬 Tin nhắn hiện ngay" settings={settings} />
+              <SettingRow k="noTimeLimit" label="⏱ Không giới hạn thời gian" settings={settings} />
             </fieldset>
 
-            <Button type="submit" size="lg" variant={saved ? "outline" : "default"} disabled={!ready} className="mt-4 w-full gap-2">
-              {saved ? "Bắt đầu lượt mới" : "Bắt đầu"} <ArrowRight className="size-4" />
+            <Button type="submit" size="lg" variant={saved ? "outline" : "default"} disabled={!ready} className={cn("mt-4 w-full gap-2", !saved && "h-12")} data-start>
+              {saved ? "Nhận nhiệm vụ mới" : "Chấp nhận nhiệm vụ"} <ArrowRight className="size-4" aria-hidden />
             </Button>
           </form>
         </div>
       </div>
-      <p className="border-t py-3 text-[13px]">KDOE441 Career Decoder, Nhóm 10. Công ty và nhân vật trong game đều hư cấu.</p>
+      <p className="border-t-[1.5px] border-soft-line py-3 text-[13px]">KDOE441, Nhóm 10. Công ty và nhân vật đều hư cấu.</p>
     </div>
   )
 }
@@ -102,17 +128,17 @@ function ResumeCard({ s, onResume }: { s: Session; onResume: () => void }) {
   const idx = NAV_STEPS.findIndex((n) => n.stage === s.stage)
   const where = idx >= 0 ? `bước ${idx + 1}/7, ${NAV_STEPS[idx].label}` : STEPS[s.stage].title.replace(/\[([^\]]+)\]\(\w+\)/g, "$1")
   return (
-    <section className="rounded-lg border border-brand-300 bg-card p-5" aria-labelledby="resume-title">
-      <h2 id="resume-title" className="text-base font-semibold">
-        {done ? "Lượt chơi trước trên máy này" : "Lượt chơi đang dở trên máy này"}
+    <section className="rounded-[14px] border-2 border-ink bg-accent-50 p-5 shadow-sticker" aria-labelledby="resume-title">
+      <h2 id="resume-title" className="text-lg">
+        ⏸ {done ? "Lượt chơi trước trên máy này" : "Lượt chơi đang dở"}
       </h2>
       <p className="mt-1 text-sm">
-        Mã <span className="num font-medium">{s.testerCode}</span>, {done ? "đã chơi xong." : `đang ở ${where}.`}
+        Mã <span className="num font-semibold">{s.testerCode}</span>, {done ? "đã chơi xong." : `đang ở ${where}.`}
       </p>
-      <Button type="button" size="lg" onClick={onResume} className="mt-4 w-full gap-2" data-resume>
-        {done ? "Xem kết quả" : "Chơi tiếp"} <ArrowRight className="size-4" />
+      <Button type="button" size="lg" onClick={onResume} className="mt-4 h-12 w-full gap-2" data-resume>
+        {done ? "Xem kết quả" : "Chơi tiếp"} <ArrowRight className="size-4" aria-hidden />
       </Button>
-      <p className="mt-2 text-sm">Người chơi mới thì nhập mã bên dưới.</p>
+      <p className="mt-2 text-sm">Người chơi mới: nhập mã bên dưới.</p>
     </section>
   )
 }
@@ -128,10 +154,10 @@ function SettingRow({ k, label, settings }: { k: "music" | "sfx" | "instant" | "
         id={id}
         checked={settings[k]}
         onCheckedChange={(v) => setSettings({ [k]: v })}
-        className="relative h-5 w-9 shrink-0 rounded-full border border-gray-450 bg-gray-200 transition-colors duration-150 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+        className="relative h-6 w-10 shrink-0 rounded-full border-2 border-ink bg-peach transition-colors duration-150 data-[state=checked]:bg-tangerine"
         data-setting={k}
       >
-        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-pop transition-transform duration-150 data-[state=checked]:translate-x-[17px]" />
+        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full border-[1.5px] border-ink bg-white transition-transform duration-150 data-[state=checked]:translate-x-[18px]" />
       </Switch.Root>
     </div>
   )

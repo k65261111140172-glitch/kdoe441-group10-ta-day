@@ -81,7 +81,7 @@ export const TEST_QUESTIONS: TestQuestion[] = [
       { id: "c", label: "Chatbot phỏng vấn thay Hiring Manager và tự quyết định tuyển", correct: false },
       { id: "d", label: "TA không dùng bất kỳ công cụ công nghệ nào", correct: false },
     ],
-    explain: "P04: điểm ATS chỉ để tham khảo — TA vẫn phải đọc và đánh giá.",
+    explain: "P04: điểm ATS chỉ để tham khảo, TA vẫn phải đọc và đánh giá.",
   },
 ]
 

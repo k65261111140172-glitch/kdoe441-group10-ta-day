@@ -1,0 +1,23 @@
+{
+  "welcome": 62,
+  "pretest": 63,
+  "intake-chat": 44,
+  "intake": 51,
+  "sourcing": 55,
+  "screening-cv": 60,
+  "screening": 59,
+  "phone-call": 92,
+  "phone": 53,
+  "crisis": 53,
+  "offer": 58,
+  "offer-sent": 58,
+  "offer-reject": 58,
+  "offer-feedback": 60,
+  "dashboard": 59,
+  "reflection": 57,
+  "reflection-plan": 53,
+  "posttest": 335,
+  "posttest-result": 54,
+  "thanks": 60,
+  "home": 62
+}

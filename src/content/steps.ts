@@ -128,6 +128,20 @@ export const STEPS: Record<StageKey, StepMeta> = {
   thanks: { clock: t(18, 15), name: "Cảm ơn", title: "Cảm ơn" },
 }
 
+/** v1.8 mission header: id and a short title (6 words or fewer) for each work step, given by Sếp Cặp. */
+export const MISSIONS: Partial<Record<StageKey, { id: string; title: string }>> = {
+  intake: { id: "NV-01", title: "Hiểu đúng nhu cầu tuyển" },
+  sourcing: { id: "NV-02", title: "Tìm ứng viên" },
+  screening: { id: "NV-03", title: "Lọc CV trên ATS" },
+  phone: { id: "NV-04", title: "Gọi phỏng vấn sơ bộ" },
+  crisis: { id: "NV-05", title: "Xử lý sự cố" },
+  offer: { id: "NV-06", title: "Gửi offer và thư từ chối" },
+  dashboard: { id: "NV-07", title: "Báo cáo cuối ngày" },
+}
+
+/** The name the game uses for the mission giver, everywhere. */
+export const MASCOT = "Sếp Cặp"
+
 /** Labels of the 6 course components — shown on every step. */
 export const COURSE_LABELS = {
   context: "Bối cảnh (Context)",
