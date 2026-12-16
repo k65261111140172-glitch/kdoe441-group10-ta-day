@@ -94,10 +94,10 @@ export const METERS: Record<string, MeterInfo> = {
   pipeline: {
     name: "Pipeline",
     icon: "👥",
-    what: "Số ứng viên dự kiến từ các kênh bạn chia ngân sách.",
-    up: ["Thêm điểm cho kênh: thêm ứng viên, càng về sau càng ít"],
+    what: "Số ứng viên phù hợp sau 1 tuần: LinkedIn là số hồ sơ chuỗi Boolean của bạn tìm được, các kênh khác theo ngân sách.",
+    up: ["Chuỗi Boolean khớp thêm hồ sơ, trong giới hạn điểm cho LinkedIn", "Thêm điểm cho kênh: thêm ứng viên, càng về sau càng ít"],
     down: ["Không có gì làm giảm sau bước Sourcing"],
-    pass: "Đạt khi có từ 12 ứng viên đạt must-have và tỷ lệ đạt từ 28%.",
+    pass: "Điểm Sourcing chấm kế hoạch ngân sách: từ 12 người phù hợp dự kiến và tỷ lệ từ 28%.",
   },
   shortlisted: {
     name: "Shortlist",

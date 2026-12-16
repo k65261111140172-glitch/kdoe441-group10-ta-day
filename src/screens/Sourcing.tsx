@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { HypoBadge, Situation } from "@/components/bits"
 import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Slider } from "@/components/ui/slider"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PROFILES, profileLine } from "@/content/profiles"
 import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS } from "@/content/sourcing"
-import { channelYield, evaluateBoolean, sourcingResult } from "@/game/engine"
+import { channelYield, evaluateBoolean, sourcingFunnel, sourcingResult, type FunnelRow } from "@/game/engine"
+import type { Session } from "@/game/session"
 import { useGame } from "@/game/store"
 import { compileBoolean, sameQuery } from "@/lib/boolean"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
@@ -190,7 +190,7 @@ export function Sourcing() {
           </ul>
           <div className="rounded-[12px] border-2 border-ink bg-accent-50 p-3 text-center" aria-live="polite" data-big-number>
             <div className="big-num big-num--money num">{result.qualified}</div>
-            <div className="mt-1 text-sm font-semibold">ứng viên phù hợp</div>
+            <div className="mt-1 text-sm font-semibold">ứng viên phù hợp dự kiến</div>
             <HypoBadge className="mt-2">Giả định</HypoBadge>
           </div>
           <Details className="md:col-span-2">
@@ -280,12 +280,7 @@ export function Sourcing() {
       {shown >= PARTS.length && saved && (
         <FeedbackPanel
           headline="Sau 1 tuần (mô phỏng)"
-          output={
-            <p className="flex items-baseline gap-2" data-big-number>
-              <span className="big-num big-num--money num">{result.qualified}</span>
-              <span className="font-semibold">ứng viên phù hợp</span>
-            </p>
-          }
+          output={<FunnelBridge src={saved} />}
           criteria={[
             {
               label: "Dùng từ 3 kênh",
@@ -295,12 +290,12 @@ export function Sourcing() {
             {
               label: "Tỷ lệ phù hợp từ 28%",
               met: result.criteria.ratio,
-              note: `Của bạn: ${Math.round(result.ratio * 100)}%.`,
+              note: `Theo ngân sách của bạn: ${Math.round(result.ratio * 100)}%.`,
             },
             {
-              label: "Từ 12 người phù hợp",
+              label: "Kế hoạch đủ 12 người phù hợp",
               met: result.criteria.volume,
-              note: `Của bạn: ${result.qualified}.`,
+              note: `Ngân sách của bạn dự kiến ${result.qualified} người; số thực tế sau 1 tuần ở phễu trên.`,
             },
             {
               label: "Ưu tiên kênh entry-level",
@@ -311,42 +306,11 @@ export function Sourcing() {
               label: "Chuỗi Boolean cân bằng",
               met: !!boolGood,
               note: boolId === "custom" ? customNote(boolEval!) : boolOpt?.why,
+              fix: boolId === "custom" ? customFix(boolEval!) : BOOL_FIX[boolId ?? ""],
             },
           ]}
           facts={["screeningTime"]}
         >
-          <div className="overflow-x-auto rounded-md border border-soft-line bg-card">
-            <Table className="num">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Kênh</TableHead>
-                  <TableHead className="text-right">Điểm</TableHead>
-                  <TableHead className="text-right">Ứng viên</TableHead>
-                  <TableHead className="text-right">Phù hợp</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {result.rows
-                  .filter((r) => r.points > 0)
-                  .map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell>{r.name}</TableCell>
-                      <TableCell className="text-right">{r.points}</TableCell>
-                      <TableCell className="text-right">{r.candidates}</TableCell>
-                      <TableCell className="text-right">{r.qualified}</TableCell>
-                    </TableRow>
-                  ))}
-                <TableRow className="font-semibold">
-                  <TableCell>Tổng</TableCell>
-                  <TableCell className="text-right">{result.used}</TableCell>
-                  <TableCell className="text-right">{result.candidates}</TableCell>
-                  <TableCell className="text-right">
-                    {result.qualified} ({Math.round(result.ratio * 100)}%)
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
           <p className="font-mono text-[13px]" data-boolean-result>
             {saved.booleanId === "custom" ? saved.booleanText : boolOpt?.query}
           </p>
@@ -364,6 +328,69 @@ export function Sourcing() {
         </FeedbackPanel>
       )}
     </StepShell>
+  )
+}
+
+/** v1.8.3: the one line under "Chuỗi Boolean cân bằng ✗": why it failed and what a balanced string looks like. */
+const BALANCED = '("xuất nhập khẩu" OR "import export") AND IELTS NOT senior'
+const BOOL_FIX: Record<string, string> = {
+  broad: `Quá rộng: một từ là khớp. Dùng AND cho must-have, ví dụ ${BALANCED}.`,
+  narrow: `Quá hẹp: thêm OR cho từ đồng nghĩa, bớt AND, ví dụ ${BALANCED}.`,
+}
+function customFix(e: ReturnType<typeof evaluateBoolean>) {
+  if (e.narrow) return `Quá hẹp: thêm OR cho từ đồng nghĩa, bớt AND, ví dụ ${BALANCED}.`
+  if (e.broad) return `Quá rộng: dùng AND cho must-have, ví dụ ${BALANCED}.`
+  return `Chưa cân bằng: cần AND, OR trong ngoặc và NOT, ví dụ ${BALANCED}.`
+}
+
+/** Icon and the name used in the funnel bridge (LinkedIn is the player's own Boolean search). */
+const BRIDGE_UI: Record<string, { icon: string; name: string }> = {
+  linkedin: { icon: "💼", name: "LinkedIn (chuỗi Boolean của bạn)" },
+  topcv: { icon: "📄", name: "TopCV (job board)" },
+  facebook: { icon: "👥", name: "Nhóm việc làm Facebook" },
+  university: { icon: "🎓", name: "Trường đại học (campus)" },
+  referral: { icon: "🤝", name: "Giới thiệu nội bộ" },
+  direct: { icon: "🌐", name: "Ứng tuyển qua web công ty" },
+}
+
+/**
+ * v1.8.3 funnel bridge: where the Pipeline comes from after 1 simulated week, one bar per source, the total (the same
+ * number as the HUD Pipeline and the report), and what happens next (the top 6 CVs by ATS score).
+ */
+export function FunnelBridge({ src }: { src: NonNullable<Session["sourcing"]> }) {
+  const f = sourcingFunnel(src)
+  const rows = f.rows.filter((r) => r.id === "linkedin" || r.points > 0 || r.value > 0)
+  const top = Math.max(1, ...rows.map((r) => r.value))
+  const sub = (r: FunnelRow) =>
+    r.id !== "linkedin" ? null : r.points === 0 ? `Chuỗi khớp ${r.matches} hồ sơ, nhưng bạn không chia điểm cho LinkedIn.` : r.matches! > r.capacity! ? `Chuỗi khớp ${r.matches} hồ sơ; ${r.points} điểm chỉ đủ liên hệ ${r.capacity}.` : null
+  return (
+    <div className="space-y-2" data-funnel-bridge data-total={f.total} data-boolean-matches={f.matches}>
+      <ul className="space-y-1.5" aria-label="Ứng viên theo kênh">
+        {rows.map((r) => {
+          const ui = BRIDGE_UI[r.id] ?? { icon: "•", name: r.name }
+          const note = sub(r)
+          return (
+            <li key={r.id} className="grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_2.25rem] items-center gap-x-2 max-sm:grid-cols-[minmax(0,1fr)_2.25rem]" data-funnel-row={r.id} data-value={r.value}>
+              <span className="min-w-0 text-[14px] font-semibold leading-tight">
+                <span aria-hidden>{ui.icon}</span> {ui.name}
+              </span>
+              <span className="match max-sm:col-span-2 max-sm:row-start-2" aria-hidden>
+                <span className={cn(r.id === "linkedin" ? "!bg-tangerine" : "!bg-mint")} style={{ width: `${Math.max(r.value ? 4 : 0, (r.value / top) * 100)}%` }} />
+              </span>
+              <span className="num text-right text-base font-extrabold max-sm:col-start-2 max-sm:row-start-1">{r.value}</span>
+              {note && <span className="col-span-3 text-[13px] text-ink-2 max-sm:col-span-2">{note}</span>}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="flex flex-wrap items-baseline gap-x-2 border-t border-soft-line pt-2">
+        <span className="big-num big-num--money num text-[2rem]" data-funnel-total={f.total}>
+          {f.total}
+        </span>
+        <span className="font-semibold">ứng viên phù hợp sau 1 tuần</span>
+      </p>
+      <p className="text-sm">ATS đã xếp hạng. Trước 14:00 bạn chỉ kịp đọc kỹ {Math.min(f.read, f.total)} CV điểm cao nhất.</p>
+    </div>
   )
 }
 

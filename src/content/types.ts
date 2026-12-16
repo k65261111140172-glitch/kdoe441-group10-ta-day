@@ -45,6 +45,8 @@ export interface Criterion {
   label: string
   met: boolean
   note?: string
+  /** v1.8.3: one line shown right under the label when the criterion is not met (why, and what good looks like) */
+  fix?: string
 }
 
 /** Text blocks that label the 6 course components on every step. */

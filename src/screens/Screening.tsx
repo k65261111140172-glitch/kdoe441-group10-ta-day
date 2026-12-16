@@ -212,7 +212,13 @@ export function Screening() {
         <ScreeningFeedback cvs={cvs} dec={decisions} names={names} open={setActive} />
       ) : (
         <div className="contents" data-decision="screening">
-          <Situation>ATS đã chấm 6 CV theo từ khóa. Hiring Manager cần shortlist trước 14:00, CV bị loại phải có lý do.</Situation>
+          {/* v1.8.3: the same Pipeline as the HUD and the sourcing bridge; the board shows the top of the ATS ranking */}
+          <Situation>
+            <span data-cv-shown={cvs.length} data-cv-of={outcome?.kpi.pipeline}>
+              Đọc kỹ {cvs.length} trong {outcome?.kpi.pipeline ?? cvs.length} CV, theo điểm ATS.
+            </span>{" "}
+            Hiring Manager cần shortlist trước 14:00, CV bị loại phải có lý do.
+          </Situation>
           <Kanban
             board={board}
             setBoard={setBoard}

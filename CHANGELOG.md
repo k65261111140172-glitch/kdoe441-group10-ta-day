@@ -1,5 +1,42 @@
 # Change log
 
+## v1.8.3: điểm giải thích ở cuối ngày, thẻ chỉ đúng chỗ, phễu cộng khớp, báo cáo gọn, 2026-12-16
+
+### 1. Giải thích cách tính điểm ngay từ đầu làm rối
+- **Vấn đề:** Màn chào có thẻ "Cách tính điểm", và khi vào Intake các thẻ thước đo (điểm, KPI) tự mở liên tiếp. Người chơi chưa làm gì đã phải đọc luật.
+- **Thay đổi:** Bỏ thẻ "Cách tính điểm" ở màn chào. Không thẻ thước đo nào tự mở lúc đầu. Thay bằng một gợi ý nhỏ cạnh thanh điểm: "⭐ Điểm của bạn hiện ở đây", tự tắt sau quyết định có điểm đầu tiên. Thước đo vẫn mở thẻ khi rê chuột, chạm hoặc Tab. Dòng điểm nổi giữ như v1.8.2. Giải thích đầy đủ chuyển vào tab "Cách tính điểm" của báo cáo cuối ngày. Thẻ tự mở chỉ còn cho ATS, đồng hồ cuộc gọi và đồng hồ sự cố, đúng lúc chúng xuất hiện.
+- **Lý do:** Học luật sau khi đã chơi dễ hơn: người chơi thấy điểm thay đổi theo quyết định của mình, rồi cuối ngày mới đọc vì sao.
+
+### 2. Thẻ giải thích không chỉ vào thứ nó giải thích
+- **Vấn đề:** Mỗi loại thẻ (thuật ngữ, thước đo, tooltip, cài đặt âm thanh) tự đặt vị trí riêng. Có thẻ nằm giữa khung LÀM TIẾP, xa thuật ngữ; mũi tên không chỉ vào đâu; ở 390 px có thẻ tràn ra ngoài màn.
+- **Thay đổi:** Một component chung `AnchoredCard` (Radix Popover). Đầu mũi tên nằm dưới tâm ngang của thứ được giải thích (lệch tối đa 8 px). Thẻ tự lật và trượt để luôn nằm trong màn hình ở 1366×768 và 390 px, tính lại khi cuộn và đổi cỡ. Thứ được giải thích có viền cam 2 px khi thẻ mở. Mỗi lúc chỉ một thẻ mở; thẻ tự mở xếp hàng, mỗi thẻ gắn vào đúng thuật ngữ của nó. Thẻ không che nút chính của khung LÀM TIẾP; nếu sẽ che thì chuyển sang phía bên kia.
+  Các thẻ đã chuyển sang `AnchoredCard`:
+  - thẻ thuật ngữ khi rê hoặc chạm (`Term`);
+  - thẻ thuật ngữ tự mở lần đầu ("Đã hiểu ✓");
+  - thẻ giới thiệu thước đo tự mở: ATS, cuộc gọi, đồng hồ sự cố (cả trong hộp thoại sự cố);
+  - thẻ thước đo: ⭐ Điểm năng lực (thanh trên cùng và bản thu gọn), Pipeline, Shortlist, CX, Lead time, chip Điểm bước này, thanh ATS, 3 thanh cuộc gọi, đồng hồ sự cố;
+  - tooltip tên bước trên thanh tiến độ;
+  - bảng cài đặt âm thanh;
+  - mới: gợi ý "Điểm của bạn hiện ở đây", thẻ từng quyết định và thẻ "Cách mở" huy hiệu trong báo cáo.
+  Không chuyển: các thuộc tính `title` của trình duyệt chỉ lặp lại chữ đã hiện, và các mục "ℹ Chi tiết" (mở ngay trong trang, không phải thẻ nổi).
+- **Lý do:** Thẻ phải chỉ rõ nó nói về chữ nào, và không bao giờ che nút người chơi cần bấm.
+
+### 3. Phễu tuyển dụng không cộng khớp
+- **Vấn đề:** Cùng một ngày có 3 con số khác nhau. Thanh Pipeline cộng tất cả ứng viên các kênh, thẻ kết quả Sourcing cộng ứng viên đạt, màn Lọc CV luôn có 6 CV mà không nói lấy từ bao nhiêu. Chuỗi Boolean khớp bao nhiêu hồ sơ cũng không ảnh hưởng gì đến phễu. Ví dụ kế hoạch LinkedIn 2, TopCV 1, Trường 4, Referral 3: thanh ghi 38, thẻ ghi 15, chuỗi khớp 7 nhưng không hiện ở đâu.
+- **Thay đổi:** Số hồ sơ chuỗi Boolean khớp nay **là** hàng LinkedIn của phễu: LinkedIn = min(số hồ sơ khớp, số người ngân sách LinkedIn cho phép liên hệ). Kênh khác giữ số ứng viên đạt như trước. Tổng là "N ứng viên phù hợp sau 1 tuần", và đúng số đó hiện ở thanh Pipeline, thẻ kết quả, màn Lọc CV ("Đọc kỹ 6 trong N CV, theo điểm ATS") và tab Phễu của báo cáo. Thẻ kết quả thành "cầu phễu": mỗi kênh một hàng (biểu tượng, tên, số, thanh ngang), hàng LinkedIn ghi "chuỗi Boolean của bạn", rồi tổng và dòng "ATS đã xếp hạng. Trước 14:00 bạn chỉ kịp đọc kỹ 6 CV điểm cao nhất." Nếu chuỗi khớp nhiều hơn số liên hệ được, hàng LinkedIn ghi rõ vì sao bị giới hạn. Tiêu chí "Chuỗi Boolean cân bằng ✗" nói lý do trong một dòng và đưa ví dụ chuỗi cân bằng. Ví dụ trên nay: LinkedIn 7, TopCV 3, Trường 6, Referral 3, tổng 19 ở mọi chỗ. Công thức cũ và mới: [docs/SCORING.md](docs/SCORING.md), mục "Phễu tuyển dụng".
+- **Lý do:** Một phễu tuyển dụng phải cộng được từ trên xuống, và người chơi nên thấy chuỗi Boolean của mình thật sự mang về bao nhiêu ứng viên.
+
+Không đổi điểm: điểm Sourcing vẫn chấm theo kế hoạch ngân sách và luật Boolean như v1.8.2, nên hai tiêu chí về số lượng nay ghi là "Kế hoạch đủ 12 người phù hợp" và "Theo ngân sách của bạn". Rủi ro nghỉ sớm và hạng không đổi.
+
+### 4. Báo cáo cuối ngày quá dài
+- **Vấn đề:** Báo cáo là một trang dài: hạng, nhận xét, KPI, phễu, 11 thanh năng lực, huy hiệu, ngộ nhận, điểm từng bước, lịch sử điểm. Nhiều thông tin lặp lại ở 2 đến 3 chỗ; người chơi phải cuộn nhiều màn mới tới nút "Suy ngẫm".
+- **Thay đổi:** Phần đầu vừa một màn 1366×768: dấu hạng, một dòng kết quả ("Tuyển được 3/4 vị trí trong 16 ngày") và 4 vòng KPI có vạch mục tiêu (Fulfillment, Time-to-fill, CX, Rủi ro nghỉ thử việc), mỗi vòng ✓ Đạt hoặc ⚠ Chưa đạt. Dưới đó là dòng lưu ý nhỏ (chỉ một lần) và 6 tab, mỗi tab tối đa khoảng 40 chữ: Quyết định (7 chấm, bấm để so với TA có kinh nghiệm), Phễu (biểu đồ, % giữa các bậc), Năng lực (cao nhất màu xanh, 2 thấp nhất màu vàng, xem cả 11 khi bấm), Huy hiệu (🔒 kèm cách mở), Tưởng rằng và thực tế (thẻ lật), Cách tính điểm (điểm từng bước trên tối đa, mốc S/A/B, 2 quyết định mất nhiều điểm nhất). Mỗi thông tin chỉ xuất hiện một lần. Khối nổi bật duy nhất là nút sang bước Suy ngẫm.
+- **Lý do:** Người chơi nắm kết quả trong vài giây, rồi tự chọn phần muốn xem kỹ.
+
+  Trước và sau (cùng một lượt chơi điểm thấp): [1366 trước](docs/screens/v1.8.3-report-before-1366.png), [1366 sau](docs/screens/v1.8.3-report-after-1366.png), [390 trước](docs/screens/v1.8.3-report-before-390.png), [390 sau](docs/screens/v1.8.3-report-after-390.png).
+
+Không đổi: luật chấm điểm, mã lựa chọn, câu hỏi trước và sau, dữ liệu gửi về Sheet (chỉ `appVersion` thành 1.8.3; Pipeline không nằm trong dữ liệu gửi). Kiểm tra tự động mới (tests/playthrough.mjs): với mọi thẻ nổi, đầu mũi tên nằm trong khung thứ được giải thích và cách tâm tối đa 8 px, thẻ nằm trọn trong màn hình và không che nút chính, ở 1366×768 và 390 px; màn đầu không có thẻ thước đo tự mở; tổng cầu phễu = Pipeline trên thanh = tab Phễu, hàng LinkedIn = số hồ sơ khớp (hoặc có dòng lý do giới hạn), màn Lọc CV ghi đúng "6 trong N"; mỗi tab báo cáo dưới 42 chữ và phần đầu báo cáo không cần cuộn ở 1366×768.
+
 ## v1.8.2: lựa chọn có ngữ cảnh, cách tính điểm rõ ràng, 2026-12-16
 
 ### 1. Lựa chọn quá ngắn, không đủ ngữ cảnh

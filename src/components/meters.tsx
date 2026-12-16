@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react"
-import { Popover as PopoverPrimitive } from "radix-ui"
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { X } from "lucide-react"
+import { AnchoredCard, useHoverCard } from "@/components/anchored"
 import { METERS } from "@/content/scoring"
 import type { LedgerEntry } from "@/game/engine"
 import { useGame } from "@/game/store"
@@ -10,11 +11,12 @@ import { cn } from "@/lib/utils"
 import { pts, SCORE_STEPS, stepBreakdown, XP_PER_POINT } from "@/lib/xp"
 
 /*
- * v1.8.2 meters you can read.
- * - <MeterInfo> wraps any bar or score: tap, hover or keyboard focus opens its card (same look as a term card):
- *   what it measures, what raises and lowers it (real point values), and what counts as "Đạt".
- * - The first time a meter is on screen, its intro card opens once inside the "LÀM TIẾP" block, like a new
- *   glossary term, with "Đã hiểu ✓". It never covers the block or the main button.
+ * Meters you can read.
+ * - <MeterInfo> wraps any bar or score: tap, hover or keyboard focus opens its card, anchored to the meter (v1.8.3
+ *   <AnchoredCard>): what it measures, what raises and lowers it (real point values), and what counts as "Đạt".
+ * - v1.8.3: nothing opens by itself at the start of the day. The first screen only shows a small hint at the HUD bar
+ *   ("Điểm của bạn hiện ở đây") that closes after the first scored decision. Meters met later in the day (the ATS bar,
+ *   the 3 call bars, the crisis countdown) get a one-time intro card anchored to the meter itself.
  * - <ScoreDeltaStrip> shows every score change and why ("+50 Điểm năng lực: ..."), for about 3 s, as a row
  *   under the HUD that pushes the page down (so it covers nothing). All changes stay in "Lịch sử điểm".
  */
@@ -49,24 +51,17 @@ function markPresent(id: string, d: 1 | -1) {
 const historyOpen = store(false)
 export const openScoreHistory = () => historyOpen.set(true)
 
-// ---------- intro cards ----------
+/** The visible copy of a meter (the HUD has one per layout), inside the open modal when there is one. */
+function meterEl(ids: string[], dialog: boolean) {
+  const root: ParentNode = (dialog && document.querySelector("[role=dialog][data-state=open]:not([data-anchored-card])")) || document
+  for (const id of ids) for (const el of root.querySelectorAll<HTMLElement>(`[data-meter="${id}"]`)) if (el.getClientRects().length) return el
+  return null
+}
+
+// ---------- intro cards (meters met later in the day) ----------
 
 /** One intro per group of meters that appear together. */
 const INTROS: { key: string; meters: string[]; title: string; icon: string; lines: string[]; dialog?: true }[] = [
-  {
-    key: "score",
-    meters: ["score"],
-    title: METERS.score.name,
-    icon: "⭐",
-    lines: [METERS.score.what, "Mỗi lần điểm đổi, lý do hiện ngay dưới thanh trên cùng.", METERS.score.pass],
-  },
-  {
-    key: "kpi",
-    meters: ["pipeline", "shortlisted", "cx", "leadTime"],
-    title: "Chỉ số trực tiếp",
-    icon: "📈",
-    lines: ["Pipeline: số ứng viên dự kiến.", "Shortlist: số CV bạn chọn.", "CX: trải nghiệm ứng viên, 1 đến 5.", "Lead time: số ngày để tuyển xong, mục tiêu 15 đến 20."],
-  },
   {
     key: "call",
     meters: ["callCx", "callInfo", "callTime"],
@@ -79,7 +74,7 @@ const INTROS: { key: string; meters: string[]; title: string; icon: string; line
   { key: "ats", meters: ["ats"], title: METERS.ats.name, icon: METERS.ats.icon, lines: [METERS.ats.what, METERS.ats.pass] },
 ]
 
-/** The intro card waiting to open in the "LÀM TIẾP" block (or, scope "dialog", inside a modal), if any. */
+/** The intro card waiting to open (scope "dialog": inside a modal), if any. */
 export function usePendingMeterIntro(scope: "page" | "dialog" = "page") {
   const { session, update, review } = useGame()
   const { autoTerms } = useSettings()
@@ -92,10 +87,27 @@ export function usePendingMeterIntro(scope: "page" | "dialog" = "page") {
   return { intro, done }
 }
 
-/** The intro card itself (rendered by the term-card slot inside the "LÀM TIẾP" block). */
+/** The intro card itself, anchored to the meter it introduces. Closing it any way counts as seen. */
 export function MeterIntroCard({ intro, onDone }: { intro: NonNullable<ReturnType<typeof usePendingMeterIntro>["intro"]>; onDone: () => void }) {
+  const anchor = useRef<HTMLElement | null>(null)
+  const [ok, setOk] = useState(false)
+  const on = useSyncExternalStore(present.sub, present.get)
+  useLayoutEffect(() => {
+    anchor.current = meterEl(intro.meters, !!intro.dialog)
+    setOk(!!anchor.current)
+  }, [intro, on])
+  if (!ok) return null
   return (
-    <div className="term-card sys-enter" role="note" data-term-card={`meter-${intro.key}`} data-meter-intro={intro.key} key={intro.key}>
+    <AnchoredCard
+      id={`meter-intro:${intro.key}`}
+      kind="auto"
+      open
+      onOpenChange={(o) => !o && onDone()}
+      anchorRef={anchor}
+      side={intro.key === "call" ? "top" : "bottom"}
+      contentProps={{ role: "note", "data-term-card": `meter-${intro.key}`, "data-meter-intro": intro.key } as never}
+      key={intro.key}
+    >
       <div className="term-card__head">
         <span className="term-card__new">MỚI</span>
         <span aria-hidden>{intro.icon}</span> {intro.title}
@@ -105,11 +117,10 @@ export function MeterIntroCard({ intro, onDone }: { intro: NonNullable<ReturnTyp
           <li key={l}>{l}</li>
         ))}
       </ul>
-      <div className="term-card__ex">Bấm hoặc rê chuột vào thanh để xem cách tính.</div>
       <button type="button" className="term-card__ok" onClick={onDone} data-meter-ok>
         Đã hiểu ✓
       </button>
-    </div>
+    </AnchoredCard>
   )
 }
 
@@ -119,9 +130,54 @@ export function MeterIntroSlot() {
   return intro ? <MeterIntroCard intro={intro} onDone={() => done(intro.key)} /> : null
 }
 
-// ---------- the meter card ----------
+// ---------- the one-time hint at the HUD score ----------
 
-const canHover = () => typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches
+/**
+ * v1.8.3: on the first screen of the day, one small hint points at the HUD score bar. It waits while another card is
+ * open, and closes for good after the first scored decision (or with ×).
+ */
+export function ScoreHint() {
+  const { session, update, review } = useGame()
+  const anchor = useRef<HTMLElement | null>(null)
+  const [ok, setOk] = useState(false)
+  const on = useSyncExternalStore(present.sub, present.get)
+  const seen = session?.meters ?? []
+  const scored = !!session?.intake
+  const want = !!session && !review && session.stage === "intake" && !scored && !seen.includes("score-hint")
+  // the first scored decision closes it for good
+  useEffect(() => {
+    if (session && scored && !seen.includes("score-hint")) update({ meters: [...seen, "score-hint"] })
+  }, [scored, session, seen, update])
+  useLayoutEffect(() => {
+    const find = () => {
+      anchor.current = want ? meterEl(["score"], false) : null
+      setOk(!!anchor.current)
+    }
+    find()
+    window.addEventListener("resize", find)
+    return () => window.removeEventListener("resize", find)
+  }, [want, on])
+  if (!want || !ok) return null
+  const close = () => update({ meters: [...seen, "score-hint"] })
+  return (
+    <AnchoredCard
+      id="score-hint"
+      kind="hint"
+      open
+      onOpenChange={(o) => !o && close()}
+      anchorRef={anchor}
+      className="anchored-card--tip flex items-center gap-2"
+      contentProps={{ role: "note", "data-score-hint": "", onInteractOutside: (e) => e.preventDefault() }}
+    >
+      <span>⭐ Điểm của bạn hiện ở đây</span>
+      <button type="button" onClick={close} className="-mr-1 rounded-sm p-0.5 hover:bg-hover" aria-label="Đóng gợi ý" data-score-hint-close>
+        <X className="size-3.5" aria-hidden />
+      </button>
+    </AnchoredCard>
+  )
+}
+
+// ---------- the meter card ----------
 
 function MeterCardBody({ id, value }: { id: string; value?: string }) {
   const m = METERS[id]
@@ -149,18 +205,15 @@ function MeterCardBody({ id, value }: { id: string; value?: string }) {
 }
 
 /**
- * A bar or score with its explanation card. Tap or click pins the card open; hover and keyboard focus open it
- * too (focus stays on the meter); Esc, a tap outside or leaving closes it. The card never takes focus unless
- * the player pressed Enter on the meter (then Tab reaches "Lịch sử điểm").
+ * A bar or score with its explanation card, anchored to the bar. Tap or click pins the card open; hover and keyboard
+ * focus open it too (focus stays on the meter); Esc, a tap outside or leaving closes it. The card never takes focus
+ * unless the player pressed Enter on the meter (then Tab reaches "Lịch sử điểm").
  */
 export function MeterInfo({ id, label, value, children, className, side = "bottom" }: { id: string; label: string; value?: string; children: ReactNode; className?: string; side?: "bottom" | "top" }) {
-  const [open, setOpen] = useState(false)
-  const pinned = useRef(false)
-  // Esc hands focus back to the meter; that focus must not open the card again
-  const quiet = useRef(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const c = useHoverCard({ delayIn: 150 })
   const btn = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLDivElement>(null)
+  const uid = useMemo(() => Math.random().toString(36).slice(2), [])
 
   // register while visible, for the one-time intro
   useEffect(() => {
@@ -182,95 +235,65 @@ export function MeterInfo({ id, label, value, children, className, side = "botto
       if (on) markPresent(id, -1)
     }
   }, [id])
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const close = () => {
-    pinned.current = false
-    setOpen(false)
-  }
-  const hoverIn = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || !canHover()) return
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setOpen(true), 150)
-  }
-  const hoverOut = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || pinned.current) return
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setOpen(false), 220)
-  }
 
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
-      <PopoverPrimitive.Anchor asChild>
-        <button
-          ref={btn}
-          type="button"
-          className={cn("meter-btn", className)}
-          data-meter={id}
-          aria-label={`${label}. Bấm để xem cách tính`}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onPointerEnter={hoverIn}
-          onPointerLeave={hoverOut}
-          onFocus={(e) => {
-            if (quiet.current) quiet.current = false
-            else if (e.currentTarget.matches(":focus-visible")) setOpen(true)
-          }}
-          onBlur={(e) => {
-            if (!pinned.current && !card.current?.contains(e.relatedTarget as Node)) setOpen(false)
-          }}
-          onClick={(e) => {
-            clearTimeout(timer.current)
-            if (pinned.current && open) return close()
-            pinned.current = true
-            setOpen(true)
-            // keyboard: move into the card so Tab reaches its button
-            if (e.detail === 0) setTimeout(() => card.current?.focus(), 30)
-          }}
-        >
-          {children}
-        </button>
-      </PopoverPrimitive.Anchor>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          ref={card}
-          tabIndex={-1}
-          side={side}
-          align="start"
-          sideOffset={6}
-          collisionPadding={12}
-          className="term-pop z-50 grid gap-1 outline-none"
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          onCloseAutoFocus={(e) => e.preventDefault()}
-          onEscapeKeyDown={() =>
+    <>
+      <button
+        ref={btn}
+        type="button"
+        className={cn("meter-btn", className)}
+        data-meter={id}
+        aria-label={`${label}. Bấm để xem cách tính`}
+        aria-haspopup="dialog"
+        aria-expanded={c.open}
+        {...c.target}
+        onBlur={(e) => {
+          if (!c.pinned.current && !card.current?.contains(e.relatedTarget as Node)) c.setOpen(false)
+        }}
+        onClick={(e) => {
+          c.target.onClick()
+          // keyboard: move into the card so Tab reaches its button
+          if (e.detail === 0) setTimeout(() => card.current?.focus(), 30)
+        }}
+      >
+        {children}
+      </button>
+      <AnchoredCard
+        id={`meter:${id}:${uid}`}
+        open={c.open}
+        onOpenChange={c.setOpen}
+        anchorRef={btn}
+        side={side}
+        contentRef={card}
+        contentProps={{
+          ...c.card,
+          tabIndex: -1,
+          "data-meter-card": id,
+          "aria-label": METERS[id]?.name,
+          onEscapeKeyDown: () =>
             setTimeout(() => {
               if (document.activeElement === btn.current) return
-              quiet.current = true
+              c.quiet.current = true
               btn.current?.focus({ preventScroll: true })
-            }, 0)
-          }
-          onPointerEnter={() => clearTimeout(timer.current)}
-          onPointerLeave={hoverOut}
-          data-meter-card={id}
-          aria-label={METERS[id]?.name}
-        >
-          <MeterCardBody id={id} value={value} />
-          {(id === "score" || id === "step") && (
-            <button
-              type="button"
-              className="term-card__ok justify-self-start"
-              onClick={() => {
-                close()
-                openScoreHistory()
-              }}
-              data-history-open
-            >
-              📜 Lịch sử điểm
-            </button>
-          )}
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+            }, 0),
+        }}
+      >
+        <MeterCardBody id={id} value={value} />
+        {(id === "score" || id === "step") && (
+          <button
+            type="button"
+            className="term-card__ok justify-self-start"
+            onClick={() => {
+              c.close()
+              openScoreHistory()
+            }}
+            data-history-open
+          >
+            📜 Lịch sử điểm
+          </button>
+        )}
+      </AnchoredCard>
+    </>
   )
 }
 

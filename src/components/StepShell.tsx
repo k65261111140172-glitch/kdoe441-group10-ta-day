@@ -42,6 +42,7 @@ export function StepShell({
   focusTitle,
   onOpenPart,
   scored,
+  lead,
 }: {
   stage: StageKey
   children: ReactNode
@@ -74,6 +75,8 @@ export function StepShell({
   onOpenPart?: (index: number) => void
   /** the step's result is on screen (steps without `parts`): the chip shows "Đạt x/max" */
   scored?: boolean
+  /** v1.8.3: quiet content above the focus block (the end-of-day report), so the focus block holds only what is next */
+  lead?: ReactNode
 }) {
   const meta = STEPS[stage]
   const { session, review } = useGame()
@@ -133,6 +136,7 @@ export function StepShell({
         ) : (
           <div className={cn("mt-5 grid grid-cols-[minmax(0,1fr)] gap-6", aside && "lg:grid-cols-[minmax(0,1fr)_var(--aside)]")} style={{ ["--aside" as string]: `${asideWidth}px` }}>
             <div className="min-w-0 space-y-4">
+              {lead}
               {parts?.slice(0, allDone ? parts.length : part).map((p, i) => (
                 <PartLine key={p} n={i + 1} title={p} state="done" onOpen={onOpenPart && !allDone && !review ? () => onOpenPart(i) : undefined} />
               ))}
@@ -422,6 +426,11 @@ export function FeedbackPanel({
             <QualityIcon q={c.met} className="mt-0.5 size-4.5" />
             <span>
               {c.label} <span className="sr-only">{c.met ? "đạt" : "chưa đạt"}</span>
+              {!c.met && c.fix && (
+                <span className="mt-0.5 block text-[13px] text-ink-2" data-criterion-fix>
+                  {c.fix}
+                </span>
+              )}
             </span>
           </li>
         ))}

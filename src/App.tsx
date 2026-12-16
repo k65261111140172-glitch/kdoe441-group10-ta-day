@@ -5,7 +5,6 @@ import { GlossaryProvider } from "@/components/glossary"
 import { InboxProvider, Interruptions } from "@/components/inbox"
 import { Toaster } from "@/components/ui/sonner"
 import { ScoreHistorySheet } from "@/components/meters"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { TopBar } from "@/components/TopBar"
 import type { StageKey } from "@/content/steps"
 import { GameProvider, ReviewScope, useGame } from "@/game/store"
@@ -185,15 +184,13 @@ export default function App() {
   return (
     <GameProvider>
       <MotionConfig reducedMotion={reduceMotion ? "always" : "user"} transition={{ duration: 0.2, ease: "easeOut" }}>
-        <TooltipProvider delayDuration={150}>
-          <GlossaryProvider>
-            <InboxProvider>
-              <Router />
-              <Toaster position="top-right" offset={72} visibleToasts={1} />
-              <ScoreHistorySheet />
-            </InboxProvider>
-          </GlossaryProvider>
-        </TooltipProvider>
+        <GlossaryProvider>
+          <InboxProvider>
+            <Router />
+            <Toaster position="top-right" offset={72} visibleToasts={1} />
+            <ScoreHistorySheet />
+          </InboxProvider>
+        </GlossaryProvider>
       </MotionConfig>
     </GameProvider>
   )

@@ -628,6 +628,53 @@ body {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* ---------- v1.8.3 anchored cards: every popup points at what it explains ---------- */
+.anchored-card {
+  position: relative; /* the arrow is placed against the padding box, so its base covers the border */
+  display: grid;
+  gap: 0.25rem;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 1.5rem));
+  background: var(--accent-50);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem 0.7rem;
+  box-shadow: var(--shadow-sticker-sm);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--ink);
+  outline: none;
+}
+.anchored-card--tip {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.anchored-card--panel {
+  background: var(--bg-surface);
+}
+.anchored-card__arrow {
+  display: block;
+  overflow: visible;
+}
+.anchored-card__arrow-fill {
+  fill: var(--accent-50);
+}
+.anchored-card--panel .anchored-card__arrow-fill {
+  fill: var(--bg-surface);
+}
+.anchored-card__arrow-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+/* the target of the open card */
+[data-card-target] {
+  outline: 2px solid var(--tangerine) !important;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
 .xpbar__tick {
   position: absolute;
   top: -2px;
@@ -643,4 +690,49 @@ body {
   border-left: 3px solid var(--tangerine);
   font-size: 0.95rem;
   line-height: 1.45;
+}
+
+/* ---------- v1.8.3 report: myth flip cards ---------- */
+.flip-card {
+  perspective: 900px;
+}
+.flip-card__inner {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 10.5rem;
+  text-align: left;
+  transform-style: preserve-3d;
+  transition: transform 0.45s ease;
+  border-radius: 14px;
+}
+.flip-card[data-flipped] .flip-card__inner {
+  transform: rotateY(180deg);
+}
+.flip-card__face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: visibility 0s linear 0.22s;
+}
+.flip-card__front {
+  background: var(--accent-50);
+  box-shadow: var(--shadow-sticker-sm);
+}
+.flip-card__back {
+  background: var(--bg-surface);
+  transform: rotateY(180deg);
+  visibility: hidden;
+}
+.flip-card[data-flipped] .flip-card__front {
+  visibility: hidden;
+}
+.flip-card[data-flipped] .flip-card__back {
+  visibility: visible;
 }

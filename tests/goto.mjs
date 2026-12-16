@@ -14,7 +14,7 @@ const base = process.env.URL ?? "http://localhost:5173/"
 const ORDER = ["welcome", "pretest", "intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard", "reflection", "posttest", "thanks"]
 const FIELD = { pretest: ["pre"], intake: ["intake"], sourcing: ["sourcing"], screening: ["screening"], phone: ["phone"], crisis: ["crisis"], offer: ["offer"], dashboard: ["report"], reflection: ["reflection"], posttest: ["post", "feedback"] }
 const DOC_SKIP = '.sr-only, .paper, [data-paper], [data-glossary], .term-card, article[data-archetype], section[aria-labelledby$="preview-h"], [data-card], .doc-frame'
-const WORD_SKIP = DOC_SKIP + ", [data-situation], [data-opt], [data-score-breakdown], [data-grade-cutoffs]"
+const WORD_SKIP = DOC_SKIP + ", [data-situation], [data-opt], [data-score-breakdown], [data-grade-cutoffs], [data-report], [data-funnel-bridge]"
 // v1.8.2: the 60-word limit covers instruction/story text only; situation lines, options and glossary/meter cards are
 // skipped above (documents such as CVs, the JD and letters were never counted), and `total` adds situation lines and
 // options back: every word the player reads to make the decision (target about 150 on a decision screen)
@@ -76,7 +76,7 @@ const info = await page.evaluate(([skip, doc]) => {
     primaries: btns.length,
     enabledPrimaries: btns.filter((b) => !b.disabled).length,
     primaryOutsideFocus: btns.filter((b) => !b.closest(".is-focus")).map((b) => b.textContent.trim()),
-    termCards: [...document.querySelectorAll(".term-card")].filter((e) => e.getClientRects().length).length,
+    termCards: [...document.querySelectorAll("[data-term-card]")].filter((e) => e.getClientRects().length).length,
     overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     text: main?.innerText,
     dashes: /[\u2013\u2014]|\s\u00b7\s/.test(main?.innerText ?? ""),

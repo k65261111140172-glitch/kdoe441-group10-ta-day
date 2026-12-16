@@ -1,10 +1,7 @@
-import NumberFlow from "@number-flow/react"
-import { ChevronDown, Send } from "lucide-react"
-import { useEffect, useRef, useState, type ReactNode } from "react"
-import { FactChip, HypoBadge, OptionCard, Situation } from "@/components/bits"
-import { openScoreHistory } from "@/components/meters"
-import { METERS } from "@/content/scoring"
-import { Term, useTermProgress } from "@/components/glossary"
+import { Send } from "lucide-react"
+import { useState } from "react"
+import { HypoBadge, OptionCard, Situation } from "@/components/bits"
+import { useTermProgress } from "@/components/glossary"
 import { NextButton, StepShell } from "@/components/StepShell"
 import { Mascot } from "@/components/SystemToast"
 import { PLAN } from "@/content/company"
@@ -14,15 +11,16 @@ import { REPORT_METRICS, REPORT_PICK } from "@/content/offer"
 import { BOOLEAN_OPTIONS } from "@/content/sourcing"
 import { type StageKey, nextLabel } from "@/content/steps"
 import { EXPERT_NOTE } from "@/content/timeline"
+import type { FactKey } from "@/content/facts"
 import type { CompKey } from "@/content/types"
 import type { CV } from "@/game/cvgen"
-import { evaluateBoolean, judgeCV, riskLabel, sourcingResult, type Outcome } from "@/game/engine"
+import { evaluateBoolean, judgeCV, riskLabel, sourcingFunnel, sourcingResult, type Outcome } from "@/game/engine"
 import type { Session } from "@/game/session"
 import { useGame } from "@/game/store"
 import { reducedMotion } from "@/lib/settings"
 import { playSfx } from "@/lib/sound"
-import { cn } from "@/lib/utils"
-import { costliest, gradeOf, GRADE_CUTOFFS, pts, stepBreakdown, XP_PER_POINT, type Grade } from "@/lib/xp"
+import { gradeOf, type Grade } from "@/lib/xp"
+import { BadgesPanel, CompsPanel, DecisionsPanel, FunnelPanel, MythsPanel, ReportHero, ReportTabs, ScorePanel, type BadgeItem, type CompBar, type DecisionDot, type Gauge } from "./report"
 
 /** Short Vietnamese competency names (the English framework names go in the tooltip). */
 export const COMP_VI: Record<CompKey, string> = {
@@ -49,12 +47,6 @@ type Row = {
   weight: number
 }
 
-const VERDICT: Record<Q, { word: string; icon: string }> = {
-  good: { word: "Tốt", icon: "✓" },
-  ok: { word: "Tạm được", icon: "≈" },
-  bad: { word: "Cần xem lại", icon: "⚠" },
-}
-
 /** Short labels for the metric cards (the full option text stays for screen readers). */
 const METRIC_UI: Record<string, { icon: string; short: string }> = {
   fulfillment: { icon: "🎯", short: "Fulfillment rate" },
@@ -72,8 +64,6 @@ const MASCOT_LINE: Record<Grade, string> = {
   B: "Chúc mừng, khá lắm!",
   C: "Chúc mừng, xong ngày đầu!",
 }
-
-const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
 
 /**
  * One row per decision point: the verdict and one consequence line from the player's own choices.
@@ -109,10 +99,10 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
       text: !r.criteria.mix
         ? `Chỉ dùng ${r.channelsUsed} kênh, phụ thuộc vào một nguồn`
         : !r.criteria.ratio
-          ? `Chỉ ${Math.round(r.ratio * 100)}% ứng viên phù hợp, tốn giờ lọc CV`
+          ? `Kế hoạch chỉ ${Math.round(r.ratio * 100)}% ứng viên phù hợp, tốn giờ lọc CV`
           : !r.criteria.volume
-            ? `Chỉ có ${r.qualified} ứng viên phù hợp, ít lựa chọn`
-            : `${r.qualified} ứng viên phù hợp từ ${r.channelsUsed} kênh`,
+            ? `Kế hoạch chỉ dự kiến ${r.qualified} người phù hợp, ít lựa chọn`
+            : `Pipeline ${sourcingFunnel(s.sourcing).total} người từ ${r.channelsUsed} kênh và chuỗi Boolean`,
       weight: 2,
     })
   }
@@ -184,6 +174,18 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
               ? "Ứng viên còn lại không nhận được thư từ chối"
               : "Ứng viên nhận offer trong band",
       weight: 6,
+    })
+  }
+  if (s.report) {
+    const m = s.report.metrics
+    const both = m.includes("fulfillment") && m.includes("ttf")
+    rows.push({
+      stage: "dashboard",
+      time: "17:45",
+      label: "Báo cáo",
+      q: both ? "good" : m.includes("fulfillment") || m.includes("ttf") ? "ok" : "bad",
+      text: both ? "Báo cáo fulfillment rate và time-to-fill" : `Báo cáo ${m.map((id) => (METRIC_UI[id]?.short ?? id).toLowerCase()).join(" và ")}`,
+      weight: 1,
     })
   }
   return rows
@@ -313,20 +315,6 @@ export function Dashboard() {
   const saved = session?.report?.metrics
   const [metrics, setMetrics] = useState<string[]>(saved ?? [])
   const [revealed, setRevealed] = useState(!!saved)
-  const [opened, setOpened] = useState<Set<StageKey>>(() => new Set())
-  const [allComps, setAllComps] = useState(false)
-  const [more, setMore] = useState(false)
-  const moreRef = useRef<HTMLDivElement>(null)
-  // KPI numbers count up once, the first time the report opens (not in review)
-  const [counted, setCounted] = useState(!!review)
-  useEffect(() => {
-    if (!revealed || counted) return
-    const t = requestAnimationFrame(() => setCounted(true))
-    return () => cancelAnimationFrame(t)
-  }, [revealed, counted])
-  useEffect(() => {
-    if (more) moreRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-  }, [more])
 
   const toggle = (id: string) => {
     if (revealed || review) return
@@ -399,71 +387,24 @@ export function Dashboard() {
   const grade = gradeOf(share)
 
   const rows = decisions(session!, cvs, outcome)
-  // up to 3 misses as cards (most costly first); everything else goes under "Xem thêm", in time order
-  const misses = rows.filter((r) => r.q === "bad").sort((a, b) => b.weight - a.weight)
-  const shown = misses.slice(0, 3)
-  const rest = rows.filter((r) => !shown.includes(r))
-  const flip = (st: StageKey) => {
-    const n = new Set(opened)
-    if (n.has(st)) n.delete(st)
-    else n.add(st)
-    setOpened(n)
-  }
-
-  // 2 to 3 badges: the earned ones first; when fewer than 2 are earned, locked ones fill up to 2
-  const all = achievements(session!, cvs, outcome, rows)
-  const earnedBadges = all.filter((a) => a.met).slice(0, 3)
-  const badges = earnedBadges.length >= 2 ? earnedBadges : [...earnedBadges, ...all.filter((a) => !a.met).slice(0, 2 - earnedBadges.length)]
-
-  const animated = !reducedMotion()
-  const kpis: {
-    id: string
-    label: string
-    name: ReactNode
-    value: ReactNode
-    target: string
-    ok: boolean
-    text?: boolean
-  }[] = [
-    {
-      id: "fulfillment",
-      label: "Fulfillment",
-      name: <Term k="fulfillment">Fulfillment rate</Term>,
-      value: <NumberFlow value={counted ? k.fulfillment : 0} suffix="%" animated={animated} />,
-      target: `Mục tiêu 100%: tuyển đủ ${k.planned} vị trí ${PLAN.month}. Hôm nay ${k.filled}/${k.planned}.`,
-      ok: k.fulfillment >= 100,
-    },
-    {
-      id: "ttf",
-      label: "Time-to-fill",
-      name: "Time-to-fill dự kiến",
-      value: (
-        <>
-          <NumberFlow value={counted ? k.leadTime : 0} animated={animated} />
-          <span className="ml-1 font-body text-base font-semibold">ngày</span>
-        </>
-      ),
-      target: `Mục tiêu tối đa ${PLAN.targetMax} ngày từ lúc đăng tin đến khi ứng viên nhận việc.`,
-      ok: k.leadTime <= PLAN.targetMax,
-    },
-    {
-      id: "cx",
-      label: "CX",
-      name: <Term k="cx">Trải nghiệm ứng viên (CX)</Term>,
-      value: <NumberFlow value={counted ? k.cx : 0} locales="vi-VN" format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} suffix="/5" animated={animated} />,
-      target: "Mục tiêu từ 4,0/5, tính theo cách bạn đối xử với ứng viên cả ngày.",
-      ok: k.cx >= 4,
-    },
-    {
-      id: "risk",
-      label: "Rủi ro",
-      name: "Rủi ro nghỉ thử việc",
-      value: riskLabel(k.risk),
-      text: true,
-      target: "Mục tiêu: thấp. Tăng khi gây áp lực, thử việc dài hoặc tuyển sai must-have.",
-      ok: k.risk < 1,
-    },
+  const dots: DecisionDot[] = rows.map((r) => ({ stage: r.stage, time: r.time, label: r.label, good: r.q === "good", did: r.text, expert: EXPERT_NOTE[r.stage] }))
+  const badges: BadgeItem[] = [
+    ...achievements(session!, cvs, outcome, rows),
+    { id: "dictionary", icon: "📒", name: "Từ điển sống", why: `Nhặt đủ ${terms.total} thẻ thuật ngữ (bạn có ${terms.collected}).`, met: terms.all },
   ]
+  const compBars: CompBar[] = [...comps]
+    .sort((a, b) => b.pct - a.pct)
+    .map((c) => ({ key: c.key, name: COMP_VI[c.key], pct: c.pct, role: c.key === strongest.key ? "top" : weak2.some((w) => w.key === c.key) ? "low" : "mid" }))
+
+  // the hero: one headline and 4 gauges, each with its target marked on the ring
+  const gauges: Gauge[] = [
+    { id: "fulfillment", label: "Fulfillment", value: `${k.fulfillment}%`, at: k.fulfillment / 100, target: 1, targetText: `Mục tiêu 100% (${k.planned}/${k.planned})`, ok: k.fulfillment >= 100 },
+    { id: "ttf", label: "Time-to-fill", value: `${k.leadTime}`, at: k.leadTime / 30, target: PLAN.targetMax / 30, targetText: `Ngày, mục tiêu ≤${PLAN.targetMax}`, ok: k.leadTime <= PLAN.targetMax },
+    { id: "cx", label: "CX", value: k.cx.toFixed(1).replace(".", ","), at: k.cx / 5, target: 4 / 5, targetText: "Trên 5, mục tiêu ≥4,0", ok: k.cx >= 4 },
+    { id: "risk", label: "Rủi ro nghỉ thử việc", value: riskLabel(k.risk), at: Math.min(k.risk, 4) / 4, target: 1 / 4, targetText: "Mục tiêu: thấp", ok: k.risk < 1 },
+  ]
+  const headline = `Tuyển được ${k.filled}/${k.planned} vị trí trong ${k.leadTime} ngày`
+  const myths = MYTHS.map((m) => ({ myth: m.myth, reality: fill(m.reality), fact: m.fact as FactKey }))
 
   return (
     <StepShell
@@ -477,346 +418,29 @@ export function Dashboard() {
           <span data-mascot-line>{MASCOT_LINE[grade]}</span>
         </span>
       }
+      lead={
+        <div>
+          <ReportHero grade={grade} headline={headline} gauges={gauges} animated={!reducedMotion()} />
+          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-2" data-disclaimer>
+            <HypoBadge>Giả định</HypoBadge>
+            Điểm chỉ phản ánh lựa chọn trong trò chơi, không phải đánh giá năng lực thật.
+          </p>
+          <ReportTabs
+            panels={{
+              decisions: <DecisionsPanel dots={dots} />,
+              funnel: <FunnelPanel funnel={outcome.funnel} />,
+              comps: <CompsPanel comps={compBars} />,
+              badges: <BadgesPanel badges={badges} />,
+              myths: <MythsPanel myths={myths} />,
+              score: <ScorePanel outcome={outcome} share={share} grade={grade} />,
+            }}
+          />
+        </div>
+      }
       primary={!review && <NextButton label={nextLabel("dashboard")} onClick={next} />}
     >
-      {/* 1. grade stamp + the 4 KPIs as big numbers */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-4 sm:items-center sm:gap-x-6" data-headline>
-        <div className="flex flex-col items-center gap-1">
-          <div className={cn("stamp max-sm:size-16 max-sm:text-[2.2rem]", animated && "sys-enter")} role="img" aria-label={`Xếp hạng ${grade}`} data-grade={grade}>
-            {grade}
-          </div>
-          <div className="max-w-[7.5rem] text-center text-[12px] leading-tight max-sm:max-w-16" data-grade-cutoffs>
-            <div className="num font-semibold">{Math.round(share * 100)}% điểm</div>
-            <div className="num flex flex-wrap justify-center gap-x-1.5">
-              {GRADE_CUTOFFS.filter((g) => g.min > 0).map((g) => (
-                <span key={g.grade} className={cn(g.grade === grade && "font-extrabold")}>
-                  {g.grade} ≥{Math.round(g.min * 100)}%
-                </span>
-              ))}
-            </div>
-          </div>
-          <HypoBadge className="sm:mt-2">Giả định</HypoBadge>
-        </div>
-        <dl className="grid grid-cols-2 gap-2.5 self-start lg:grid-cols-4">
-          {kpis.map((r) => (
-            <div key={r.id} className={cn("kpi flex flex-col gap-1", !r.ok && "bg-accent-50")} data-kpi={r.ok ? "ok" : "miss"}>
-              <dt className="text-sm font-semibold">{r.label}</dt>
-              <dd className={cn("big-num num max-sm:text-[1.8rem]", r.text && "text-[1.6rem] leading-tight max-sm:text-[1.4rem]")}>{r.value}</dd>
-              <dd>
-                <span className={cn("badge", r.ok ? "badge--ok" : "badge--warn")}>
-                  {r.ok ? "✓ Đạt" : "⚠ Hụt"}
-                  <span className="sr-only"> mục tiêu</span>
-                </span>
-              </dd>
-              <dd className="sr-only">{r.target}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      {/* v1.8.2: points per step out of the step's maximum, and the 2 decisions that cost the most */}
-      <ScoreBreakdown outcome={outcome} />
-
-      {/* 2. at most 3 closed "Cần xem lại" cards, and the badges */}
-      <div className="mt-5 grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <section aria-labelledby="dec-h">
-          <h3 id="dec-h" className="mb-1.5 text-[1rem]">
-            Cần xem lại
-          </h3>
-          {shown.length ? (
-            <ul className="space-y-2">
-              {shown.map((r) => {
-                const open = opened.has(r.stage)
-                const note = EXPERT_NOTE[r.stage]
-                return (
-                  <li key={r.stage} className="rounded-[12px] border-[1.5px] border-soft-line bg-accent-50" data-verdict="bad">
-                    <button
-                      type="button"
-                      onClick={() => flip(r.stage)}
-                      aria-expanded={open}
-                      aria-controls={`exp-${r.stage}`}
-                      className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left font-display font-extrabold hover:bg-hover"
-                      data-timeline={r.stage}
-                    >
-                      <span aria-hidden>⚠</span>
-                      <span className="sr-only">Cần xem lại:</span>
-                      <span className="num text-sm font-semibold">{r.time}</span>
-                      <span className="min-w-0 flex-1">{r.label}</span>
-                      <span className="text-sm text-link" aria-hidden>
-                        ℹ
-                      </span>
-                      <ChevronDown className={cn("size-4 transition-transform duration-150", open && "rotate-180")} aria-hidden />
-                    </button>
-                    {open && (
-                      <div id={`exp-${r.stage}`} className="space-y-1.5 px-3 pb-2.5 text-sm leading-snug">
-                        <p>{r.text}.</p>
-                        {note && (
-                          <p className="border-l-[3px] border-tangerine pl-2.5" data-note>
-                            <b>TA có kinh nghiệm:</b> {note}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="flex items-center gap-1.5 font-semibold">
-              <span className="badge badge--ok">✓ Không có</span>
-            </p>
-          )}
-        </section>
-
-        <section aria-labelledby="achv-h">
-          <h3 id="achv-h" className="sr-only">
-            Huy hiệu
-          </h3>
-          <ul className="flex flex-wrap gap-2" data-badges>
-            {badges.map((b) => (
-              <li key={b.id} className={cn("achv", b.met ? "shadow-sticker-sm border-ink" : "border-dashed")} title={b.why} data-achv={b.id} data-earned={b.met || undefined}>
-                <span aria-hidden>{b.met ? b.icon : "🔒"}</span>
-                {b.name}
-                <span className="sr-only">{b.met ? `, đã đạt: ${b.why}` : ", chưa mở"}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 flex flex-wrap items-center gap-2 font-semibold" data-terms>
-            <span>
-              Thẻ thuật ngữ đã nhặt:{" "}
-              <span className="num">
-                {terms.collected}/{terms.total}
-              </span>
-            </span>
-            {terms.all && (
-              <span className="achv border-ink shadow-sticker-sm" data-achv="dictionary">
-                <span aria-hidden>📒</span> Từ điển sống
-              </span>
-            )}
-          </p>
-        </section>
-      </div>
-
-      {/* 3. competencies and the rest, on demand */}
-      <div ref={moreRef} className="mt-5 scroll-mt-20">
-        <Toggle open={more} onClick={() => setMore(!more)} controls="dash-more" data-more>
-          Xem thêm
-        </Toggle>
-
-        {more && (
-          <div id="dash-more" className="mt-3 space-y-5 pb-4 text-sm">
-            <section className="rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2.5" aria-labelledby="comp-h">
-              <h3 id="comp-h" className="mb-1 text-[1rem]">
-                Năng lực
-              </h3>
-              <p className="mb-2">
-                <b>✓ Mạnh nhất:</b> {lowerFirst(COMP_VI[strongest.key])}. <b>⚠ Cần luyện:</b> {weak2.map((c) => lowerFirst(COMP_VI[c.key])).join(", ")}.
-              </p>
-              <Toggle open={allComps} onClick={() => setAllComps(!allComps)} controls="comp-all" data-all-comps>
-                Tất cả năng lực
-              </Toggle>
-              {allComps && (
-                <ul id="comp-all" className="mt-2 space-y-1.5" data-comps>
-                  {comps.map((c) => {
-                    const top = c.key === strongest.key
-                    const low = weak2.some((w) => w.key === c.key)
-                    return (
-                      <li key={c.key} className="grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_3.5rem] items-center gap-2" title={c.name} data-comp={top ? "top" : low ? "low" : undefined}>
-                        <span className={cn((top || low) && "font-semibold")}>
-                          {COMP_VI[c.key]}
-                          {(top || low) && <span className="sr-only">{top ? ", mạnh nhất" : ", cần luyện"}</span>}
-                        </span>
-                        <span className="match" aria-hidden>
-                          <span className={cn(top ? "bg-mint" : low ? "!bg-tangerine" : "!bg-butter")} style={{ width: `${Math.max(2, c.pct)}%` }} />
-                        </span>
-                        <span className="num text-right font-semibold">
-                          {top ? "✓ " : low ? "⚠ " : ""}
-                          {c.pct}%
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-              <p className="mt-2">Điểm chỉ phản ánh lựa chọn trong trò chơi, không phải đánh giá năng lực thật.</p>
-            </section>
-            <div className="grid gap-5 lg:grid-cols-2">
-              <section aria-labelledby="rest-h">
-                <h3 id="rest-h" className="mb-1.5 text-[1rem]">
-                  Các quyết định khác
-                </h3>
-                {rest.length ? (
-                  <ol id="dec-rest" className="divide-y divide-soft-line rounded-[12px] border-[1.5px] border-soft-line bg-card">
-                    {rest.map((r) => {
-                      const v = VERDICT[r.q]
-                      return (
-                        <li key={r.stage} className="flex flex-wrap items-baseline gap-x-3 px-3 py-1.5" data-verdict={r.q}>
-                          <span className="font-semibold">
-                            <span aria-hidden>{v.icon}</span> {v.word}
-                          </span>
-                          <span className="num font-semibold">{r.time}</span>
-                          <span className="min-w-0 flex-1">
-                            <b>{r.label}:</b> {r.text}
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                ) : (
-                  <p>Không có.</p>
-                )}
-                <h3 className="mb-1.5 mt-4 text-[1rem]">Mục tiêu KPI</h3>
-                <ul className="list-disc space-y-1 pl-5">
-                  {kpis.map((r) => (
-                    <li key={r.id}>
-                      <b>{r.name}:</b> {r.target}
-                    </li>
-                  ))}
-                </ul>
-                <h3 className="mb-1.5 mt-4 text-[1rem]">Huy hiệu</h3>
-                <ul className="space-y-1">
-                  {all.map((b) => (
-                    <li key={b.id}>
-                      <span aria-hidden>{b.met ? b.icon : "🔒"}</span> <b>{b.name}:</b> {b.why} {b.met ? "✓ Đã đạt." : "Chưa mở."}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section aria-labelledby="funnel-h">
-                <h3 id="funnel-h" className="mb-1.5 text-[1rem]">
-                  <Term k="conversion">Conversion</Term> giữa các vòng
-                </h3>
-                <table className="num w-full overflow-hidden rounded-[12px] border-[1.5px] border-soft-line bg-card text-left">
-                  <thead className="border-b border-soft-line bg-peach">
-                    <tr>
-                      <th scope="col" className="px-3 py-1.5 font-semibold">
-                        Vòng
-                      </th>
-                      <th scope="col" className="px-3 py-1.5 text-right font-semibold">
-                        Số người
-                      </th>
-                      <th scope="col" className="px-3 py-1.5 text-right font-semibold">
-                        Đi tiếp
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-soft-line">
-                    {outcome.funnel.map((f, i) => {
-                      const prev = outcome.funnel[i - 1]?.value
-                      return (
-                        <tr key={f.stage}>
-                          <th scope="row" className="px-3 py-1 font-medium">
-                            {f.stage}
-                          </th>
-                          <td className="px-3 py-1 text-right">{f.value}</td>
-                          <td className="px-3 py-1 text-right">{i > 0 && prev ? `${Math.round((f.value / prev) * 100)}%` : ""}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-                <h3 className="mb-1.5 mt-4 text-[1rem]">Tưởng rằng và thực tế</h3>
-                <ul className="divide-y divide-soft-line rounded-[12px] border-[1.5px] border-soft-line bg-card">
-                  {MYTHS.map((m) => (
-                    <li key={m.myth} className="space-y-1.5 p-3">
-                      <p>
-                        <b>Tưởng rằng:</b> {m.myth}
-                      </p>
-                      <p>
-                        <b>Hôm nay:</b> {fill(m.reality)}
-                      </p>
-                      <FactChip k={m.fact} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-          </div>
-        )}
-      </div>
+      {null}
     </StepShell>
-  )
-}
-
-/** Quiet "ℹ label ▾" disclosure button (same look as Chi tiết), keeps the test hooks. */
-function Toggle({
-  open,
-  onClick,
-  controls,
-  children,
-  ...rest
-}: {
-  open: boolean
-  onClick: () => void
-  controls: string
-  children: ReactNode
-} & Record<`data-${string}`, unknown>) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={open}
-      aria-controls={controls}
-      className="inline-flex items-center gap-1 rounded-md text-sm font-semibold text-link hover:underline"
-      {...rest}
-    >
-      <span aria-hidden>ℹ</span> {children}
-      <ChevronDown className={cn("size-3.5 transition-transform duration-150", open && "rotate-180")} aria-hidden />
-    </button>
-  )
-}
-
-/** "Điểm theo bước": 09:00 to 17:45, earned / max per step, then the 2 decisions that lost the most points. */
-function ScoreBreakdown({ outcome }: { outcome: Outcome }) {
-  const steps = stepBreakdown(outcome.groups)
-  const worst = costliest(outcome.groups, 2)
-  const total = outcome.ledger.reduce((a, e) => a + e.points, 0) * XP_PER_POINT
-  const max = steps.reduce((a, st) => a + st.max, 0)
-  return (
-    <section className="mt-5 rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2.5" aria-labelledby="steps-h" data-score-breakdown>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 id="steps-h" className="text-[1rem]">
-          <span aria-hidden>⭐</span> {METERS.score.name} theo bước
-        </h3>
-        <span className="num font-semibold" data-breakdown-total={total}>
-          {pts(total)}/{max}
-        </span>
-        <button type="button" onClick={openScoreHistory} className="ml-auto text-sm font-semibold text-link hover:underline" data-history-open>
-          📜 Lịch sử điểm
-        </button>
-      </div>
-      <ol className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-        {steps.map((st) => {
-          const pct = st.max > 0 ? Math.max(0, Math.min(100, (st.earned / st.max) * 100)) : 0
-          return (
-            <li key={st.step} className="rounded-[10px] border-[1.5px] border-soft-line bg-cream/60 px-2 py-1.5" data-step-points={st.step}>
-              <div className="flex items-baseline justify-between gap-1 text-[12px]">
-                <span className="num font-semibold">{st.time}</span>
-                <span className="num font-extrabold">
-                  {pts(st.earned)}/{st.max}
-                </span>
-              </div>
-              <div className="truncate text-[13px] font-semibold">{st.name}</div>
-              <span className="match mt-1 block" aria-hidden>
-                <span style={{ width: `${pct}%` }} />
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-      {worst.length > 0 && (
-        <div className="mt-2 text-sm" data-costliest>
-          <b>Mất nhiều điểm nhất:</b>{" "}
-          {worst.map((g, i) => (
-            <span key={g.id}>
-              {i > 0 && "; "}
-              {g.label} <span className="num font-semibold text-danger-700">−{g.lost}</span>
-            </span>
-          ))}
-          .
-        </div>
-      )}
-    </section>
   )
 }
 

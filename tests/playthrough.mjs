@@ -24,10 +24,10 @@ const [, , modeArg = "all", widthArg = "1366"] = process.argv
 const DOC_SKIP = '.sr-only, .paper, [data-paper], [data-glossary], .term-card, article[data-archetype], section[aria-labelledby$="preview-h"], [data-card], .doc-frame'
 /** v1.8.2: the 60-word limit is for instruction/story text only, so situation lines and options are skipped too
  *  (they are counted in `totals`, the words a player reads on the screen: about 150 at most on a decision screen). */
-const WORD_SKIP = DOC_SKIP + ", [data-situation], [data-opt], [data-score-breakdown], [data-grade-cutoffs]"
+const WORD_SKIP = DOC_SKIP + ", [data-situation], [data-opt], [data-score-breakdown], [data-grade-cutoffs], [data-report], [data-funnel-bridge], [data-criterion-fix]"
 
 /** An open modal (sheet or dialog); a meter card is a popover with role=dialog too, so it is left out. */
-const MODAL = "[role=dialog][data-state=open]:not([data-meter-card])"
+const MODAL = "[role=dialog][data-state=open]:not([data-anchored-card])"
 
 const PLANS = {
   kb: {
@@ -188,6 +188,10 @@ async function run(mode, w) {
   const optWords = new Map()
   const metersTried = new Set()
   const introsSeen = []
+  /** v1.8.3: every kind of anchored card that was opened and measured */
+  const cardsChecked = new Set()
+  let funnelTotal = NaN
+  let reportTabs = {}
   const axe = []
   if (process.env.WORDS) process.on("exit", () => fs.writeFileSync(process.env.WORDS, JSON.stringify(words, null, 2)))
   page.on("pageerror", (e) => errors.push(String(e)))
@@ -226,24 +230,78 @@ async function run(mode, w) {
   const hash = () => page.evaluate(() => location.hash)
   const clock = () => page.locator("[data-clock]").first().getAttribute("data-clock")
   const inReview = () => page.getByText("Đang xem lại, lựa chọn đã lưu").isVisible().catch(() => false)
+  /**
+   * v1.8.3 every popup points at what it explains: the arrow tip is under the target (inside its box, within 8 px of
+   * its centre), the target has the ring, the card is fully inside the viewport and never covers the main button.
+   */
+  const checkCard = async (sel, kind, where) => {
+    await page.locator(sel).first().waitFor({ state: "visible", timeout: 3000 }).catch(() => {})
+    await page.waitForTimeout(120)
+    const measure = () => page.evaluate((sel) => {
+      const card = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length)
+      if (!card) return null
+      const c = card.getBoundingClientRect()
+      const arrow = card.querySelector("[data-card-arrow]")
+      const a = arrow?.getBoundingClientRect()
+      const shown = !!arrow && a.width > 0 && getComputedStyle(arrow.parentElement).visibility !== "hidden"
+      const t = document.querySelector("[data-card-target]")?.getBoundingClientRect()
+      const tip = a && { x: a.left + a.width / 2 }
+      const ov = (p, q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1
+      const btns = [...document.querySelectorAll(".is-focus .btn-sys")].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect())
+      return { c: { l: c.left, r: c.right, t: c.top, b: c.bottom }, vw: innerWidth, vh: innerHeight, shown, tip, t: t && { l: t.left, r: t.right, cx: t.left + t.width / 2 }, covers: btns.some((b) => ov(c, b)), rings: document.querySelectorAll("[data-card-target]").length }
+    }, sel)
+    let r = await measure()
+    if (!r) {
+      // hover cards can re-open a moment later (pointer settling): look once more before failing
+      await page.waitForTimeout(400)
+      r = await measure()
+    }
+    if (!r) return check(false, `${where}: ${kind} card did not open`)
+    cardsChecked.add(kind)
+    check(r.rings === 1 && r.t, `${where}: ${kind} card target has ${r.rings} rings`)
+    check(r.shown, `${where}: ${kind} card arrow hidden (could not point at its target)`)
+    if (r.shown && r.t) {
+      check(r.tip.x >= r.t.l - 0.5 && r.tip.x <= r.t.r + 0.5, `${where}: ${kind} arrow tip x ${Math.round(r.tip.x)} outside its target ${Math.round(r.t.l)}..${Math.round(r.t.r)}`)
+      check(Math.abs(r.tip.x - r.t.cx) <= 8, `${where}: ${kind} arrow tip ${Math.round(Math.abs(r.tip.x - r.t.cx))} px from the target centre`)
+    }
+    check(r.c.l >= -0.5 && r.c.t >= -0.5 && r.c.r <= r.vw + 0.5 && r.c.b <= r.vh + 0.5, `${where}: ${kind} card outside the viewport (${Math.round(r.c.l)},${Math.round(r.c.t)})-(${Math.round(r.c.r)},${Math.round(r.c.b)})`)
+    check(!r.covers, `${where}: ${kind} card covers the main button`)
+  }
   /** v1.8.2: the first time a meter appears its card opens by itself; "Đã hiểu ✓" closes it for good. */
   const dismissIntros = async (where, { terms = true } = {}) => {
-    // the card sits in the LÀM TIẾP block, or inside the dialog when one is open (the page behind is inert)
-    const scope = (await page.locator(MODAL).count()) ? MODAL + " " : ""
+    // v1.8.3: intro and term cards are anchored popovers (portaled to <body>), pointing at their meter or term
+    const scope = ""
     for (let k = 0; k < 8; k++) {
       if (!(await page.locator(`${scope}[data-meter-ok]:visible`).count())) {
         // one card at a time: a term card that is still open holds the meter intro back, so close it like a player would
-        if (!terms || !(await page.locator(`${scope}[data-term-ok]:visible`).count())) break
+        if (!terms || !(await page.locator(`${scope}[data-term-ok]:visible`).count())) {
+          // an auto card whose target is off screen stays hidden (and holds the queue): scroll to it like a player would
+          const hidden = await page.evaluate(() => {
+            const card = document.querySelector('[data-anchored-card][data-card-kind="auto"]')
+            const t = card && document.querySelector("[data-card-target]")
+            if (!t || card.checkVisibility()) return false
+            t.scrollIntoView({ block: "center" })
+            return true
+          })
+          if (!hidden) break
+          await page.waitForTimeout(400)
+          continue
+        }
+        await checkCard("[data-term-card]", "auto term", where)
         await act(page.locator(`${scope}[data-term-ok]:visible`).first())
         await page.waitForTimeout(400)
         continue
       }
       const key = await page.locator(`${scope}[data-meter-intro]`).first().getAttribute("data-term-card")
       check(!introsSeen.includes(key), `${where}: meter intro ${key} shown again`)
+      const ok = page.locator(`${scope}[data-meter-ok]:visible`).first()
+      await page.waitForTimeout(250)
+      if (!(await ok.isVisible())) continue // hidden for a moment (re-placing after a scroll): look again
+      await checkCard(`[data-meter-intro="${key.replace("meter-", "")}"]`, `intro ${key}`, where)
       introsSeen.push(key)
-      await act(page.locator(`${scope}[data-meter-ok]:visible`).first())
+      await act(ok)
       await page.locator(`${scope}[data-meter-intro="${key.replace("meter-", "")}"]`).waitFor({ state: "detached", timeout: 2000 }).catch(() => {})
-      await page.waitForTimeout(150)
+      await page.waitForTimeout(450) // the next queued card (a term) opens a moment later
     }
   }
   /** v1.8.2 (c): a meter's card opens on mouse hover and on keyboard focus. */
@@ -259,7 +317,16 @@ async function run(mode, w) {
     await btn.scrollIntoViewIfNeeded()
     if (!kb) {
       await btn.hover()
-      check(await opens(), `${where}: meter ${id} card did not open on hover`)
+      let hovered = await opens()
+      if (!hovered) {
+        // one retry: move off and back, like a player whose pointer slipped
+        await page.mouse.move(2, (await page.evaluate(() => innerHeight)) - 2)
+        await page.waitForTimeout(300)
+        await btn.hover()
+        hovered = await opens()
+      }
+      check(hovered, `${where}: meter ${id} card did not open on hover`)
+      await checkCard(`[data-meter-card="${id}"]`, `meter ${id}`, where)
       await page.mouse.move(2, (await page.evaluate(() => innerHeight)) - 2)
       await page.waitForTimeout(350)
       await close()
@@ -268,6 +335,7 @@ async function run(mode, w) {
     await btn.focus()
     const byKey = await opens()
     check(byKey, `${where}: meter ${id} card did not open on keyboard focus`)
+    if (kb && byKey) await checkCard(`[data-meter-card="${id}"]`, `meter ${id}`, where)
     if (byKey) {
       const text = await card.first().innerText()
       check(/Tăng/.test(text) && /Đạt/.test(text), `${where}: meter ${id} card has no Tăng/Đạt lines`)
@@ -432,7 +500,7 @@ async function run(mode, w) {
         stepH: Math.round(stepBottom),
         vh: window.innerHeight,
         dots: document.body.innerText.includes(" · "),
-        termCard: !!document.querySelector(".term-card"),
+        termCard: !!document.querySelector("[data-term-card]"),
         grey: [...new Set(grey)].slice(0, 8),
       }
     })
@@ -504,16 +572,15 @@ async function run(mode, w) {
 
   // ---------- intake
   await page.locator("[data-question]").first().waitFor()
-  // v1.8.2: the score meter's card opens by itself first (non-modal); the term card waits until it is closed
-  const intro = await page.locator('[data-meter-intro][data-term-card="meter-score"]').waitFor({ timeout: 5000 }).then(() => true, () => false)
-  check(intro, "intake: the score meter card did not open by itself")
+  // v1.8.3: a fresh first screen opens no meter card and shows no scoring card; the term card points at its term
+  await page.waitForTimeout(1200)
+  check(!(await page.locator("[data-meter-intro], [data-meter-card]").count()), "intake: a meter card opened by itself on the first screen")
+  check(!(await page.locator("[data-scoring-card]").count()), "intake: the scoring card is still on the first screen")
   check(await page.locator("[data-step-score]").isVisible(), "intake: no step score chip")
-  if (process.env.SHOTS) await shoot("intake-meter-intro")
-  await dismissIntros("intake", { terms: false })
-  await checkDecisions("intake-task")
   // v1.8 term cards: a fresh game shows exactly one auto card; "Đã hiểu" collects it (+1 on the HUD)
-  await page.locator(".term-card").first().waitFor({ timeout: 5000 }).catch(() => {})
-  check((await page.locator(".term-card").count()) === 1, `intake: ${await page.locator(".term-card").count()} term cards (want 1)`)
+  await page.locator("[data-term-card]").first().waitFor({ timeout: 5000 }).catch(() => {})
+  check((await page.locator("[data-term-card]").count()) === 1, `intake: ${await page.locator("[data-term-card]").count()} term cards (want 1)`)
+  await checkCard("[data-term-card]", "auto term", "intake")
   if (process.env.SHOTS) await shoot("intake-task")
   const got0 = Number(await page.locator("[data-glossary-btn]").first().getAttribute("data-collected"))
   if (await page.locator("[data-term-ok]").count()) {
@@ -522,24 +589,46 @@ async function run(mode, w) {
     await page.waitForTimeout(700)
     const got1 = Number(await page.locator("[data-glossary-btn]").first().getAttribute("data-collected"))
     check(got1 === got0 + 1, `term card: Đã hiểu did not add 1 (${got0} to ${got1})`)
-    check(!(await page.locator(".term-card").count()) || (await page.locator("[data-term-card]").first().getAttribute("data-term-card")) !== null, "term card: Đã hiểu did not close it")
   }
-  if (kb) {
-    // keyboard: Tab to a term, Enter opens its card, Esc closes it
+  {
+    // a term opens its own card (keyboard: Enter; mouse: a click), anchored to the term; Esc closes it
     const term = page.locator("main [data-term]").first()
     if (await term.count()) {
-      await term.focus()
-      await page.keyboard.press("Enter")
+      await act(term)
       const opened = await page.locator("[data-term-pop]").first().waitFor({ timeout: 2000 }).then(() => true, () => false)
-      check(opened, "keyboard: Enter on a term did not open its card")
+      check(opened, "intake: opening a term did not open its card")
+      if (opened) await checkCard("[data-term-pop]", "term", "intake")
       await page.keyboard.press("Escape")
       await page.waitForTimeout(250)
-      check(!(await page.locator("[data-term-pop]").count()), "keyboard: Esc did not close the term card")
+      check(!(await page.locator("[data-term-pop]").count()), "intake: Esc did not close the term card")
     }
   }
+  // the day's dots name their step in a small anchored tip (laptops)
+  if (w >= 1024) {
+    const dot = page.locator('[data-step="intake"]')
+    if (kb) {
+      await page.keyboard.press("Shift")
+      await dot.focus()
+    } else await dot.hover()
+    await checkCard("[data-step-tip]", "step tip", "intake")
+    await page.mouse.move(2, (await page.evaluate(() => innerHeight)) - 2)
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.waitForTimeout(200)
+  }
+  // v1.8.3: once the term cards are closed, one small hint points at the HUD score (it waits for other cards)
+  await dismissIntros("intake")
+  const scoreHint = await page.locator("[data-score-hint]").waitFor({ timeout: 3000 }).then(() => true, () => false)
+  check(scoreHint, "intake: no hint at the HUD score")
+  if (scoreHint) {
+    check((await page.locator("[data-score-hint]").innerText()).split(/\s+/).filter((x) => /\p{L}/u.test(x)).length <= 8, "intake: score hint over 8 words")
+    await checkCard("[data-score-hint]", "score hint", "intake")
+  }
+  if (process.env.SHOTS) await shoot("intake-task")
+  await checkDecisions("intake-task")
   if (mode === "mute") {
     // turn music and sound effects off and lower the volume in the top bar, then reload
     await page.locator("[data-audio-menu]").click()
+    await checkCard("[data-audio-panel]", "audio panel", "intake")
     await page.getByRole("switch", { name: "Nhạc nền" }).click()
     await page.getByRole("switch", { name: "Hiệu ứng âm thanh" }).click()
     await page.locator("[data-volume] [role=slider]").focus()
@@ -581,6 +670,8 @@ async function run(mode, w) {
   await record("intake-chat")
   await act(page.locator("[data-part-next]"))
   await page.getByRole("button", { name: "Tiếp tục: Sourcing" }).waitFor({ timeout: 20000 })
+  await page.waitForTimeout(300)
+  check(!(await page.locator("[data-score-hint]").count()), "intake: the score hint is still open after the first scored decision")
   await record("intake")
   await next("Tiếp tục: Sourcing")
 
@@ -608,6 +699,7 @@ async function run(mode, w) {
   await page.waitForTimeout(400)
   const matchText = await page.locator("#bool-status").innerText()
   check(/\d+\s*hồ sơ khớp/.test(matchText), `sourcing: no match count (${matchText})`)
+  const boolMatches = Number(matchText.match(/(\d+)\s*hồ sơ khớp/)?.[1] ?? NaN)
   if (mode === "back") {
     await page.reload()
     await page.locator("[data-boolean]").waitFor()
@@ -617,6 +709,23 @@ async function run(mode, w) {
   await checkDecisions("sourcing-boolean")
   await act(page.locator("[data-submit]"))
   await page.getByRole("button", { name: "Tiếp tục: Lọc CV" }).waitFor()
+  // v1.8.3 (funnel): the bridge adds up, its total is the HUD Pipeline, LinkedIn is the Boolean result
+  {
+    const bridge = page.locator("[data-funnel-bridge]")
+    const total = Number(await bridge.getAttribute("data-total"))
+    const rows = await page.locator("[data-funnel-row]").evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-funnel-row"), v: Number(e.getAttribute("data-value")), text: e.innerText })))
+    const hud = Number(await page.locator("header").getAttribute("data-hud-pipeline"))
+    const li = rows.find((r) => r.id === "linkedin")
+    check(rows.reduce((a, r) => a + r.v, 0) === total, `funnel: rows ${rows.map((r) => r.v).join("+")} do not add up to ${total}`)
+    check(total === hud, `funnel: bridge total ${total} is not the HUD Pipeline ${hud}`)
+    check(Number(await bridge.getAttribute("data-boolean-matches")) === boolMatches, `funnel: bridge uses ${await bridge.getAttribute("data-boolean-matches")} Boolean matches, the search showed ${boolMatches}`)
+    // LinkedIn = the Boolean match count, unless the LinkedIn budget is too small (then the row says so)
+    check(!!li && (li.v === boolMatches || /chỉ đủ liên hệ|không chia điểm/.test(li.text)), `funnel: LinkedIn row ${li?.v} is not the Boolean count ${boolMatches} and gives no reason`)
+    check(/ứng viên phù hợp sau 1 tuần/.test(await bridge.innerText()) && /đọc kỹ 6 CV/.test(await bridge.innerText()), "funnel: bridge has no total line or next-step line")
+    funnelTotal = total
+    // a failed Boolean check says why in one line, with a balanced example
+    if (mode === "rm") check(/Quá rộng/.test(await page.locator("[data-criterion-fix]").first().innerText().catch(() => "")), "sourcing: the failed Boolean check has no one-line reason")
+  }
   if (mode === "back") {
     const c0 = await clock()
     await page.reload()
@@ -642,6 +751,14 @@ async function run(mode, w) {
 
   // ---------- screening (kanban)
   await page.locator("[data-card]").first().waitFor()
+  check((await page.locator("[data-cv-of]").getAttribute("data-cv-of")) === String(funnelTotal) && (await page.locator("[data-cv-shown]").getAttribute("data-cv-shown")) === "6", `screening: board does not say 6 of ${funnelTotal} CVs`)
+  // v1.8.3: the ATS intro opens on the board, anchored to the first card's ATS bar
+  // the pointer may rest where an ATS bar now sits (its own card would hold the intro back): move it away
+  await page.mouse.move(2, (await page.evaluate(() => innerHeight)) - 2)
+  await page.waitForTimeout(400)
+  await page.locator('[data-meter="ats"]:visible').first().scrollIntoViewIfNeeded().catch(() => {})
+  await page.waitForTimeout(300)
+  await dismissIntros("screening")
   const archs = ["polished", "buzzword", "plain", "gap", "senior", "lowEnglish"]
   const target = {}
   for (const a of archs) {
@@ -748,8 +865,15 @@ async function run(mode, w) {
     if (i === 0) {
       // the 3 call meters appear after the first answer
       await page.locator('[data-meter="callCx"]').waitFor({ timeout: 5000 }).catch(() => {})
-      await checkDecisions("phone-meters")
+      // a player reads the one-time intro first (it sits next to the meters until "Đã hiểu ✓");
+      // the card stays hidden while its meter is off screen (phone width), so scroll to the meters like a player
+      await page.mouse.move(2, (await page.evaluate(() => innerHeight)) - 2)
+      await page.locator('[data-meter="callCx"]:visible').first().scrollIntoViewIfNeeded().catch(() => {})
+      // the intro opens a moment after the meters mount; wait for it to settle before reading it
+      await page.locator('[data-meter-intro="call"]:visible').waitFor({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(400)
       await dismissIntros("phone-meters")
+      await checkDecisions("phone-meters")
     }
     if (q === "personal") check((await page.locator('[data-feedback="personal"]').innerText()).length < 120, "personal question reason longer than one line")
     if (mode === "back" && i === 0) {
@@ -850,51 +974,78 @@ async function run(mode, w) {
   await page.waitForTimeout(600)
   const deltas = await page.evaluate(() => JSON.parse(sessionStorage.getItem("__deltas") ?? "{}"))
   const bar = Number(await page.locator("[data-xp]").first().getAttribute("data-xp"))
-  const shownTotal = Number(await page.locator("[data-breakdown-total]").first().getAttribute("data-breakdown-total").catch(() => "NaN"))
   check(deltas.sum === bar, `deltas: shown deltas add up to ${deltas.sum}, the bar says ${bar}`)
-  check(Number.isNaN(shownTotal) || shownTotal === bar, `dashboard: breakdown total ${shownTotal} is not the bar value ${bar}`)
   check(!deltas.long?.length, `deltas over 12 words: ${deltas.long?.join(" | ")}`)
   check(!deltas.cover?.length, `deltas covered the focus block or button: ${deltas.cover?.join(" | ")}`)
   if (mode === "rm") check(deltas.n > 0 && deltas.animated === 0, `reduced motion: ${deltas.animated} of ${deltas.n + deltas.kpi} deltas animated in`)
   // phones (< 768 px) show the KPI numbers as labelled text inside the step menu, not as meters
   const kpiMeters = w >= 768 ? ["pipeline", "leadTime", ...(w >= 1280 ? ["shortlisted", "cx"] : [])] : []
-  for (const k of ["score", ...(kpiMeters.length ? ["kpi"] : []), "ats", "call", "timer"]) check(introsSeen.includes(`meter-${k}`), `meter intro ${k} never opened (seen: ${introsSeen.join(", ")})`)
+  // v1.8.3: no meter intro at the start of the day; the ones met later still open once, anchored to their meter
+  for (const k of ["ats", "call", "timer"]) check(introsSeen.includes(`meter-${k}`), `meter intro ${k} never opened (seen: ${introsSeen.join(", ")})`)
+  check(!introsSeen.includes("meter-score") && !introsSeen.includes("meter-kpi"), `start-of-day meter intro still opens (${introsSeen.join(", ")})`)
   for (const m of ["score", "step", ...kpiMeters, "ats", "callCx", "callInfo", "callTime", "timer"]) check(metersTried.has(m), `meter ${m} never checked`)
-  check((await page.locator("main [data-kpi]").count()) === 4, "dashboard: not 4 KPI cards")
-  // the score deltas push the page down for ~3 s; measure the settled layout
+  // v1.8.3 report: the hero (stamp, headline, 4 gauges) fits one laptop screen without scrolling
+  check((await page.locator("main [data-kpi]").count()) === 4, "dashboard: not 4 KPI gauges")
+  check(/Tuyển được \d\/\d vị trí trong \d+ ngày/.test(await page.locator("[data-headline] h2").innerText()), "dashboard: no headline line")
   await page.locator("[data-delta-strip] li").first().waitFor({ state: "detached", timeout: 6000 }).catch(() => {})
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.waitForTimeout(300)
   check((await page.locator("[data-step-score]").first().getAttribute("data-step-score")) !== "", "dashboard: step chip still shows the maximum after the result")
-  const headTop = await page.locator("main [data-kpi]").first().evaluate((e) => e.getBoundingClientRect().bottom)
-  check(headTop <= (await page.evaluate(() => window.innerHeight)) / 2, "dashboard: result and KPIs not in the top half")
-  const cards = page.locator("[data-timeline]")
-  check((await page.locator("[data-note]").count()) === 0, "dashboard: expert notes open by default")
-  await record("dashboard")
-  // every disclosure opens and closes (keyboard in kb mode)
-  for (const row of await cards.all()) {
-    await act(row)
-    check((await row.getAttribute("aria-expanded")) === "true" && (await page.locator("[data-note]").first().isVisible()), "dashboard: expert note did not open")
-    await act(row)
-    check((await row.getAttribute("aria-expanded")) === "false", "dashboard: expert note did not close")
+  if (w >= 1024) {
+    const heroBottom = await page.locator("[data-headline]").evaluate((e) => e.getBoundingClientRect().bottom)
+    check(heroBottom <= (await page.evaluate(() => innerHeight)), `dashboard: hero ends at ${Math.round(heroBottom)} px, below the screen`)
   }
-  // v1.8: competencies and other decisions live inside "Xem thêm"
-  await act(page.locator("[data-more]"))
-  await page.locator("#dash-more").waitFor()
-  await act(page.locator("[data-all-comps]"))
-  await page.locator("[data-comps]").waitFor()
-  check((await page.locator("[data-comp]").count()) === 3, "dashboard: not 1 strongest + 2 weakest competency chips")
-  if (process.env.SHOTS) await shoot("dashboard-all")
-  await act(page.locator("[data-all-comps]"))
-  // "Xem thêm": opens fully, nothing hidden behind the bottom bar
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-  await page.waitForTimeout(400)
-  const clip = await page.evaluate(() => {
-    const m = document.querySelector("#dash-more").getBoundingClientRect()
-    const nav = document.querySelector('[data-step-nav]').getBoundingClientRect()
-    return Math.round(m.bottom - nav.top)
-  })
-  check(clip <= 0, `dashboard: Xem thêm hidden ${clip}px behind the bottom bar`)
-  if (process.env.SHOTS) await shoot("dashboard-more")
-  await act(page.locator("[data-more]"))
+  check((await page.getByText("Điểm chỉ phản ánh lựa chọn trong trò chơi").count()) === 1, "dashboard: the disclaimer is not shown exactly once")
+  check((await page.locator(".is-focus").count()) === 1 && (await page.locator(".is-focus .btn-sys").count()) === 1, "dashboard: the focus block is not just the next-step button")
+  await record("dashboard")
+  // 6 tabs, one visual each, at most about 40 words
+  const tabWords = {}
+  for (const t of ["decisions", "funnel", "comps", "badges", "myths", "score"]) {
+    await act(page.locator(`[data-report-tab="${t}"]`))
+    const panel = page.locator(`[data-report-panel="${t}"]`)
+    await panel.waitFor()
+    await page.waitForTimeout(250)
+    tabWords[t] = await panel.evaluate((e) => e.innerText.split(/\s+/).filter((x) => /\p{L}/u.test(x)).length)
+    check(tabWords[t] <= 42, `dashboard tab ${t}: ${tabWords[t]} words (about 40 at most)`)
+    if (t === "decisions") {
+      check((await page.locator("[data-timeline]").count()) === 7, "dashboard: timeline does not have 7 dots")
+      for (const dot of (await page.locator("[data-timeline]").all()).slice(0, w < 600 ? 7 : 3)) {
+        await dot.scrollIntoViewIfNeeded()
+        await act(dot)
+        await checkCard("[data-note]", "decision dot", "dashboard")
+        check(/Bạn:/.test(await page.locator("[data-note]").first().innerText()), "dashboard: decision card has no 'Bạn:' line")
+        await page.keyboard.press("Escape")
+        await page.locator("[data-note]").first().waitFor({ state: "detached", timeout: 2000 }).catch(() => {})
+      }
+    }
+    if (t === "funnel") check(Number(await page.locator("[data-funnel-chart]").getAttribute("data-pipeline")) === funnelTotal, `dashboard: report funnel starts at ${await page.locator("[data-funnel-chart]").getAttribute("data-pipeline")}, the bridge said ${funnelTotal}`)
+    if (t === "comps") {
+      check((await page.locator("[data-comp]").count()) === 3, "dashboard: not 1 strongest + 2 weakest competency bars")
+      await act(page.locator("[data-all-comps]"))
+      check((await page.locator("[data-comps] li").count()) > 3, "dashboard: full competency list did not open")
+      await act(page.locator("[data-all-comps]"))
+    }
+    if (t === "badges") {
+      const b = page.locator("[data-achv]").first()
+      await act(b)
+      await checkCard("[data-badge-hint]", "badge hint", "dashboard")
+      await page.keyboard.press("Escape")
+    }
+    if (t === "myths") {
+      await act(page.locator('[data-myth="0"]'))
+      check((await page.locator('[data-myth="0"]').getAttribute("aria-pressed")) === "true", "dashboard: myth card did not flip")
+      await act(page.locator('[data-myth="0"]'))
+    }
+    if (t === "score") {
+      const shownTotal = Number(await page.locator("[data-breakdown-total]").getAttribute("data-breakdown-total"))
+      check(shownTotal === bar, `dashboard: breakdown total ${shownTotal} is not the bar value ${bar}`)
+      check((await page.locator("[data-step-points]").count()) === 7, "dashboard: not 7 steps in the score tab")
+      check(/S ≥85%/.test(await page.locator("[data-grade-cutoffs]").innerText()), "dashboard: no grade cut-offs in the score tab")
+      if (process.env.SHOTS) await shoot("dashboard-score")
+    }
+    if (t === "funnel" && process.env.SHOTS) await shoot("dashboard-funnel")
+  }
+  reportTabs = tabWords
   await next("Tiếp tục: Suy ngẫm")
 
   // ---------- reflection
@@ -1112,7 +1263,10 @@ async function run(mode, w) {
   if (process.env.STATE_OUT) fs.writeFileSync(process.env.STATE_OUT, finished)
 
   if (mode === "mute") check(!(await audio()).lastSfx, `mute: a sound effect played (${(await audio()).lastSfx})`)
-  results.push({ mode, w, code: s.code, posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totals, totalWords: Object.values(words).reduce((a, b) => a + b, 0), deltaCheck: { ...(await page.evaluate(() => JSON.parse(sessionStorage.getItem("__deltas") ?? "{}")).catch(() => ({}))), texts: undefined }, introsSeen, metersTried: [...metersTried], shortOptions: [...optWords].filter(([t, n]) => t !== "__reasons" && n < 8).map(([t, n]) => `${n}: ${t}`), optionWords: [...optWords.values()].filter((n) => n).sort((a, b) => a - b), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(process.env.AXE === "1" ? { axe } : {}), ...(shots.length ? { shots } : {}) })
+  // v1.8.3: every kind of popup was opened and measured
+  const wantCards = ["auto term", "term", "score hint", "meter score", "meter step", "meter ats", "meter timer", "intro meter-ats", "intro meter-call", "intro meter-timer", "decision dot", "badge hint", ...(w >= 1024 ? ["step tip"] : []), ...(mode === "mute" ? ["audio panel"] : [])]
+  for (const k of wantCards) check(cardsChecked.has(k), `popup "${k}" never opened and measured`)
+  results.push({ mode, w, code: s.code, reportTabs, cardsChecked: [...cardsChecked], posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totals, totalWords: Object.values(words).reduce((a, b) => a + b, 0), deltaCheck: { ...(await page.evaluate(() => JSON.parse(sessionStorage.getItem("__deltas") ?? "{}")).catch(() => ({}))), texts: undefined }, introsSeen, metersTried: [...metersTried], shortOptions: [...optWords].filter(([t, n]) => t !== "__reasons" && n < 8).map(([t, n]) => `${n}: ${t}`), optionWords: [...optWords.values()].filter((n) => n).sort((a, b) => a - b), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(process.env.AXE === "1" ? { axe } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
 }
 

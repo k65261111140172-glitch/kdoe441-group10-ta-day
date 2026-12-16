@@ -1,19 +1,19 @@
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
 import { Check, ChevronDown, Music, SlidersHorizontal, Volume2, VolumeX } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { DropdownMenu, Popover, Switch } from "radix-ui"
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { DropdownMenu, Switch } from "radix-ui"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { PLAN } from "@/content/company"
 import { METERS } from "@/content/scoring"
 import { NAV_STEPS, STEPS, stageIndex, type StageKey } from "@/content/steps"
 import { useGame } from "@/game/store"
 import { GlossaryButton } from "@/components/glossary"
 import { InboxButton } from "@/components/inbox"
-import { MeterInfo, ScoreDeltaStrip } from "@/components/meters"
+import { AnchoredCard, useHoverCard } from "@/components/anchored"
+import { MeterInfo, ScoreDeltaStrip, ScoreHint } from "@/components/meters"
 import { Mascot } from "@/components/SystemToast"
 import { playSfx } from "@/lib/sound"
 import { GRADE_CUTOFFS, pts, xpInfo } from "@/lib/xp"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { gotoStage, hashStage, resolveView, useHash } from "@/lib/nav"
 import { setSettings, useSettings } from "@/lib/settings"
 import { Slider } from "@/components/ui/slider"
@@ -49,7 +49,7 @@ export function TopBar() {
   }, [showNav, stage])
 
   return (
-    <header className="hud sticky top-0 z-40">
+    <header className="hud sticky top-0 z-40" data-hud-pipeline={k?.pipeline}>
       <div ref={row} className="mx-auto flex h-[58px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <a href="#" className={cn("flex shrink-0 items-center gap-2 rounded-md", inGame && "max-[429px]:hidden")} aria-label="TA Day-in-Life, màn hình chính">
           <Mascot size={34} />
@@ -66,6 +66,7 @@ export function TopBar() {
         {showNav && xp && (
           <div ref={meter} className="shrink-0">
             <ScoreMeter xp={xp.xp} max={xp.xpMax} />
+            <ScoreHint />
           </div>
         )}
 
@@ -117,26 +118,19 @@ function StepDots({ stage, view }: { stage: StageKey; view: StageKey }) {
           return (
             <li key={n.stage} className="flex items-center">
               {i > 0 && <span aria-hidden className={cn("h-0.5 w-2", st === "locked" ? "bg-soft-line" : "bg-ink")} />}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span tabIndex={st === "locked" ? 0 : -1} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <button
-                      type="button"
-                      disabled={st === "locked"}
-                      onClick={() => gotoStage(n.stage)}
-                      aria-current={viewed ? "step" : undefined}
-                      aria-label={label}
-                      data-step={n.stage}
-                      className={cn("flex size-7 items-center justify-center rounded-full disabled:bg-transparent", st !== "locked" && "hover:bg-hover", viewed && st === "done" && "bg-accent-100")}
-                    >
-                      <span aria-hidden className="hud__node" data-state={st === "done" ? "done" : st === "current" ? "now" : "todo"} />
-                    </button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" sideOffset={6} className="text-[13px]">
-                  {label}
-                </TooltipContent>
-              </Tooltip>
+              <StepDot label={label} locked={st === "locked"}>
+                <button
+                  type="button"
+                  disabled={st === "locked"}
+                  onClick={() => gotoStage(n.stage)}
+                  aria-current={viewed ? "step" : undefined}
+                  aria-label={label}
+                  data-step={n.stage}
+                  className={cn("flex size-7 items-center justify-center rounded-full disabled:bg-transparent", st !== "locked" && "hover:bg-hover", viewed && st === "done" && "bg-accent-100")}
+                >
+                  <span aria-hidden className="hud__node" data-state={st === "done" ? "done" : st === "current" ? "now" : "todo"} />
+                </button>
+              </StepDot>
             </li>
           )
         })}
@@ -259,10 +253,39 @@ function KpiItem({ id, label, value, raw, compact, warn }: { id: string; label: 
   )
 }
 
-/** Two toggles (Nhạc, Âm thanh) and a small popover with the volume. Saved in localStorage. */
+/** v1.8.3: the step name as a small anchored tip (hover or keyboard focus), pointing at its dot. */
+function StepDot({ label, locked, children }: { label: string; locked: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const c = useHoverCard({ delayIn: 150, delayOut: 80 })
+  return (
+    <>
+      <span
+        ref={ref}
+        tabIndex={locked ? 0 : -1}
+        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onPointerEnter={c.target.onPointerEnter}
+        onPointerLeave={c.target.onPointerLeave}
+        onFocus={(e) => {
+          if ((e.target as HTMLElement).matches(":focus-visible")) c.setOpen(true)
+        }}
+        onBlur={() => c.close()}
+        onClick={() => c.close()}
+      >
+        {children}
+      </span>
+      <AnchoredCard id={`step-dot:${label}`} open={c.open} onOpenChange={c.setOpen} anchorRef={ref} className="anchored-card--tip" contentProps={{ role: "tooltip", "data-step-tip": "" }}>
+        {label}
+      </AnchoredCard>
+    </>
+  )
+}
+
+/** Two toggles (Nhạc, Âm thanh) and a small panel with the volume, anchored to its button. Saved in localStorage. */
 function AudioControls() {
   const { music, sfx, volume, autoTerms, reduceMotion } = useSettings()
   const iconBtn = "hud-btn relative w-[38px] justify-center px-0"
+  const audioBtn = useRef<HTMLButtonElement>(null)
+  const [audioOpen, setAudioOpen] = useState(false)
   return (
     <>
       <button type="button" onClick={() => setSettings({ music: !music })} className={cn(iconBtn, "max-sm:hidden")} aria-pressed={music} aria-label="Nhạc nền" title={music ? "Tắt nhạc nền" : "Bật nhạc nền"} data-toggle="music">
@@ -272,14 +295,11 @@ function AudioControls() {
       <button type="button" onClick={() => setSettings({ sfx: !sfx })} className={cn(iconBtn, "max-sm:hidden")} aria-pressed={sfx} aria-label="Âm thanh" title={sfx ? "Tắt hiệu ứng âm thanh" : "Bật hiệu ứng âm thanh"} data-toggle="sfx">
         {sfx ? <Volume2 className="size-4.5" aria-hidden /> : <VolumeX className="size-4.5" aria-hidden />}
       </button>
-      <Popover.Root>
-        <Popover.Trigger asChild>
-          <button type="button" className={iconBtn} aria-label="Âm lượng và cài đặt âm thanh" data-audio-menu>
-            <SlidersHorizontal className="size-4.5" aria-hidden />
-          </button>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content align="end" sideOffset={6} className="z-50 w-72 rounded-[12px] border-2 border-ink bg-card p-3 text-sm shadow-pop">
+      <button ref={audioBtn} type="button" className={iconBtn} aria-label="Âm lượng và cài đặt âm thanh" aria-expanded={audioOpen} aria-haspopup="dialog" onClick={() => setAudioOpen(!audioOpen)} data-audio-menu>
+        <SlidersHorizontal className="size-4.5" aria-hidden />
+      </button>
+      <AnchoredCard id="audio-settings" open={audioOpen} onOpenChange={setAudioOpen} anchorRef={audioBtn} autoFocus className="anchored-card--panel w-72 text-sm" contentProps={{ "aria-label": "Cài đặt âm thanh", "data-audio-panel": "" }}>
+        <div>
             <div className="flex items-center justify-between">
               <label htmlFor="vol" className="font-medium">
                 Âm lượng
@@ -295,9 +315,8 @@ function AudioControls() {
               <AudioSwitch label="Tự mở giải thích thuật ngữ" checked={autoTerms} onChange={(v) => setSettings({ autoTerms: v })} />
               <AudioSwitch label="Giảm chuyển động" checked={reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} />
             </div>
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+        </div>
+      </AnchoredCard>
     </>
   )
 }

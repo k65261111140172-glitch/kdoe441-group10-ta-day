@@ -15,6 +15,8 @@ import { REJECT_REASONS } from "@/content/screening"
 import { cvGroupLabel, GROUP_LABEL, NOTE } from "@/content/scoring"
 import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS, SEARCH_BASE } from "@/content/sourcing"
 import type { CompKey, CompPoints, KpiEffect } from "@/content/types"
+import { PROFILES, profileLine } from "@/content/profiles"
+import { compileBoolean } from "@/lib/boolean"
 import { generateCVs, type CV } from "./cvgen"
 import type { Session } from "./session"
 
@@ -152,6 +154,55 @@ export function sourcingResult(alloc: Record<string, number>) {
   return { rows, candidates, qualified, ratio, used, channelsUsed, criteria }
 }
 
+// ---------- v1.8.3 the recruitment funnel ----------
+
+/** CVs read closely before 14:00: the top of the ATS ranking (the screening board). */
+export const CVS_READ = 6
+
+/** How many mock LinkedIn profiles a Boolean string finds (the number on the Boolean screen). */
+export function booleanMatches(text: string) {
+  const c = compileBoolean(text)
+  return "match" in c && !c.empty ? PROFILES.filter((p) => c.match(profileLine(p))).length : 0
+}
+
+/** The Boolean string the player submitted (typed, or one of the answer-key strings). */
+export function booleanQuery(src: NonNullable<Session["sourcing"]>) {
+  return src.booleanId === "custom" ? src.booleanText : (BOOLEAN_OPTIONS.find((b) => b.id === src.booleanId)?.query ?? "")
+}
+
+export interface FunnelRow {
+  id: string
+  name: string
+  /** suitable candidates this source brings in one simulated week */
+  value: number
+  points: number
+  /** LinkedIn only: profiles the Boolean string found, and how many the LinkedIn budget lets you contact */
+  matches?: number
+  capacity?: number
+}
+
+/**
+ * v1.8.3 the funnel after one simulated week. The Boolean search IS the LinkedIn channel: LinkedIn brings the profiles
+ * your string found, up to the number your LinkedIn budget lets you contact (its applicants per point x points^0.85).
+ * Every other channel brings its suitable applicants from the budget split (round(applicants x share that pass)).
+ * The total is the Pipeline everywhere (HUD, this bridge, the report); the ATS ranks it and you read the top 6 CVs.
+ * If the total is under 6, the gap comes from people who applied directly on the company website.
+ * Display only: the sourcing score still comes from sourcingResult() (budget plan) and the Boolean rules.
+ */
+export function sourcingFunnel(src: NonNullable<Session["sourcing"]>) {
+  const r = sourcingResult(src.alloc)
+  const matches = booleanMatches(booleanQuery(src))
+  const rows: FunnelRow[] = r.rows.map((c) =>
+    c.id === "linkedin" ? { id: c.id, name: c.name, value: Math.min(matches, c.candidates), points: c.points, matches, capacity: c.candidates } : { id: c.id, name: c.name, value: c.qualified, points: c.points },
+  )
+  let total = rows.reduce((a, x) => a + x.value, 0)
+  if (total < CVS_READ) {
+    rows.push({ id: "direct", name: "Ứng tuyển thẳng qua web công ty", value: CVS_READ - total, points: 0 })
+    total = CVS_READ
+  }
+  return { rows, total, matches, read: CVS_READ, planned: r.qualified }
+}
+
 /** Heuristic evaluation of a typed Boolean string. */
 export function evaluateBoolean(q: string) {
   const s = q.trim()
@@ -281,7 +332,8 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
   let qualifiedPool = 0
   if (s.sourcing) {
     const r = sourcingResult(s.sourcing.alloc)
-    pipeline = r.candidates
+    // v1.8.3: the funnel total (Boolean = LinkedIn), the same number as the bridge and the report
+    pipeline = sourcingFunnel(s.sourcing).total
     qualifiedPool = r.qualified
     const c = r.criteria
     score(
@@ -423,7 +475,7 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
 
   const funnel = [
     { stage: "Pipeline", value: pipeline },
-    { stage: "CV đọc kỹ", value: s.screening ? cvs.length : 0 },
+    { stage: "CV đọc kỹ", value: s.screening ? Math.min(cvs.length, pipeline) : 0 },
     { stage: "Shortlist", value: shortlisted },
     { stage: "Phone screen", value: s.phone ? 1 : 0 },
     { stage: "Phỏng vấn HM", value: s.offer ? 1 : 0 },

@@ -10,4 +10,5 @@ export const EXPERT_NOTE: Partial<Record<StageKey, string>> = {
   phone: "Hỏi một câu hành vi và một bài toán nhỏ để kiểm chứng claim, không hỏi chuyện riêng.",
   crisis: "Gọi ngay cho ứng viên, báo người phỏng vấn, trả lời Hiring Manager bằng số liệu.",
   offer: "Giữ lương trong band, thuyết phục bằng điều ứng viên quan tâm, thử việc tối đa 60 ngày.",
+  dashboard: "Báo cáo fulfillment rate và time-to-fill: 2 con số cho biết tuyển có kịp kế hoạch.",
 }

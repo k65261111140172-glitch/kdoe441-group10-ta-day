@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from "motion/react"
-import { Popover as PopoverPrimitive } from "radix-ui"
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { BOOLEAN_OPERATORS, GLOSSARY, GLOSSARY_ORDER, TERM_CARDS, type TermKey } from "@/content/glossary"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { systemToast } from "@/components/SystemToast"
 import { useGame } from "@/game/store"
+import { AnchoredCard, useHoverCard } from "@/components/anchored"
 import { MeterIntroCard, usePendingMeterIntro } from "@/components/meters"
 import { reducedMotion, useSettings } from "@/lib/settings"
 import { cn } from "@/lib/utils"
@@ -212,8 +212,6 @@ function GlossarySheet() {
   )
 }
 
-const canHover = () => typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches
-
 /** The body of a term card: name, short definition, one example. */
 function CardBody({ k, fresh }: { k: TermKey; fresh?: boolean }) {
   return (
@@ -229,84 +227,62 @@ function CardBody({ k, fresh }: { k: TermKey; fresh?: boolean }) {
 }
 
 /**
- * A glossary term in on-screen text: highlighted, dotted underline, ⓘ. Tap, hover or Enter opens
- * its card (non-modal: focus stays on the term); Esc or a tap outside closes it.
+ * A glossary term in on-screen text: highlighted, dotted underline, ⓘ. Tap, hover or Enter opens its card, anchored to
+ * the term itself (non-modal: focus stays on the term); Esc or a tap outside closes it.
  */
 export function Term({ k, children, className }: { k: TermKey; children?: ReactNode; className?: string }) {
   const { collect } = useGlossary()
-  const [open, setOpen] = useState(false)
-  const pinned = useRef(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const btn = useRef<HTMLButtonElement>(null)
+  const id = useId()
+  const card = useHoverCard({ delayIn: 180, focusOpens: false })
   const label = children ?? GLOSSARY[k].short
-  const set = (o: boolean) => {
-    setOpen(o)
-    if (o) collect(k, null, false)
-    else pinned.current = false
-  }
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const hoverIn = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || !canHover()) return
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => set(true), 180)
-  }
-  const hoverOut = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || pinned.current) return
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setOpen(false), 220)
-  }
+  useEffect(() => {
+    if (card.open) collect(k, null, false)
+  }, [card.open, collect, k])
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={set}>
-      <PopoverPrimitive.Trigger asChild>
-        <button
-          type="button"
-          className={cn("term", className)}
-          data-term={k}
-          onPointerEnter={hoverIn}
-          onPointerLeave={hoverOut}
-          onClick={() => {
-            clearTimeout(timer.current)
-            pinned.current = true
-          }}
-        >
-          {label}
-          <span className="sr-only"> (thuật ngữ, bấm để xem giải thích)</span>
-        </button>
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          collisionPadding={12}
-          className="term-pop z-50 grid gap-1"
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          onCloseAutoFocus={(e) => e.preventDefault()}
-          onPointerEnter={() => clearTimeout(timer.current)}
-          onPointerLeave={hoverOut}
-          data-term-pop={k}
-        >
-          <CardBody k={k} />
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+    <>
+      <button ref={btn} type="button" className={cn("term", className)} data-term={k} aria-expanded={card.open} {...card.target}>
+        {label}
+        <span className="sr-only"> (thuật ngữ, bấm để xem giải thích)</span>
+      </button>
+      <AnchoredCard
+        id={`term:${k}:${id}`}
+        open={card.open}
+        onOpenChange={card.setOpen}
+        anchorRef={btn}
+        contentProps={{ ...card.card, "data-term-pop": k, role: "note" }}
+      >
+        <CardBody k={k} />
+      </AnchoredCard>
+    </>
   )
 }
 
+/** The first visible copy of a term inside the block (documents excluded), to anchor its auto card. */
+function termEl(block: HTMLElement | null | undefined, k: TermKey) {
+  for (const t of block?.querySelectorAll<HTMLElement>(`[data-term="${k}"]`) ?? []) if (!t.closest(".paper, [data-paper]") && t.getClientRects().length) return t
+  return null
+}
+
 /**
- * Inside the "LÀM TIẾP" block, right under the hint: the card of the first term in the block that the
- * player has not met yet. One card at a time; the next one opens after "Đã hiểu". The card closes when
- * the part changes (`partKey`). Terms inside documents (.paper) are never auto-opened.
+ * The first time a term shows up inside the "LÀM TIẾP" block, its card opens by itself, anchored to that term. One card
+ * at a time: the next new term opens after "Đã hiểu", each at its own term. Closing a card any other way (Esc, a tap
+ * elsewhere) stops the queue until the next part. Terms inside documents (.paper) are never auto-opened.
  */
 export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement | null>; partKey: string }) {
   const { introduced, collected, introduce, collect } = useGlossary()
   const { autoTerms } = useSettings()
   const { review } = useGame()
-  // v1.8.2: a meter seen for the first time gets its intro card here first (one card at a time)
+  // a meter seen for the first time gets its intro card first (one card at a time)
   const meter = usePendingMeterIntro()
   const [found, setFound] = useState<TermKey[]>([])
   const [active, setActive] = useState<TermKey | null>(null)
+  const [paused, setPaused] = useState(false)
+  const anchor = useRef<HTMLElement | null>(null)
+  const [anchorOk, setAnchorOk] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
   const slotRef = useRef<HTMLDivElement>(null)
+  const blockRef = useRef<HTMLElement | null>(null)
   const rescan = useRef<() => void>(() => {})
 
   // which terms are on screen in the block (outside documents), in reading order.
@@ -314,11 +290,12 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
   useLayoutEffect(() => {
     const el = scope?.current ?? slotRef.current?.closest<HTMLElement>(".is-focus, [data-anchor]") ?? slotRef.current?.parentElement
     if (!el) return
+    blockRef.current = el
     const scan = () => {
       const keys: TermKey[] = []
       el.querySelectorAll<HTMLElement>("[data-term]").forEach((t) => {
         const k = t.dataset.term as TermKey
-        if (!t.closest(".paper, [data-paper]") && GLOSSARY[k] && !keys.includes(k)) keys.push(k)
+        if (!t.closest(".paper, [data-paper]") && t.getClientRects().length && GLOSSARY[k] && !keys.includes(k)) keys.push(k)
       })
       setFound((prev) => (prev.join() === keys.join() ? prev : keys))
     }
@@ -329,23 +306,29 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
     return () => mo.disconnect()
   }, [scope])
 
-  // a new part: close the card that was open (it counts as met)
-  // read the new part's terms right away, so a term from the previous part never opens here
+  // a new part: close the card that was open (it counts as met) and start the queue again
   const lastPart = useRef(partKey)
   useLayoutEffect(() => {
     if (lastPart.current === partKey) return
     lastPart.current = partKey
     setActive(null)
+    setPaused(false)
     rescan.current()
   }, [partKey])
 
   useEffect(() => {
-    if (active || review || !autoTerms || meter.intro) return
+    if (active || paused || review || !autoTerms || meter.intro) return
     const next = found.find((k) => !introduced.includes(k) && !collected.includes(k))
     if (!next) return
     setActive(next)
     introduce(next)
-  }, [found, introduced, collected, active, review, autoTerms, introduce, meter.intro])
+  }, [found, introduced, collected, active, paused, review, autoTerms, introduce, meter.intro])
+
+  // anchor the card to the term itself (found again whenever the block changes)
+  useLayoutEffect(() => {
+    anchor.current = active ? termEl(blockRef.current, active) : null
+    setAnchorOk(!!anchor.current)
+  }, [active, found])
 
   // collected some other way (tapped the term): the auto card is no longer needed
   useEffect(() => {
@@ -353,10 +336,23 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
   }, [active, collected])
 
   return (
-    <div aria-live="polite" ref={slotRef} data-term-slot>
+    <div ref={slotRef} data-term-slot hidden>
       {!active && meter.intro && <MeterIntroCard intro={meter.intro} onDone={() => meter.done(meter.intro!.key)} />}
-      {active && (
-        <div className="term-card sys-enter" role="note" ref={cardRef} data-term-card={active} key={active}>
+      {active && anchorOk && (
+        <AnchoredCard
+          id={`auto-term:${active}`}
+          kind="auto"
+          open
+          onOpenChange={(o) => {
+            if (o) return
+            setActive(null)
+            setPaused(true)
+          }}
+          anchorRef={anchor}
+          contentRef={cardRef}
+          contentProps={{ role: "note", "aria-live": "polite", "data-term-card": active } as never}
+          key={active}
+        >
           <CardBody k={active} fresh />
           <button
             type="button"
@@ -370,7 +366,7 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
           >
             Đã hiểu ✓
           </button>
-        </div>
+        </AnchoredCard>
       )}
     </div>
   )

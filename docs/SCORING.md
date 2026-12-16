@@ -1,6 +1,6 @@
-# Cách tính điểm trong TA Day-in-Life (v1.8.2)
+# Cách tính điểm trong TA Day-in-Life (v1.8.3)
 
-Tài liệu này chỉ mô tả những gì code đang làm (`src/game/engine.ts`, `src/lib/xp.ts`, `src/screens/Phone.tsx`, `src/screens/Crisis.tsx`). Không có luật nào mới. Mọi con số đều là số giả định cho bài tập.
+Tài liệu này chỉ mô tả những gì code đang làm (`src/game/engine.ts`, `src/lib/xp.ts`, `src/screens/Phone.tsx`, `src/screens/Crisis.tsx`). Không có luật nào mới. Mọi con số đều là số giả định cho bài tập. Trong game, phần giải thích này nằm ở tab "Cách tính điểm" của báo cáo cuối ngày (từ v1.8.3, màn chào không còn thẻ cách tính điểm).
 
 ## 1. Có những thước đo nào?
 
@@ -8,7 +8,7 @@ Tài liệu này chỉ mô tả những gì code đang làm (`src/game/engine.ts
 |---|---|---|---|
 | ⭐ **Điểm năng lực** | Thanh trên cùng (HUD) | Tổng điểm các quyết định nghề TA trong ngày | Tối đa 1030 (1020 nếu bạn gọi nhầm ứng viên chưa đạt); có thể âm |
 | ⭐ **Điểm bước này** | Chip ở đầu mỗi nhiệm vụ | Trước khi làm: tối đa của bước. Sau khi làm: điểm nhận được | Theo từng bước |
-| 👥 **Pipeline** | Thanh chỉ số trên cùng | Số ứng viên dự kiến từ các kênh | Số người |
+| 👥 **Pipeline** | Thanh chỉ số trên cùng | Số ứng viên phù hợp sau 1 tuần, từ các kênh (LinkedIn lấy từ chuỗi Boolean). Xem mục 7 | Số người |
 | ⭐ **Shortlist** | Thanh chỉ số trên cùng | Số CV bạn chuyển sang Shortlist | 0 đến 6 |
 | 💛 **Trải nghiệm ứng viên (CX)** | Thanh chỉ số trên cùng | Ứng viên thấy được đối xử tốt đến đâu | 1 đến 5, bắt đầu 4,0 |
 | ⏱ **Lead time** | Thanh chỉ số trên cùng | Số ngày dự kiến để tuyển xong | Bắt đầu 16 ngày, mục tiêu 15 đến 20 |
@@ -179,7 +179,7 @@ Code chỉ có 4 mốc này. Trong game, “Đạt” được hiểu là hạng
 
 ## 5. Các chỉ số KPI
 
-- **Pipeline** = tổng ứng viên dự kiến từ các kênh (mục Sourcing).
+- **Pipeline** = tổng của phễu tuyển dụng (mục 7). Cùng một số ở thanh trên cùng, ở thẻ kết quả Sourcing, ở màn Lọc CV và ở tab Phễu của báo cáo.
 - **Shortlist** = số CV ở cột Shortlist khi bạn chốt.
 - **CX** = 4,0 + tổng các thay đổi CX ở trên, làm tròn 1 chữ số, giữ trong khoảng 1 đến 5.
 - **Lead time** = 16 ngày + tổng các thay đổi lead time ở trên. Quá 20 ngày thì số chuyển đỏ.
@@ -188,7 +188,40 @@ Code chỉ có 4 mốc này. Trong game, “Đạt” được hiểu là hạng
 
 ## 6. Báo cáo cuối ngày hiện gì
 
-- Hạng, kèm các mốc S ≥85%, A ≥70%, B ≥50% (dưới 50% là C).
-- Điểm theo từng bước (09:00 đến 17:45) trên tối đa của bước.
-- 2 quyết định làm bạn mất nhiều điểm nhất. “Mất” = điểm tốt nhất mà một bộ câu trả lời có thể đạt ở quyết định đó, trừ điểm bạn nhận được.
-- 11 thanh năng lực, mỗi thanh = điểm năng lực đó ÷ tối đa của năng lực đó.
+- **Phần đầu:** dấu hạng, một dòng kết quả (ví dụ "Tuyển được 3/4 vị trí trong 16 ngày") và 4 vòng KPI có vạch mục tiêu: Fulfillment (mục tiêu 4/4), Time-to-fill (mục tiêu ≤20 ngày), CX (mục tiêu ≥4/5), Rủi ro nghỉ thử việc (mục tiêu ≤1). Mỗi vòng ghi ✓ Đạt hoặc ⚠ Chưa đạt.
+- **Quyết định:** 7 chấm theo giờ; bấm một chấm để xem bạn đã làm gì và TA có kinh nghiệm làm gì.
+- **Phễu:** Pipeline → CV đọc kỹ → Shortlist → Phone screen → Offer → Nhận offer, kèm % giữa hai bậc.
+- **Năng lực:** 11 thanh, mỗi thanh = điểm năng lực đó ÷ tối đa của năng lực đó. Thanh cao nhất màu xanh, 2 thanh thấp nhất màu vàng.
+- **Huy hiệu**, **Tưởng rằng và thực tế** (thẻ lật).
+- **Cách tính điểm:** điểm theo từng bước (09:00 đến 17:45) trên tối đa của bước, các mốc S ≥85%, A ≥70%, B ≥50% (dưới 50% là C), và 2 quyết định làm bạn mất nhiều điểm nhất. "Mất" = điểm tốt nhất mà một bộ câu trả lời có thể đạt ở quyết định đó, trừ điểm bạn nhận được.
+
+## 7. Phễu tuyển dụng
+
+Phễu chỉ để hiển thị, **không đổi điểm**. Điểm Sourcing vẫn chấm theo kế hoạch ngân sách và luật Boolean ở mục 2 (`sourcingResult`). Code: `sourcingFunnel()` trong `src/game/engine.ts`.
+
+### Trước v1.8.3 (vì sao các số không khớp)
+
+| Chỗ hiện | Công thức cũ |
+|---|---|
+| Thanh trên cùng, Pipeline | Tổng **ứng viên** mọi kênh: Σ làm tròn(ứng viên mỗi điểm × điểm^0,85) |
+| Thẻ kết quả Sourcing | Tổng **ứng viên đạt**: Σ làm tròn(ứng viên × tỷ lệ phù hợp) |
+| Chuỗi Boolean | Số hồ sơ khớp chỉ dùng để chấm điểm, không vào phễu |
+| Màn Lọc CV | Luôn 6 CV, không nói lấy từ bao nhiêu |
+| Báo cáo, Pipeline | Lại là tổng ứng viên (như thanh trên cùng) |
+
+Ví dụ kế hoạch LinkedIn 2, TopCV 1, Facebook 0, Trường 4, Referral 3: thanh trên cùng ghi 38, thẻ kết quả ghi 15, chuỗi Boolean khớp 7 hồ sơ nhưng không hiện ở đâu, màn Lọc CV có 6 CV.
+
+### Từ v1.8.3
+
+Một tuần sau khi đăng tuyển, mỗi kênh mang về số ứng viên phù hợp:
+
+- **LinkedIn** = min(số hồ sơ chuỗi Boolean của bạn khớp, số người ngân sách LinkedIn cho phép liên hệ). Số người liên hệ được = làm tròn(4 × điểm LinkedIn^0,85). 0 điểm LinkedIn thì LinkedIn mang về 0, dù chuỗi khớp bao nhiêu.
+- **Kênh khác** = làm tròn(ứng viên mỗi điểm × điểm^0,85 × tỷ lệ phù hợp), tức số "ứng viên đạt" như trước.
+- **Tổng** = cộng các kênh. Nếu tổng dưới 6, phần thiếu đến từ "Ứng tuyển thẳng qua web công ty" để luôn có đủ 6 CV đọc.
+- **CV đọc kỹ** = 6: ATS xếp hạng cả phễu, trước 14:00 bạn chỉ kịp đọc 6 CV điểm cao nhất. Màn Lọc CV ghi "6 trong N CV, theo điểm ATS".
+
+Số hồ sơ khớp trong bộ 80 hồ sơ LinkedIn mẫu: chuỗi cân bằng 7, chuỗi chưa lọc cấp bậc 27, chuỗi toàn OR 73, chuỗi toàn AND 0.
+
+Ví dụ trên (LinkedIn 2 điểm, chuỗi cân bằng): LinkedIn min(7, 7) = 7, TopCV 3, Facebook 0, Trường 6, Referral 3, **tổng 19**. Số 19 hiện ở thanh trên cùng, thẻ kết quả, màn Lọc CV ("6 trong 19 CV") và tab Phễu. Nếu chuỗi khớp nhiều hơn số liên hệ được (ví dụ khớp 15, LinkedIn 3 điểm chỉ liên hệ được 10), thẻ kết quả ghi rõ "Chuỗi khớp 15 hồ sơ; 3 điểm chỉ đủ liên hệ 10."
+
+Điểm vẫn chấm theo kế hoạch: tiêu chí "Có từ 12 ứng viên đạt" và "Tỷ lệ đạt từ 28%" dùng số dự kiến từ ngân sách, nên trong game ghi là "Kế hoạch đủ 12 người phù hợp".
