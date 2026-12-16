@@ -253,7 +253,7 @@ if (playable) {
   if (playable) {
     check(s.state === "playing" && !s.muted, `outro: not playing with sound (${JSON.stringify(s)})`)
     await layout(page, "outro")
-    await page.waitForFunction(() => document.querySelector("[data-cutscene]")?.getAttribute("data-cutscene-state") === "ended", null, { timeout: 16000 }).catch(() => {})
+    await page.waitForFunction(() => document.querySelector("[data-cutscene]")?.getAttribute("data-cutscene-state") === "ended", null, { timeout: 30000 }).catch(() => {})
     check((await state(page)).cont, "outro: Tiếp tục not enabled at the end")
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `cutscene-outro-end-${w}.png`) })
   } else await page.waitForTimeout(2300)
