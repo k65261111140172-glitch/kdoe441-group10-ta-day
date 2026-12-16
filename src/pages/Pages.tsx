@@ -76,14 +76,14 @@ export function GuidePage() {
       </dl>
       <H2>Các bước</H2>
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Nhập mã tester, đồng ý tham gia, bấm “Chấp nhận nhiệm vụ” của Sếp Cặp, làm 5 câu khởi động.</li>
+        <li>Nhập mã tester, đồng ý tham gia, bấm “Chấp nhận nhiệm vụ” của Sếp Cặp, xem video mở đầu (14 giây, có tiếng, bỏ qua được sau 2 giây), làm 5 câu khởi động.</li>
         <li>09:00 Intake: chọn 3 trong 6 câu hỏi cho Hiring Manager.</li>
         <li>10:30 Sourcing: chia 10 điểm cho 5 kênh, viết chuỗi Boolean và xem số hồ sơ khớp.</li>
         <li>13:00 Lọc 6 CV trên bảng ATS: kéo thẻ hoặc dùng menu “Chuyển sang…”.</li>
         <li>14:00 Phone screen: hỏi 3 trong 6 câu, từng câu một, để kiểm chứng một dòng trên CV.</li>
         <li>15:45 Sự cố: ứng viên hủy lịch, Hiring Manager giục tuyển nhanh.</li>
         <li>17:00 Soạn offer trong band, gửi thư từ chối, xử lý dữ liệu.</li>
-        <li>17:45 Báo cáo cuối ngày, suy ngẫm và góp ý, kiểm tra cuối (5 câu trên một trang), lời cảm ơn.</li>
+        <li>17:45 Báo cáo cuối ngày, suy ngẫm, video kết (10 giây), kiểm tra cuối (5 câu trên một trang) và góp ý, lời cảm ơn.</li>
       </ol>
       <H2>Thuật ngữ và xem lại</H2>
       <p>

@@ -523,6 +523,28 @@ async function run(mode, w) {
     await assertClickable(b, String(name))
     await act(b)
   }
+  /**
+   * v1.9 cutscenes. Playwright's Chromium has no H.264, so the video fails here and the overlay shows the poster with
+   * "Không phát được video" and an enabled "Tiếp tục" (tests/cutscene.mjs checks real playback in Edge). Either way
+   * the game must never get stuck: "Tiếp tục" when it is lit, else "Bỏ qua" once it shows (after 2 s).
+   */
+  const passCutscene = async (kind, where) => {
+    const cs = page.locator(`[data-cutscene="${kind}"]`)
+    const opened = await cs.waitFor({ timeout: 4000 }).then(() => true, () => false)
+    check(opened, `${where}: ${kind} cutscene did not open`)
+    if (!opened) return
+    check(await cs.evaluate((e) => e.getAttribute("aria-modal") === "true" && !!e.getAttribute("aria-label")), `${where}: ${kind} overlay lacks aria-modal / aria-label`)
+    check(mode === "noaudio" || (await audio())?.ducks >= 1, `${where}: music not ducked during the ${kind}`)
+    const go = page.locator("[data-cutscene-continue]")
+    await page.waitForFunction(() => { const c = document.querySelector("[data-cutscene-continue]"); const k = document.querySelector("[data-cutscene-skip]"); return (c && !c.disabled) || (k && getComputedStyle(k).visibility === "visible") }, null, { timeout: 6000 })
+    if (await go.isEnabled()) {
+      if (kb) await page.keyboard.press("Enter") // focus is on "Tiếp tục" once it lights up
+      else await go.click()
+    } else await act(page.locator("[data-cutscene-skip]"))
+    const closed = await cs.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false)
+    check(closed, `${where}: ${kind} cutscene did not close`)
+    await page.waitForTimeout(150)
+  }
   /** One question per screen: pick, "Tiếp", … ; the last screen is submitted by the caller ("Nộp bài"). */
   const answerTest = async (ans, post) => {
     const a = ans === "correct" ? CORRECT : ans
@@ -559,6 +581,7 @@ async function run(mode, w) {
   } else await page.fill("#tester", s.code)
   await act(page.getByRole("checkbox").first(), "Space")
   await act(page.getByRole("button", { name: "Chấp nhận nhiệm vụ", exact: true }))
+  await passCutscene("intro", "welcome")
 
   // ---------- pre-test (one question per screen)
   await page.getByText("Câu 1/5").waitFor()
@@ -740,6 +763,8 @@ async function run(mode, w) {
     check(card, "new tab did not show Welcome with the saved game")
     check(!(await tab.locator("[data-question],[data-boolean]").count()), "new tab jumped straight into the game")
     await tab.locator("[data-resume]").click()
+    await tab.waitForTimeout(500)
+    check(!(await tab.locator("[data-cutscene]").count()), "Chơi tiếp replayed the intro")
     await tab.getByRole("button", { name: "Tiếp tục: Lọc CV" }).waitFor()
     check((await tab.evaluate(() => location.hash)) === "#/sourcing", "Chơi tiếp did not return to sourcing")
     await tab.reload()
@@ -1090,6 +1115,7 @@ async function run(mode, w) {
   }
   await record("reflection-plan")
   await next("Tiếp tục: Kiểm tra cuối")
+  await passCutscene("outro", "reflection")
 
   // ---------- Kiểm tra cuối: the 5 questions on one page
   await page.locator("[data-final-q]").first().waitFor()
@@ -1166,6 +1192,10 @@ async function run(mode, w) {
   } else {
     await page.waitForFunction((code) => JSON.parse(localStorage.getItem("taday.v1.resultsQueue") ?? "[]").some((it) => it.payload.testerCode === code && it.sent), s.code, { timeout: 15000 }).catch(() => {})
     check((await mineQueued())[0]?.sent === true, "results queue: not marked sent after the send")
+    // v1.9 adds no field to the payload: exactly the v1.8.3 keys
+    const KEYS = "appVersion comment device durationMin finishedAt intention post postAnswers pre preAnswers sessionId startedAt testerCode usefulness"
+    const keys = Object.keys((await mineQueued())[0]?.payload ?? {}).sort().join(" ")
+    check(keys === KEYS, `payload keys changed: ${keys}`)
     check(posts.length - postsBefore === 1, `sheet: ${posts.length - postsBefore} POSTs after Nộp bài, expected 1`)
   }
   await record("posttest-result")
@@ -1239,6 +1269,7 @@ async function run(mode, w) {
   check(code2 !== s.code, `home: suggested code ${code2} repeats the last tester`)
   await act(page.getByRole("checkbox").first(), "Space")
   await act(page.getByRole("button", { name: "Chấp nhận nhiệm vụ", exact: true }))
+  await passCutscene("intro", "new run") // a new tester sees the intro again
   await page.getByText("Câu 1/5").waitFor()
   check((await hash()) === "#/pretest", `new run: hash ${await hash()}`)
 

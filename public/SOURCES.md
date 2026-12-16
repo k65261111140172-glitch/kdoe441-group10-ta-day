@@ -43,3 +43,9 @@ Bundled from npm via Fontsource (`@fontsource/*`), Vietnamese, Latin and Latin E
 | Emoji | Unicode characters drawn by the device's emoji font | No files included |
 
 Not used on purpose: Storyset, game-icons.net, neobrutalism components (the look was restyled by hand, nothing copied), Fluent Emoji files.
+
+# Video
+
+| Item | Source | Licence |
+|---|---|---|
+| Intro and outro cutscenes (`media/intro.mp4`, `media/outro.mp4`) and their posters | Made by Nhóm 10 and supplied with the v1.9 brief | Nhóm 10 (any meme, music or voice inside is listed by the group, not here) |

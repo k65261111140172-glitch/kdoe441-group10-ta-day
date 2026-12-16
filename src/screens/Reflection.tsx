@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, Copy, MessageCircleQuestion } from "lucide-react"
 import { useState } from "react"
 import { DocFrame } from "@/components/bits"
+import { playCutscene } from "@/components/cutscene"
 import { Details, NextButton, StepShell } from "@/components/StepShell"
 import { systemToast } from "@/components/SystemToast"
 import { Textarea } from "@/components/ui/textarea"
@@ -52,7 +53,12 @@ export function Reflection() {
       },
     })
     clearDraft(session?.id, "reflection")
-    next()
+    // v1.9: the outro sits between the last step and the post-test; its "Tiếp tục" goes on to the post-test.
+    // Once per playthrough: after a reload the button goes straight on.
+    if (session && !session.outroSeen) {
+      update({ outroSeen: true })
+      playCutscene("outro", next)
+    } else next()
   }
 
   const primary =

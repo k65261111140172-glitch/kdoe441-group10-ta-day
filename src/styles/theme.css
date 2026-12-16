@@ -736,3 +736,61 @@ body {
 .flip-card[data-flipped] .flip-card__back {
   visibility: visible;
 }
+
+/* ---------- v1.9 cutscenes (intro, outro) ---------- */
+/* opens: the dim layer fades in over 200 ms and the card grows from 0.96; closing plays it backwards */
+@keyframes cutscene-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cutscene-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cutscene-overlay[data-phase="open"] {
+  animation: cutscene-fade 200ms ease-out both;
+}
+.cutscene-overlay[data-phase="closing"] {
+  animation: cutscene-fade 200ms ease-in reverse both;
+}
+.cutscene-card[data-phase="open"] {
+  animation: cutscene-grow 200ms ease-out both;
+}
+.cutscene-card[data-phase="closing"] {
+  animation: cutscene-grow 200ms ease-in reverse both;
+}
+/* "Tiếp tục" lights up when the video ends: 2 soft pulses, then still */
+@keyframes cutscene-pulse {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+.cutscene-pulse {
+  animation: cutscene-pulse 700ms ease-in-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cutscene-overlay,
+  .cutscene-card,
+  .cutscene-pulse {
+    animation: none !important;
+  }
+}
+html[data-reduce-motion="true"] .cutscene-overlay,
+html[data-reduce-motion="true"] .cutscene-card,
+html[data-reduce-motion="true"] .cutscene-pulse {
+  animation: none !important;
+}

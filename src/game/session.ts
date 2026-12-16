@@ -45,6 +45,9 @@ export interface Session {
   meters?: string[]
   /** scripted interruptions already shown as toasts */
   interrupts?: string[]
+  /** v1.9 cutscenes already shown in this playthrough (this device only, never in the results payload) */
+  introSeen?: boolean
+  outroSeen?: boolean
 }
 
 export function newSession(testerCode: string): Session {

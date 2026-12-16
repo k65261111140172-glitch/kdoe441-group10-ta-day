@@ -1,6 +1,7 @@
 import { useSettings } from "@/lib/settings"
 import { MotionConfig } from "motion/react"
 import { useEffect, useRef } from "react"
+import { CutsceneHost } from "@/components/cutscene"
 import { GlossaryProvider } from "@/components/glossary"
 import { InboxProvider, Interruptions } from "@/components/inbox"
 import { Toaster } from "@/components/ui/sonner"
@@ -189,6 +190,7 @@ export default function App() {
             <Router />
             <Toaster position="top-right" offset={72} visibleToasts={1} />
             <ScoreHistorySheet />
+            <CutsceneHost />
           </InboxProvider>
         </GlossaryProvider>
       </MotionConfig>

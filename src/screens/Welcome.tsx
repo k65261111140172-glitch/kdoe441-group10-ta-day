@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown, Settings2 } from "lucide-react"
 import { Switch } from "radix-ui"
 import { useId, useMemo, useState } from "react"
+import { playCutscene } from "@/components/cutscene"
 import { Mascot, MascotBadge } from "@/components/SystemToast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,7 +14,7 @@ import { nextTesterCode } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 
 export function Welcome() {
-  const { start, saved, resume } = useGame()
+  const { start, update, saved, resume } = useGame()
   const settings = useSettings()
   const suggested = useMemo(() => nextTesterCode(), [])
   const [code, setCode] = useState(suggested)
@@ -65,6 +66,10 @@ export function Welcome() {
                 unlockAudio()
                 start(code.trim().toUpperCase())
                 playSfx("success")
+                // v1.9: the intro plays over the next screen (the warm-up questions), started inside this click so
+                // it has sound; "Tiếp tục" or "Bỏ qua" just closes it. Shown once per playthrough.
+                playCutscene("intro", () => {})
+                update({ introSeen: true })
               }
             }}
           >

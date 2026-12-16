@@ -1,5 +1,13 @@
 # Change log
 
+## v1.9: video mở đầu và video kết, 2026-12-16
+
+- **Vấn đề:** Game vào thẳng 5 câu khởi động và kết thúc bằng bài kiểm tra, chưa có phần dẫn chuyện cho cốt truyện "sinh viên FTU nhập vào cơ thể một TA".
+- **Thay đổi:** Thêm 2 video nhóm làm (1280×720, có chữ sẵn trong hình). Video mở đầu (14 giây) phát ngay sau khi bấm "Chấp nhận nhiệm vụ" hợp lệ, trên màn 5 câu khởi động. Video kết (10 giây) phát khi bấm "Tiếp tục: Kiểm tra cuối" ở bước Suy ngẫm, trước bài kiểm tra cuối. Cả hai dùng chung lớp phủ `CutscenePlayer` (src/components/cutscene.tsx): nền tối, thẻ video 16:9 viền mực, Sếp Cặp và chip "Đoạn mở đầu" hoặc "Nhiệm vụ hoàn thành", nút loa, thanh tiến trình cam (chỉ hiển thị). "Bỏ qua" hiện sau 2 giây. "Tiếp tục" chỉ sáng khi video hết, nhấp nháy 2 lần rồi đứng yên. Phím Space tạm dừng, M tắt tiếng, Esc bỏ qua, Enter tiếp tục; Tab không ra khỏi lớp phủ. Video lỗi thì hiện ảnh poster, dòng "Không phát được video" và "Tiếp tục" bấm được ngay. Mỗi lượt chơi chỉ xem mỗi video một lần (tải lại trang, quay lại, "Chơi tiếp" không phát lại); tester mới xem lại từ đầu. Nhạc nền nhỏ lại trong lúc video phát. Video mở đầu tải trước ở màn chào, video kết tải trước từ bước Báo cáo.
+- **Lý do:** Mở và kết câu chuyện cho người chơi, nhưng không bao giờ chặn đường: bỏ qua được, và lỗi video không làm kẹt game.
+
+Không đổi: cách tính điểm, mã lựa chọn, câu hỏi trước và sau, dữ liệu gửi về Sheet (không thêm trường nào; kiểm tra tự động so đúng 14 trường như v1.8.3), cách đo thời gian. Thời gian xem video **có** tính vào thời lượng phiên (`durationMin`): đồng hồ bắt đầu lúc bấm "Chấp nhận nhiệm vụ" (trước video mở đầu) và dừng lúc nộp bài kiểm tra cuối (sau video kết), nên một lượt xem hết cả hai video dài thêm khoảng 24 giây. Trong file CSV của trang quản trị, thời gian video mở đầu nằm trong bước khởi động (`pretest`), video kết nằm trong bước Suy ngẫm (`reflection`). Bản tiếng Anh (repo riêng) chưa có video. Kiểm tra tự động mới: tests/cutscene.mjs (chạy bằng Edge vì Chromium của Playwright không có H.264) ở 1280 và 390 px.
+
 ## v1.8.3: điểm giải thích ở cuối ngày, thẻ chỉ đúng chỗ, phễu cộng khớp, báo cáo gọn, 2026-12-16
 
 ### 1. Giải thích cách tính điểm ngay từ đầu làm rối
