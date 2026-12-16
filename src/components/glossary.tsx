@@ -9,6 +9,7 @@ import { AnchoredCard, useHoverCard } from "@/components/anchored"
 import { MeterIntroCard, usePendingMeterIntro } from "@/components/meters"
 import { reducedMotion, useSettings } from "@/lib/settings"
 import { cn } from "@/lib/utils"
+import { useT } from "@/i18n"
 
 /*
  * v1.8 glossary terms nobody can miss.
@@ -79,7 +80,8 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
       update({ terms: next })
       const to = document.querySelector("[data-glossary-btn]")?.getBoundingClientRect()
       if (from && to && !reducedMotion()) setFlights((f) => [...f, { id: Date.now(), label: GLOSSARY[k].short, from: from.getBoundingClientRect(), to }])
-      if (toast) systemToast("term", `Bạn nhặt được thẻ: ${GLOSSARY[k].short}`, { label: "Thẻ mới" })
+      // the default "term" label is "Thẻ mới"; both lines are components, so an open toast follows the VI | EN pill
+      if (toast) systemToast("term", <TermToastText k={k} />)
     },
     [update],
   )
@@ -125,24 +127,31 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/** "Bạn nhặt được thẻ: JD", read at render. */
+function TermToastText({ k }: { k: TermKey }) {
+  return <>{useT().shell.glossary.toast(GLOSSARY[k].short)}</>
+}
+
 /** HUD button "📖 7/20": collected terms out of all terms. */
 export function GlossaryButton() {
   const { openGlossary } = useGlossary()
   const { collected, total } = useTermProgress()
+  const t = useT().shell.glossary
   return (
     <button
       type="button"
       onClick={() => openGlossary(null)}
       className="hud-btn"
-      title={`Đã nhặt ${collected} trên ${total} thẻ thuật ngữ`}
+      title={t.buttonTitle(collected, total)}
       data-glossary-btn
       data-collected={collected}
     >
       <span aria-hidden>📖</span>
-      <span className="num">
+      {/* v1.10 (room for the VI | EN pill): on phones the count is read out only (the panel shows it); the word is read out only */}
+      <span className="num max-sm:sr-only">
         {collected}/{total}
       </span>
-      <span className="sr-only xl:not-sr-only">Thuật ngữ</span>
+      <span className="sr-only">{t.button}</span>
     </button>
   )
 }
@@ -152,23 +161,24 @@ function GlossarySheet() {
   const keys = filter ?? GLOSSARY_ORDER
   const got = keys.filter((k) => collected.includes(k))
   const rest = keys.filter((k) => !collected.includes(k))
+  const t = useT().shell.glossary
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto sm:max-w-md" data-glossary-panel>
         <SheetHeader className="border-b-2 border-ink bg-card">
-          <SheetTitle className="font-display text-xl font-extrabold">📖 Thuật ngữ</SheetTitle>
+          <SheetTitle className="font-display text-xl font-extrabold">{t.title}</SheetTitle>
           <SheetDescription className="text-sm text-ink">
             {filter ? (
               <button type="button" className="text-link underline-offset-2 hover:underline" onClick={() => openGlossary(null)}>
-                Xem tất cả {GLOSSARY_ORDER.length} thuật ngữ
+                {t.seeAll(GLOSSARY_ORDER.length)}
               </button>
             ) : (
-              `Đã nhặt ${got.length}/${GLOSSARY_ORDER.length} thẻ. Thẻ đã nhặt ở trên cùng.`
+              t.progress(got.length, GLOSSARY_ORDER.length)
             )}
           </SheetDescription>
         </SheetHeader>
         {got.length > 0 && (
-          <ul className="grid grid-cols-2 gap-2 px-4 pt-4" aria-label="Thẻ đã nhặt">
+          <ul className="grid grid-cols-2 gap-2 px-4 pt-4" aria-label={t.collectedList}>
             {got.map((k) => (
               <li key={k} className="rounded-[10px] border-2 border-ink bg-accent-50 px-2.5 py-1.5" data-glossary={k}>
                 <div className="font-display font-extrabold leading-tight">✓ {GLOSSARY[k].short}</div>
@@ -182,7 +192,7 @@ function GlossarySheet() {
             <div key={key} className="py-3" data-glossary={key}>
               <dt className="flex flex-wrap items-center gap-2 font-display text-[17px] font-extrabold">
                 {GLOSSARY[key].term}
-                {collected.includes(key) ? <span className="badge badge--ok">✓ Đã nhặt</span> : <span className="badge">Chưa nhặt</span>}
+                {collected.includes(key) ? <span className="badge badge--ok">{t.collected}</span> : <span className="badge">{t.notCollected}</span>}
               </dt>
               <dd className="mt-0.5 text-sm">{GLOSSARY[key].text}</dd>
               {key === "boolean" && (
@@ -214,14 +224,17 @@ function GlossarySheet() {
 
 /** The body of a term card: name, short definition, one example. */
 function CardBody({ k, fresh }: { k: TermKey; fresh?: boolean }) {
+  const t = useT().shell
   return (
     <>
       <div className="term-card__head">
-        {fresh && <span className="term-card__new">MỚI</span>}
+        {fresh && <span className="term-card__new">{t.common.new}</span>}
         <span aria-hidden>📒</span> {GLOSSARY[k].term}
       </div>
       <div>{TERM_CARDS[k].def}</div>
-      <div className="term-card__ex">Ví dụ: {TERM_CARDS[k].ex}</div>
+      <div className="term-card__ex">
+        {t.glossary.example} {TERM_CARDS[k].ex}
+      </div>
     </>
   )
 }
@@ -236,6 +249,7 @@ export function Term({ k, children, className }: { k: TermKey; children?: ReactN
   const id = useId()
   const card = useHoverCard({ delayIn: 180, focusOpens: false })
   const label = children ?? GLOSSARY[k].short
+  const t = useT().shell.glossary
   useEffect(() => {
     if (card.open) collect(k, null, false)
   }, [card.open, collect, k])
@@ -243,7 +257,7 @@ export function Term({ k, children, className }: { k: TermKey; children?: ReactN
     <>
       <button ref={btn} type="button" className={cn("term", className)} data-term={k} aria-expanded={card.open} {...card.target}>
         {label}
-        <span className="sr-only"> (thuật ngữ, bấm để xem giải thích)</span>
+        <span className="sr-only">{t.termSr}</span>
       </button>
       <AnchoredCard
         id={`term:${k}:${id}`}
@@ -284,6 +298,7 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
   const slotRef = useRef<HTMLDivElement>(null)
   const blockRef = useRef<HTMLElement | null>(null)
   const rescan = useRef<() => void>(() => {})
+  const t = useT().shell
 
   // which terms are on screen in the block (outside documents), in reading order.
   // The block is found from the slot itself: a parent's ref is not attached yet when this runs.
@@ -364,7 +379,7 @@ export function TermCardSlot({ scope, partKey }: { scope?: RefObject<HTMLElement
             }}
             data-term-ok
           >
-            Đã hiểu ✓
+            {t.common.gotIt}
           </button>
         </AnchoredCard>
       )}

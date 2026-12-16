@@ -3,12 +3,14 @@ import type { ComponentProps, ReactNode } from "react"
 import { FACTS, type FactKey } from "@/content/facts"
 import { characterAvatar } from "@/lib/avatar"
 import { cn } from "@/lib/utils"
+import { useT } from "@/i18n"
 
 /** Marks hypothetical (made-up) numbers. Neutral: it is information, not a warning. */
 export function HypoBadge({ className, children }: { className?: string; children?: ReactNode }) {
+  const t = useT().shell.bits
   return (
     <span className={cn("inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-xs", className)}>
-      {children ?? "Dữ liệu giả định"}
+      {children ?? t.hypothetical}
     </span>
   )
 }
@@ -16,22 +18,23 @@ export function HypoBadge({ className, children }: { className?: string; childre
 /** A real-world fact with its source (from content/facts.ts only). */
 export function FactChip({ k, className }: { k: FactKey; className?: string }) {
   const f = FACTS[k]
+  const t = useT().shell.bits
   return (
     <figure className={cn("rounded-r-md border-l-4 border-tangerine bg-brand-50 py-1.5 pl-3 pr-2 text-sm", className)}>
       <blockquote>
-        <span className="font-display font-extrabold">📌 Thực tế nghề: </span>
+        <span className="font-display font-extrabold">{t.fact}</span>
         {f.text}
       </blockquote>
-      <figcaption className="text-[13px]">Nguồn: {f.source}</figcaption>
+      <figcaption className="text-[13px]">
+        {t.source} {f.source}
+      </figcaption>
     </figure>
   )
 }
 
-const QUALITY_LABEL = { good: "Tốt", ok: "Tạm được", bad: "Chưa tốt" } as const
-
 export function QualityIcon({ q, className }: { q: "good" | "ok" | "bad" | boolean; className?: string }) {
   const v = q === true ? "good" : q === false ? "bad" : q
-  const label = QUALITY_LABEL[v]
+  const label = useT().shell.bits.quality[v]
   if (v === "good") return <CircleCheck className={cn("size-5 shrink-0 text-success", className)} aria-label={label} role="img" />
   if (v === "ok") return <CircleMinus className={cn("size-5 shrink-0 text-accent-600", className)} aria-label={label} role="img" />
   return <CircleX className={cn("size-5 shrink-0 text-destructive", className)} aria-label={label} role="img" />
@@ -50,10 +53,11 @@ export function PersonAvatar({
   size?: number
   className?: string
 }) {
+  const t = useT().shell.bits
   return (
     <img
       src={characterAvatar(seed, bg)}
-      alt={`Ảnh đại diện minh họa của ${name}`}
+      alt={t.avatarAlt(name)}
       width={size}
       height={size}
       className={cn("shrink-0 rounded-full", className)}

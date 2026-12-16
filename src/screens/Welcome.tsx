@@ -5,8 +5,9 @@ import { playCutscene } from "@/components/cutscene"
 import { Mascot, MascotBadge } from "@/components/SystemToast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { MASCOT, NAV_STEPS, STEPS } from "@/content/steps"
+import { NAV_STEPS, STEP_TEXT, STEPS } from "@/content/steps"
 import type { Session } from "@/game/session"
+import { useT } from "@/i18n"
 import { useGame } from "@/game/store"
 import { setSettings, useSettings, type Settings } from "@/lib/settings"
 import { playSfx, unlockAudio } from "@/lib/sound"
@@ -21,6 +22,7 @@ export function Welcome() {
   const [consent, setConsent] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const settingsId = useId()
+  const w = useT().start.welcome
   // T01… for testers; TEAM01… for the team's own test runs (the sheet marks them Include = N)
   const valid = /^(T\d{2,3}|TEAM\d{1,3})$/.test(code.trim().toUpperCase())
   const ready = valid && consent
@@ -35,13 +37,13 @@ export function Welcome() {
             <div className="sys-window__header sys-window__header--loud">
               <MascotBadge />
               <h1 id="mission-h" className="m-0 text-[1.15rem] leading-tight">
-                {MASCOT}
+                {STEP_TEXT.mascot}
               </h1>
-              <span className="chip ml-auto bg-card font-body text-[13px]">⏱ 15 đến 20 phút</span>
+              <span className="chip ml-auto bg-card font-body text-[13px]">{w.duration}</span>
             </div>
             <div className="sys-window__body">
               <p className="text-pretty text-lg font-semibold leading-snug" data-mission-text>
-                Phát hiện linh hồn sinh viên FTU trong cơ thể một TA. Nhiệm vụ: vượt qua 1 ngày thử việc và đạt KPI để quay về.
+                {w.mission}
               </p>
             </div>
           </section>
@@ -59,7 +61,7 @@ export function Welcome() {
           )}
           <form
             className="block p-5"
-            aria-label={saved ? "Bắt đầu lượt chơi mới" : "Nhận nhiệm vụ"}
+            aria-label={saved ? w.formNew : w.formStart}
             onSubmit={(e) => {
               e.preventDefault()
               if (ready) {
@@ -74,7 +76,7 @@ export function Welcome() {
             }}
           >
             <label htmlFor="tester" className="text-sm font-semibold">
-              Mã tester
+              {w.testerLabel}
             </label>
             <Input
               id="tester"
@@ -88,13 +90,13 @@ export function Welcome() {
             />
             {!valid && (
               <p id="tester-err" className="mt-1 text-[13px] font-semibold text-coral-text">
-                ⚠ Chữ T và 2 đến 3 chữ số, ví dụ T01. Nhóm chạy thử dùng TEAM01.
+                {w.testerError}
               </p>
             )}
 
             <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-[15px] leading-snug">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-[18px] shrink-0 accent-tangerine" />
-              <span>Tôi đồng ý tham gia ẩn danh và có thể dừng bất cứ lúc nào.</span>
+              <span>{w.consent}</span>
             </label>
 
             <button
@@ -105,45 +107,46 @@ export function Welcome() {
               className="mt-3 inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-link hover:underline"
               data-settings-toggle
             >
-              <Settings2 className="size-4" aria-hidden /> Cài đặt
+              <Settings2 className="size-4" aria-hidden /> {w.settings}
               <ChevronDown className={cn("size-3.5 transition-transform duration-150", showSettings && "rotate-180")} aria-hidden />
             </button>
             <fieldset id={settingsId} hidden={!showSettings} className="mt-2 space-y-1 border-t-[1.5px] border-soft-line pt-2">
-              <legend className="sr-only">Cài đặt</legend>
-              <SettingRow k="music" label="🎵 Nhạc nền" settings={settings} />
-              <SettingRow k="sfx" label="🔔 Hiệu ứng âm thanh" settings={settings} />
-              <SettingRow k="instant" label="💬 Tin nhắn hiện ngay" settings={settings} />
-              <SettingRow k="noTimeLimit" label="⏱ Không giới hạn thời gian" settings={settings} />
+              <legend className="sr-only">{w.settings}</legend>
+              <SettingRow k="music" label={w.music} settings={settings} />
+              <SettingRow k="sfx" label={w.sfx} settings={settings} />
+              <SettingRow k="instant" label={w.instant} settings={settings} />
+              <SettingRow k="noTimeLimit" label={w.noTimeLimit} settings={settings} />
             </fieldset>
 
             <Button type="submit" size="lg" variant={saved ? "outline" : "default"} disabled={!ready} className={cn("mt-4 w-full gap-2", !saved && "h-12")} data-start>
-              {saved ? "Nhận nhiệm vụ mới" : "Chấp nhận nhiệm vụ"} <ArrowRight className="size-4" aria-hidden />
+              {saved ? w.startNew : w.accept} <ArrowRight className="size-4" aria-hidden />
             </Button>
           </form>
         </div>
       </div>
-      <p className="border-t-[1.5px] border-soft-line py-3 text-[13px]">KDOE441, Nhóm 10. Công ty và nhân vật đều hư cấu.</p>
+      <p className="border-t-[1.5px] border-soft-line py-3 text-[13px]">{w.footer}</p>
     </div>
   )
 }
 
 /** Shown when this device has a saved game that this tab has not resumed (new visit, shared laptop). */
 function ResumeCard({ s, onResume }: { s: Session; onResume: () => void }) {
+  const r = useT().start.resume
   const done = s.stage === "thanks"
   const idx = NAV_STEPS.findIndex((n) => n.stage === s.stage)
-  const where = idx >= 0 ? `bước ${idx + 1}/7, ${NAV_STEPS[idx].label}` : STEPS[s.stage].title.replace(/\[([^\]]+)\]\(\w+\)/g, "$1")
+  const where = idx >= 0 ? r.where(idx + 1, NAV_STEPS[idx].label) : STEPS[s.stage].title.replace(/\[([^\]]+)\]\(\w+\)/g, "$1")
   return (
     <section className="rounded-[14px] border-2 border-ink bg-accent-50 p-5 shadow-sticker" aria-labelledby="resume-title">
       <h2 id="resume-title" className="text-lg">
-        ⏸ {done ? "Lượt chơi trước trên máy này" : "Lượt chơi đang dở"}
+        ⏸ {done ? r.titleDone : r.titleOpen}
       </h2>
       <p className="mt-1 text-sm">
-        Mã <span className="num font-semibold">{s.testerCode}</span>, {done ? "đã chơi xong." : `đang ở ${where}.`}
+        {r.code} <span className="num font-semibold">{s.testerCode}</span>, {done ? r.finished : r.at(where)}
       </p>
       <Button type="button" size="lg" onClick={onResume} className="mt-4 h-12 w-full gap-2" data-resume>
-        {done ? "Xem kết quả" : "Chơi tiếp"} <ArrowRight className="size-4" aria-hidden />
+        {done ? r.see : r.cont} <ArrowRight className="size-4" aria-hidden />
       </Button>
-      <p className="mt-2 text-sm">Người chơi mới: nhập mã bên dưới.</p>
+      <p className="mt-2 text-sm">{r.newPlayer}</p>
     </section>
   )
 }

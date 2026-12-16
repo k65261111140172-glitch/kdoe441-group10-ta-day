@@ -13,6 +13,7 @@ import { MascotBadge } from "@/components/SystemToast"
 import { gotoStage } from "@/lib/nav"
 import { pts, xpInfo } from "@/lib/xp"
 import { cn } from "@/lib/utils"
+import { useT } from "@/i18n"
 import { FactChip, QualityIcon } from "./bits"
 
 /*
@@ -80,20 +81,21 @@ export function StepShell({
 }) {
   const meta = STEPS[stage]
   const { session, review } = useGame()
+  const t = useT().shell.step
   const prev = prevReviewable(stage)
   const allDone = !!parts && part >= parts.length
   const n = parts ? Math.min(part, parts.length - 1) : 0
 
   const hintNode = result && !review ? result : (hint ?? task ?? (meta.instruction ? meta.instruction : undefined))
   const hintEl = typeof hintNode === "string" ? <RichText text={hintNode} /> : hintNode
-  const title = focusTitle ?? (parts ? (allDone ? "Kết quả" : parts[n]) : plain(meta.title))
+  const title = focusTitle ?? (parts ? (allDone ? t.result : parts[n]) : plain(meta.title))
 
   const backBtn =
     back && !review ? (
       back
     ) : prev ? (
       <button type="button" onClick={() => gotoStage(prev)} className="btn-ghost inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[15px]" data-back>
-        <ArrowLeft className="size-4" aria-hidden /> Quay lại
+        <ArrowLeft className="size-4" aria-hidden /> {t.back}
       </button>
     ) : null
   const main =
@@ -117,7 +119,7 @@ export function StepShell({
         {review && (
           <div className="mb-3 flex items-center gap-2 rounded-[12px] border-[1.5px] border-soft-line bg-card px-3 py-2 text-sm" role="status">
             <Info className="size-4 shrink-0" aria-hidden />
-            <span>Đang xem lại, lựa chọn đã lưu.</span>
+            <span>{t.reviewing}</span>
           </div>
         )}
 
@@ -128,7 +130,7 @@ export function StepShell({
             {children}
             {/* a bare screen draws its own focus block; a primary passed anyway still shows (never dropped) */}
             {primary && actions && (
-              <div className="focus-actions mt-4" role="group" aria-label="Điều hướng bước" data-step-nav>
+              <div className="focus-actions mt-4" role="group" aria-label={t.nav} data-step-nav>
                 {actions}
               </div>
             )}
@@ -146,7 +148,7 @@ export function StepShell({
               {parts && !allDone && parts.slice(part + 1).map((p, i) => <PartLine key={p} n={part + 2 + i} title={p} state="locked" after={part + 1 + i} />)}
             </div>
             {aside && (
-              <aside className={cn("side-panel min-w-0 space-y-4", asideFirst && "order-first lg:order-none")} aria-label="Thông tin tham khảo">
+              <aside className={cn("side-panel min-w-0 space-y-4", asideFirst && "order-first lg:order-none")} aria-label={t.aside}>
                 {aside}
               </aside>
             )}
@@ -162,26 +164,27 @@ export function MissionHeader({ stage, step, scored }: { stage: StageKey; step?:
   const meta = STEPS[stage]
   const mission = MISSIONS[stage]
   const { session, cvs } = useGame()
+  const t = useT().shell.step
   const [open, setOpen] = useState(false)
   const xp = useMemo(() => (session && mission ? xpInfo(session, stage, cvs) : undefined), [session, stage, cvs, mission])
   const done = !!session?.stepTimes?.[stage] || !!scored
   return (
-    <section className="sys-window" aria-label="Nhiệm vụ hiện tại">
+    <section className="sys-window" aria-label={t.mission}>
       <div className="sys-window__header">
         <MascotBadge />
         <h1 className="m-0 text-[1rem] leading-tight" data-mission={mission?.id}>
-          {mission ? `${mission.id} ${mission.title}` : plain(meta.title)}
+          {mission ? `${t.missionId(mission.id)} ${mission.title}` : plain(meta.title)}
         </h1>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {step && step.of > 1 && (
             <span className="font-body text-sm font-semibold" data-part-count>
-              Bước {step.n} trên {step.of}
+              {t.partOf(step.n, step.of)}
             </span>
           )}
           {xp && xp.stepMax > 0 && (
-            <MeterInfo id="step" label={done ? `Điểm bước này: ${pts(xp.stepEarned)} trên ${xp.stepMax}` : `Bước này tối đa ${xp.stepMax} điểm`} value={done ? `${pts(xp.stepEarned)}/${xp.stepMax}` : undefined}>
+            <MeterInfo id="step" label={done ? t.scoreDone(pts(xp.stepEarned), xp.stepMax) : t.scoreMax(xp.stepMax)} value={done ? `${pts(xp.stepEarned)}/${xp.stepMax}` : undefined}>
               <span className="chip chip--xp whitespace-nowrap" data-step-score={done ? xp.stepEarned : ""}>
-                ⭐ {done ? `Đạt ${pts(xp.stepEarned)}/${xp.stepMax}` : `Tối đa ${xp.stepMax}`}
+                ⭐ {done ? t.chipDone(pts(xp.stepEarned), xp.stepMax) : t.chipMax(xp.stepMax)}
               </span>
             </MeterInfo>
           )}
@@ -192,8 +195,8 @@ export function MissionHeader({ stage, step, scored }: { stage: StageKey; step?:
               aria-expanded={open}
               aria-controls={`brief-${stage}`}
               className="inline-flex size-8 items-center justify-center gap-0.5 rounded-md font-body text-base font-semibold text-link hover:bg-hover"
-              aria-label="Chi tiết nhiệm vụ"
-              title="Chi tiết nhiệm vụ"
+              aria-label={t.missionDetails}
+              title={t.missionDetails}
               data-details
             >
               <span aria-hidden>ℹ</span>
@@ -228,6 +231,7 @@ export function MissionHeader({ stage, step, scored }: { stage: StageKey; step?:
 
 /** A part that is not the current one: done ("✓ Xong") or locked ("🔒 Sau bước n"). Quiet. */
 export function PartLine({ n, title, state, after, onOpen }: { n: number; title: ReactNode; state: "done" | "locked"; after?: number; onOpen?: () => void }) {
+  const t = useT().shell.step
   return (
     <section className={cn("part-block", state === "done" ? "block--done" : "block--locked")} data-part={state}>
       <h2 className="block__title">
@@ -237,13 +241,13 @@ export function PartLine({ n, title, state, after, onOpen }: { n: number; title:
           {state === "done" ? (
             onOpen ? (
               <button type="button" onClick={onOpen} className="font-body font-semibold text-link hover:underline">
-                ✓ Xong, xem lại
+                {t.doneReview}
               </button>
             ) : (
-              "✓ Xong"
+              t.done
             )
           ) : (
-            `🔒 Sau bước ${after}`
+            t.after(after ?? n - 1)
           )}
         </span>
       </h2>
@@ -275,8 +279,9 @@ export function FocusBlock({
 }) {
   const ref = useRef<HTMLElement>(null)
   const id = useId()
+  const t = useT().shell.step
   return (
-    <section ref={ref} className={cn("is-focus", className)} data-focus-label="LÀM TIẾP" data-anchor="" aria-labelledby={id}>
+    <section ref={ref} className={cn("is-focus", className)} data-focus-label={t.focusLabel} data-anchor="" aria-labelledby={id}>
       <h2 id={id} className="block__title">
         {n !== undefined && <span className="step-num">{n}</span>}
         <span className="min-w-0">{title}</span>
@@ -285,7 +290,7 @@ export function FocusBlock({
       <TermCardSlot partKey={partKey ?? String(title)} />
       <div className="mt-3 min-w-0">{children}</div>
       {actions ? (
-        <div className="focus-actions" role="group" aria-label="Điều hướng bước" data-step-nav>
+        <div className="focus-actions" role="group" aria-label={t.nav} data-step-nav>
           {actions}
         </div>
       ) : (
@@ -296,13 +301,14 @@ export function FocusBlock({
 }
 
 /** "ℹ Chi tiết": background and full explanations, closed by default (not rendered while closed). */
-export function Details({ children, label = "Chi tiết", className }: { children: ReactNode; label?: string; className?: string }) {
+export function Details({ children, label, className }: { children: ReactNode; label?: string; className?: string }) {
+  const t = useT().shell.step
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
     <div className={className}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={id} className="inline-flex items-center gap-1 rounded-md text-sm font-semibold text-link hover:underline" data-details>
-        <span aria-hidden>ℹ</span> {label}
+        <span aria-hidden>ℹ</span> {label ?? t.details}
         <ChevronDown className={cn("size-3.5 transition-transform duration-150", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
@@ -398,6 +404,7 @@ export function FeedbackPanel({
   children?: ReactNode
 }) {
   const met = criteria.filter((c) => c.met).length
+  const t = useT().shell.step
   const { review } = useGame()
   useEffect(() => {
     if (!review) playSfx("system-confirm")
@@ -416,7 +423,7 @@ export function FeedbackPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[1.05rem]">{headline}</h3>
         <span className={cn("chip", met === criteria.length ? "bg-success-100" : "bg-accent-100")}>
-          {met === criteria.length ? "✓" : "⚠"} {met}/{criteria.length} đạt
+          {met === criteria.length ? "✓" : "⚠"} {t.metCount(met, criteria.length)}
         </span>
       </div>
       {output && <div className="mt-1">{output}</div>}
@@ -425,7 +432,7 @@ export function FeedbackPanel({
           <li key={c.label} className="flex items-start gap-2 leading-snug">
             <QualityIcon q={c.met} className="mt-0.5 size-4.5" />
             <span>
-              {c.label} <span className="sr-only">{c.met ? "đạt" : "chưa đạt"}</span>
+              {c.label} <span className="sr-only">{c.met ? t.met : t.notMet}</span>
               {!c.met && c.fix && (
                 <span className="mt-0.5 block text-[13px] text-ink-2" data-criterion-fix>
                   {c.fix}

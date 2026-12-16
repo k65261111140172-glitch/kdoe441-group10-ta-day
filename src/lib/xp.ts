@@ -5,6 +5,7 @@
 import { BAND } from "@/content/company"
 import type { StageKey } from "@/content/steps"
 import { computeOutcome, type LedgerGroup, type ScoreStep } from "@/game/engine"
+import { tr } from "@/i18n"
 import type { CV } from "@/game/cvgen"
 import type { Session } from "@/game/session"
 
@@ -95,15 +96,25 @@ export function gradeOf(earnedShare: number): Grade {
   return (GRADE_CUTOFFS.find((g) => earnedShare >= g.min) ?? GRADE_CUTOFFS[GRADE_CUTOFFS.length - 1]).grade
 }
 
+/** One scored step; `name` is read from t.report.stepName in the language on screen each time it is used. */
+const scoreStep = (step: ScoreStep, stage: StageKey, time: string) => ({
+  step,
+  stage,
+  time,
+  get name(): string {
+    return tr().report.stepName[step]
+  },
+})
+
 /** The 7 scored steps in the order of the day, with their clock time and short name. */
-export const SCORE_STEPS: { step: ScoreStep; stage: StageKey; time: string; name: string }[] = [
-  { step: "intake", stage: "intake", time: "09:00", name: "Intake" },
-  { step: "sourcing", stage: "sourcing", time: "10:30", name: "Sourcing" },
-  { step: "screening", stage: "screening", time: "13:00", name: "Lọc CV" },
-  { step: "phone", stage: "phone", time: "14:00", name: "Phone screen" },
-  { step: "crisis", stage: "crisis", time: "15:45", name: "Sự cố" },
-  { step: "offer", stage: "offer", time: "17:00", name: "Offer" },
-  { step: "report", stage: "dashboard", time: "17:45", name: "Báo cáo" },
+export const SCORE_STEPS: { step: ScoreStep; stage: StageKey; time: string; readonly name: string }[] = [
+  scoreStep("intake", "intake", "09:00"),
+  scoreStep("sourcing", "sourcing", "10:30"),
+  scoreStep("screening", "screening", "13:00"),
+  scoreStep("phone", "phone", "14:00"),
+  scoreStep("crisis", "crisis", "15:45"),
+  scoreStep("offer", "offer", "17:00"),
+  scoreStep("report", "dashboard", "17:45"),
 ]
 
 /** Points per step (x10) out of the step's maximum, from the ledger groups. */

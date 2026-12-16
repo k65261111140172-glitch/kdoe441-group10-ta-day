@@ -9,9 +9,10 @@ import { Details, FeedbackPanel, FocusBlock, NextButton, StepShell, scrollToFeed
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { PEOPLE } from "@/content/company"
-import { CANCEL_ACTIONS, CANCEL_CONTEXT, CANCEL_MESSAGE, CANCEL_PICK, CRISIS_SECONDS, HM_PUSH, HM_REPLIES, RUSH_STOP, TIMEOUT_NOTE } from "@/content/crisis"
+import { CANCEL_ACTIONS, CANCEL_PICK, CRISIS_SECONDS, CRISIS_TEXT, HM_PUSH, HM_REPLIES, RUSH_STOP } from "@/content/crisis"
 import type { Option } from "@/content/types"
 import { useGame } from "@/game/store"
+import { tr, useT, type Dict } from "@/i18n"
 import { hashStage, useHash } from "@/lib/nav"
 import { reducedMotion, useSettings } from "@/lib/settings"
 import { playNotify, playSfx } from "@/lib/sound"
@@ -19,47 +20,32 @@ import { scaled } from "@/lib/timing"
 import { cn } from "@/lib/utils"
 import { MeterInfo, MeterIntroSlot } from "@/components/meters"
 
-const PARTS = ["Hủy lịch", "Hiring Manager giục"]
-
-/** Short labels for the result rows after submitting (v1.8.2: the option cards show the full sentence). */
-const SHORT: Record<string, string> = {
-  call: "Gọi ngay ứng viên",
-  notify: "Báo Hiring Manager",
-  online: "Hẹn online 19:00",
-  scold: "Email nhắc nhở",
-  remove: "Xóa khỏi pipeline",
-  wait: "Chờ đến 16:00",
-  data: "Số liệu, fast-track",
-  clarify: "Hỏi lại",
-  rush: "Offer ngay",
-  refuse: "Từ chối",
-}
-
 type Effect = { icon: "⏱" | "💰" | "⭐"; text: string; good: boolean }
 /**
  * Consequence chips (⏱ thời gian, 💰 chi phí, ⭐ trải nghiệm ứng viên), read only from the option's
  * existing KPI effect and its feedback line. Shown after the choice, so they never give the answer away.
  */
-function effectsOf(o: Option): Effect[] {
+function effectsOf(o: Option, t: Dict["crisis"]): Effect[] {
   const k = o.kpi ?? {}
   const out: Effect[] = []
-  if (k.leadTime) out.push({ icon: "⏱", text: k.leadTime < 0 ? "Nhanh" : "Chậm", good: k.leadTime < 0 })
-  else if (o.id === "notify") out.push({ icon: "⏱", text: "Nhanh", good: true })
-  if (k.risk) out.push({ icon: "💰", text: "Rủi ro", good: false })
-  if (k.cx) out.push({ icon: "⭐", text: k.cx > 0 ? "Tốt" : "Giảm", good: k.cx > 0 })
+  if (k.leadTime) out.push({ icon: "⏱", text: k.leadTime < 0 ? t.effect.fast : t.effect.slow, good: k.leadTime < 0 })
+  else if (o.id === "notify") out.push({ icon: "⏱", text: t.effect.fast, good: true })
+  if (k.risk) out.push({ icon: "💰", text: t.effect.risk, good: false })
+  if (k.cx) out.push({ icon: "⭐", text: k.cx > 0 ? t.effect.good : t.effect.down, good: k.cx > 0 })
   return out
 }
 
+/** Content uses "15–20"; the UI writes ranges with a word ("đến" / "to"). */
+const noDash = (text: string) => text.replace(/\s*[\u2013\u2014]\s*/g, tr().crisis.rangeWord)
 
-/** Content uses "15–20"; the UI writes ranges with "đến". */
-const noDash = (t: string) => t.replace(/\s*[\u2013\u2014]\s*/g, " đến ")
-
-const DIM: Record<Effect["icon"], string> = { "⏱": "Thời gian", "💰": "Chi phí", "⭐": "Trải nghiệm ứng viên" }
+const dimOf = (icon: Effect["icon"], t: Dict["crisis"]) => (icon === "⏱" ? t.dim.time : icon === "💰" ? t.dim.cost : t.dim.cx)
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 
 export function Crisis() {
   const { session, cvs, update, next, setClockExtra, review } = useGame()
+  const t = useT().crisis
+  const PARTS = t.parts
   const settings = useSettings()
   const saved = session?.crisis
   const [open, setOpen] = useState(false)
@@ -85,19 +71,19 @@ export function Crisis() {
   // The cancellation arrives a moment after the step opens.
   useEffect(() => {
     if (saved || review) return
-    const t = setTimeout(() => {
+    const id = setTimeout(() => {
       setOpen(true)
       started.current = true
       playSfx("system-alert")
     }, scaled(700))
-    return () => clearTimeout(t)
+    return () => clearTimeout(id)
   }, [saved, review])
 
   // Optional countdown (Settings: "Không giới hạn thời gian" turns it off).
   useEffect(() => {
     if (!timerOn || !started.current || timedOut) return
-    const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000)
-    return () => clearInterval(t)
+    const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000)
+    return () => clearInterval(id)
   }, [timerOn, timedOut, open])
   useEffect(() => {
     if (timerOn && started.current && left === 0 && !timedOut) {
@@ -153,14 +139,14 @@ export function Crisis() {
     <div className="flex flex-col gap-3 rounded-[12px] sm:flex-row sm:items-start border-2 border-ink bg-pink p-3" data-crisis-alert>
       {timerOn && (
         <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:gap-1">
-          <MeterInfo id="timer" label={`Thời gian còn lại: ${Math.floor(left / 60)} phút ${left % 60} giây`} className="shrink-0">
+          <MeterInfo id="timer" label={t.timerLabel(Math.floor(left / 60), left % 60)} className="shrink-0">
             <span className="flex flex-col items-center gap-0.5">
               <Ring left={left} limit={limit} />
-              <span className="text-[12px] font-semibold">Còn lại</span>
+              <span className="text-[12px] font-semibold">{t.timerLeft}</span>
             </span>
           </MeterInfo>
           {limit === CRISIS_SECONDS && !timedOut && (
-            <button type="button" onClick={extend} className="btn-ghost h-8 px-2 text-sm font-bold" aria-label="Cần thêm thời gian" title="Cần thêm thời gian" data-extend>
+            <button type="button" onClick={extend} className="btn-ghost h-8 px-2 text-sm font-bold" aria-label={t.extend} title={t.extend} data-extend>
               <span aria-hidden>＋⏱</span>
             </button>
           )}
@@ -168,12 +154,12 @@ export function Crisis() {
       )}
       <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          {part === 1 && <span className="chip chip--crisis">🚨 Sự cố</span>}
+          {part === 1 && <span className="chip chip--crisis">🚨 {t.incident}</span>}
           <span className="chip chip--time num">🕒 {time}</span>
         </div>
         {timedOut && (
           <p className="text-sm font-semibold" role="status">
-            ⏱ {TIMEOUT_NOTE}
+            ⏱ {CRISIS_TEXT.timeoutNote}
           </p>
         )}
         {body}
@@ -184,10 +170,10 @@ export function Crisis() {
   const dialogBody =
     part === 1 ? (
       <div className="space-y-3">
-        {alert(<DialogueLine person={{ ...cand, name: "Gia Hân" }} text={CANCEL_MESSAGE.slice(CANCEL_MESSAGE.indexOf(". ") + 2)} />)}
+        {alert(<DialogueLine person={{ ...cand, name: t.candShort }} text={CRISIS_TEXT.cancelMessage.slice(CRISIS_TEXT.cancelMessage.indexOf(". ") + 2)} />)}
         <MeterIntroSlot />
         <div data-decision="crisisActions">
-        <Situation>Ứng viên vòng 2 của vị trí khác hủy buổi 16:00; hai người phỏng vấn đã đặt phòng. Chọn 2 việc.</Situation>
+        <Situation>{t.situation1}</Situation>
         <div className="grid gap-2 md:grid-cols-2" data-next-action={actions.length < CANCEL_PICK && !review ? "" : undefined}>
           {CANCEL_ACTIONS.map((a) => (
             <OptionCard
@@ -206,9 +192,9 @@ export function Crisis() {
         </div>
         <Details>
           <p>
-            <b>{cand.name}:</b> “{CANCEL_MESSAGE}”
+            <b>{cand.name}:</b> “{CRISIS_TEXT.cancelMessage}”
           </p>
-          <p>{CANCEL_CONTEXT}</p>
+          <p>{CRISIS_TEXT.cancelContext}</p>
         </Details>
       </div>
     ) : (
@@ -216,7 +202,7 @@ export function Crisis() {
         {alert(
           <div className="space-y-1.5">
             {HM_PUSH.slice(0, pushShown).map((m, i) => (
-              <motion.div key={m} {...bubbleMotion}>
+              <motion.div key={i} {...bubbleMotion}>
                 {i === 0 ? (
                   <DialogueLine person={{ ...hm, name: "Chi Lan" }} text={m} />
                 ) : (
@@ -233,11 +219,11 @@ export function Crisis() {
         <div
           className="grid gap-2"
           role="radiogroup"
-          aria-label="Trả lời Hiring Manager"
+          aria-label={t.replyGroup}
           data-decision="crisisReply"
           data-next-action={!reply && pushShown === HM_PUSH.length && !review ? "" : undefined}
         >
-          <Situation>Chị Chi Lan giục lấy người điểm ATS cao nhất để tuần sau có người. Bạn trả lời sao?</Situation>
+          <Situation>{t.situation2}</Situation>
           {HM_REPLIES.map((r) => (
             <OptionCard key={r.id} selected={reply === r.id} onToggle={() => setReply(r.id)}>
               <span className="font-semibold" data-opt>
@@ -269,27 +255,27 @@ export function Crisis() {
           }
           hint={
             <DialogPrimitive.Description asChild>
-              <span>{part === 1 ? `Chọn ${CANCEL_PICK} việc ngay.` : "Chọn cách đáp."}</span>
+              <span>{part === 1 ? t.hint1(CANCEL_PICK) : t.hint2}</span>
             </DialogPrimitive.Description>
           }
           actions={
             part === 1 ? (
               <NextButton
-                label="Xác nhận"
+                label={t.confirm}
                 arrow={false}
                 disabled={actions.length !== CANCEL_PICK}
-                reason={`Còn ${CANCEL_PICK - actions.length} việc`}
+                reason={t.remaining(CANCEL_PICK - actions.length)}
                 onClick={toPart2}
                 data-crisis-next
               />
             ) : (
-              <NextButton label="Gửi" arrow={false} disabled={!reply} reason="Chọn 1 câu" onClick={submit} data-crisis-submit />
+              <NextButton label={t.send} arrow={false} disabled={!reply} reason={t.pickOne} onClick={submit} data-crisis-submit />
             )
           }
         >
           {dialogBody}
         </FocusBlock>
-        <DialogPrimitive.Close className="btn-ghost absolute right-6 top-8 inline-flex size-9 items-center justify-center p-0 sm:right-7" aria-label="Đóng">
+        <DialogPrimitive.Close className="btn-ghost absolute right-6 top-8 inline-flex size-9 items-center justify-center p-0 sm:right-7" aria-label={t.close}>
           <X className="size-4" aria-hidden />
         </DialogPrimitive.Close>
       </DialogContent>
@@ -299,7 +285,7 @@ export function Crisis() {
   const schedule = (
     <section className="kpi" aria-labelledby="sched-h">
       <h2 id="sched-h" className="mb-1.5 text-base">
-        🗓️ Lịch chiều nay
+        🗓️ {t.schedule.title}
       </h2>
       <ul className="space-y-1.5 text-sm">
         <li className="flex gap-3">
@@ -308,12 +294,12 @@ export function Crisis() {
         <li className="flex gap-3">
           <span className="num w-12 shrink-0 font-semibold">16:00</span>
           <span>
-            Phỏng vấn {cand.name}
-            {started.current && <span className="block font-semibold">🚨 Vừa báo hủy</span>}
+            {t.schedule.interview} {cand.name}
+            {started.current && <span className="block font-semibold">🚨 {t.schedule.justCancelled}</span>}
           </span>
         </li>
         <li className="flex gap-3">
-          <span className="num w-12 shrink-0 font-semibold">17:00</span> Gửi offer
+          <span className="num w-12 shrink-0 font-semibold">17:00</span> {t.schedule.sendOffer}
         </li>
       </ul>
     </section>
@@ -331,73 +317,73 @@ export function Crisis() {
     !review && <NextButton label={nextLabel("crisis")} onClick={next} />
   ) : !review ? (
     <Button onClick={() => setOpen(true)} data-open-crisis>
-      {started.current ? "Tiếp tục xử lý" : "Mở tin nhắn mới"}
+      {started.current ? t.resume : t.openNew}
     </Button>
   ) : undefined
 
-  const hint = submitted || review ? "Xem lại." : started.current ? "Mở lại tin nhắn để xử lý tiếp." : "Đọc lịch chiều nay, tin nhắn mới sắp đến."
+  const hint = submitted || review ? t.hintReview : started.current ? t.hintReopen : t.hintWait
   const picked = [...actions.map((id) => CANCEL_ACTIONS.find((a) => a.id === id)), chosenReply].filter((o): o is Option => !!o)
 
   return (
     <StepShell stage="crisis" hint={hint} primary={primary} parts={PARTS} part={shown} aside={!submitted ? schedule : undefined} asideWidth={260}>
-      {!submitted && started.current && alert(<p className="font-semibold">{cand.name} vừa hủy lịch 16:00.</p>)}
-      {!submitted && !started.current && <p className="font-semibold">📩 Tin nhắn mới sắp đến…</p>}
+      {!submitted && started.current && alert(<p className="font-semibold">{t.cancelled(cand.name)}</p>)}
+      {!submitted && !started.current && <p className="font-semibold">📩 {t.incoming}</p>}
       {dialog}
 
       {submitted && (
         <FeedbackPanel
-          headline="Hậu quả"
+          headline={t.headline}
           output={
             <div className="space-y-2">
-              <ul className="grid gap-2" aria-label="Lựa chọn của bạn">
+              <ul className="grid gap-2" aria-label={t.yourChoices}>
                 {picked.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[12px] border-2 border-soft-line bg-card px-3 py-2">
                     <QualityIcon q={o.quality} className="size-4.5" />
-                    <span className="font-semibold">{SHORT[o.id] ?? o.label}</span>
+                    <span className="font-semibold">{t.short[o.id] ?? o.label}</span>
                     <span className="flex flex-wrap gap-1.5 sm:ml-auto">
-                      {effectsOf(o).map((e) => (
-                        <span key={e.icon} className={cn("chip", e.good ? "bg-success-100" : "bg-danger-100")} title={`${DIM[e.icon]}: ${e.text.toLowerCase()}`}>
+                      {effectsOf(o, t).map((e) => (
+                        <span key={e.icon} className={cn("chip", e.good ? "bg-success-100" : "bg-danger-100")} title={`${dimOf(e.icon, t)}: ${e.text.toLowerCase()}`}>
                           <span aria-hidden>{e.icon}</span>
-                          <span className="sr-only">{DIM[e.icon]}:</span> {e.text}
+                          <span className="sr-only">{dimOf(e.icon, t)}:</span> {e.text}
                         </span>
                       ))}
-                      {o.id === "rush" && buzz && <span className="chip bg-danger-100" title="Anh Quân dừng offer">🛑 Dừng</span>}
+                      {o.id === "rush" && buzz && <span className="chip bg-danger-100" title={t.stoppedTitle}>🛑 {t.stopped}</span>}
                     </span>
                   </li>
                 ))}
               </ul>
               {saved?.timedOut && (
                 <p className="text-sm font-semibold">
-                  ⏱ Hết giờ <span className="chip ml-1 bg-danger-100">⭐ Giảm</span>
+                  ⏱ {t.timeUp} <span className="chip ml-1 bg-danger-100">⭐ {t.effect.down}</span>
                 </p>
               )}
             </div>
           }
           criteria={[
             {
-              label: "Gọi lại",
+              label: t.criteria.call.label,
               met: actions.includes("call"),
-              note: "Gọi điện cho ứng viên thể hiện tôn trọng và có lịch mới nhanh nhất.",
+              note: t.criteria.call.note,
             },
             {
-              label: "Báo sớm",
+              label: t.criteria.notify.label,
               met: actions.includes("notify"),
-              note: "Báo ngay cho Hiring Manager và người phỏng vấn để không ai chờ vô ích.",
+              note: t.criteria.notify.note,
             },
             {
-              label: "Không trách",
+              label: t.criteria.noBlame.label,
               met: !actions.some((a) => ["scold", "remove", "wait"].includes(a)),
-              note: "Không trách móc, không loại vội và không để ai chờ vô ích.",
+              note: t.criteria.noBlame.note,
             },
             {
-              label: "Có số liệu",
+              label: t.criteria.data.label,
               met: reply === "data",
-              note: reply === "clarify" ? "Hỏi lại ưu tiên là tốt, thêm số liệu sẽ thuyết phục hơn." : undefined,
+              note: reply === "clarify" ? t.criteria.data.noteClarify : undefined,
             },
             {
-              label: "Giữ tiêu chí",
+              label: t.criteria.keep.label,
               met: reply !== "rush",
-              note: "Tuyển nhanh không có nghĩa là bỏ qua must-have.",
+              note: t.criteria.keep.note,
             },
           ]}
           facts={["candidateSilent", "leadTime"]}
@@ -406,14 +392,14 @@ export function Crisis() {
             {picked.map((o) => (
               <li key={o.id}>
                 <b>
-                  {o.quality === "good" ? "✓ Tốt" : o.quality === "ok" ? "⚠ Tạm được" : "✗ Chưa tốt"}: {noDash(o.label)}.
+                  {t.quality[o.quality]}: {noDash(o.label)}.
                 </b>{" "}
                 {o.why}
               </li>
             ))}
           </ul>
           {reply === "rush" && buzz && <p>{RUSH_STOP(buzz.name)}</p>}
-          {saved?.timedOut && <p>{TIMEOUT_NOTE}</p>}
+          {saved?.timedOut && <p>{CRISIS_TEXT.timeoutNote}</p>}
         </FeedbackPanel>
       )}
     </StepShell>
@@ -426,6 +412,7 @@ function Ring({ left, limit }: { left: number; limit: number }) {
   const c = 2 * Math.PI * r
   const frac = limit > 0 ? left / limit : 0
   const low = left < 20
+  const t = useT().crisis
   return (
     <span className="relative block size-16" data-crisis-timer>
       <svg viewBox="0 0 64 64" className="size-16 -rotate-90" aria-hidden>
@@ -444,7 +431,7 @@ function Ring({ left, limit }: { left: number; limit: number }) {
           style={{ transition: reducedMotion() ? "none" : "stroke-dashoffset 1s linear" }}
         />
       </svg>
-      <span className="num absolute inset-0 grid place-items-center font-display text-[15px] font-extrabold leading-none" role="timer" aria-label="Thời gian còn lại">
+      <span className="num absolute inset-0 grid place-items-center font-display text-[15px] font-extrabold leading-none" role="timer" aria-label={t.ringLabel}>
         {low ? "⚠" : ""}
         {clock(left)}
       </span>

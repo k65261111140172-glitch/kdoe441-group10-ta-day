@@ -1,16 +1,12 @@
+import { localized, localizedFn } from "@/i18n/localized"
+import * as EN from "./en/crisis"
 import type { Option } from "./types"
 
 // 15:45 Two events. Event 1: pick 2 actions. Event 2: pick 1 reply.
 
-export const CANCEL_MESSAGE =
-  "Em chào anh/chị, em xin lỗi vì báo muộn ạ. Em có việc gia đình đột xuất nên không đến phỏng vấn lúc 16:00 được ạ."
-
-export const CANCEL_CONTEXT =
-  "Ứng viên vòng 2 vị trí Customer Service Executive, một vị trí khác bạn phụ trách. Hai người phỏng vấn đã đặt phòng."
-
 export const CANCEL_PICK = 2
 
-export const CANCEL_ACTIONS: Option[] = [
+export const CANCEL_ACTIONS_VI: Option[] = [
   {
     id: "call",
     note: "gọi ngay, đề xuất lịch mới",
@@ -65,12 +61,12 @@ export const CANCEL_ACTIONS: Option[] = [
   },
 ]
 
-export const HM_PUSH = [
+export const HM_PUSH_VI = [
   "Em ơi, chị nói thật là chị cần người gấp lắm.",
   "Cứ lấy bạn nào điểm cao nhất là được, tuyển nhanh lên giúp chị nhé, tuần sau phải có người.",
 ]
 
-export const HM_REPLIES: Option[] = [
+export const HM_REPLIES_VI: Option[] = [
   {
     id: "data",
     note: "trả lời bằng số liệu, đề xuất fast-track",
@@ -109,9 +105,24 @@ export const HM_REPLIES: Option[] = [
 ]
 
 /** Shown when the player chooses "rush": the TA Lead stops the offer. */
-export const RUSH_STOP = (name: string) =>
+export const RUSH_STOP_VI = (name: string) =>
   `Anh Quân (TA Lead): “Hồ sơ ATS cao nhất là ${name}, chưa có chứng chỉ IELTS. Anh dừng offer đó lại nhé.”`
 
 /** Optional time limit for the crisis dialog (seconds). "Cần thêm thời gian" multiplies it by 10. */
 export const CRISIS_SECONDS = 90
-export const TIMEOUT_NOTE = "Hết giờ: người phỏng vấn đã chờ thêm 10 phút. Trải nghiệm ứng viên giảm nhẹ."
+
+/** Single strings of the incident (a string cannot be proxied, so they live in one object). */
+export const CRISIS_TEXT_VI = {
+  /** the candidate's message; the dialog shows it from the first ". " on */
+  cancelMessage:
+    "Em chào anh/chị, em xin lỗi vì báo muộn ạ. Em có việc gia đình đột xuất nên không đến phỏng vấn lúc 16:00 được ạ.",
+  cancelContext:
+    "Ứng viên vòng 2 vị trí Customer Service Executive, một vị trí khác bạn phụ trách. Hai người phỏng vấn đã đặt phòng.",
+  timeoutNote: "Hết giờ: người phỏng vấn đã chờ thêm 10 phút. Trải nghiệm ứng viên giảm nhẹ.",
+}
+
+export const CANCEL_ACTIONS = localized(CANCEL_ACTIONS_VI, EN.CANCEL_ACTIONS)
+export const HM_PUSH = localized(HM_PUSH_VI, EN.HM_PUSH)
+export const HM_REPLIES = localized(HM_REPLIES_VI, EN.HM_REPLIES)
+export const RUSH_STOP = localizedFn(RUSH_STOP_VI, EN.RUSH_STOP)
+export const CRISIS_TEXT = localized(CRISIS_TEXT_VI, EN.CRISIS_TEXT)

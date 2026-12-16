@@ -1,3 +1,5 @@
+import { localized } from "@/i18n/localized"
+import * as EN from "./en/glossary"
 import type { StageKey } from "./steps"
 
 // GLOSSARY — every HR term in the game, explained in plain Vietnamese.
@@ -13,7 +15,7 @@ export interface Term {
   text: string
 }
 
-export const GLOSSARY = {
+export const GLOSSARY_VI = {
   ta: {
     term: "TA (Talent Acquisition)",
     short: "TA",
@@ -116,16 +118,20 @@ export const GLOSSARY = {
   },
 } satisfies Record<string, Term>
 
-export type TermKey = keyof typeof GLOSSARY
+export const GLOSSARY = localized(GLOSSARY_VI, EN.GLOSSARY)
+
+export type TermKey = keyof typeof GLOSSARY_VI
 
 /** Boolean operators with a tiny example on this job (shown under the Boolean entry). */
-export const BOOLEAN_OPERATORS: { op: string; meaning: string; example: string }[] = [
+export const BOOLEAN_OPERATORS_VI: { op: string; meaning: string; example: string }[] = [
   { op: "AND", meaning: "bắt buộc có cả hai", example: '"xuất nhập khẩu" AND IELTS' },
   { op: "OR", meaning: "có một trong các từ là được", example: '"xuất nhập khẩu" OR "import export"' },
   { op: "NOT", meaning: "loại trừ", example: "NOT senior" },
   { op: '" "', meaning: "tìm đúng cụm từ", example: '"import export"' },
   { op: "( )", meaning: "gom nhóm", example: '(IELTS OR "tiếng Anh") AND Excel' },
 ]
+
+export const BOOLEAN_OPERATORS = localized(BOOLEAN_OPERATORS_VI, EN.BOOLEAN_OPERATORS)
 
 /** New terms introduced when the player enters each step (callout + badge, once per playthrough). */
 export const STEP_TERMS: Partial<Record<StageKey, TermKey[]>> = {
@@ -146,7 +152,7 @@ export const GLOSSARY_ORDER = Object.values(STEP_TERMS).flat() as TermKey[]
  * term is tapped. `def` at most 20 words, `ex` at most 10 words tied to the task where it appears.
  * The full explanation stays in GLOSSARY[...].text (the "Thuật ngữ" panel).
  */
-export const TERM_CARDS: Record<TermKey, { def: string; ex: string }> = {
+export const TERM_CARDS_VI: Record<TermKey, { def: string; ex: string }> = {
   ta: { def: "Người tìm, sàng lọc và tuyển nhân sự cho công ty. Hôm nay bạn là TA.", ex: "TA hỏi Hiring Manager để hiểu cần tuyển ai." },
   hiringManager: { def: "Quản lý trực tiếp của vị trí cần tuyển, người quyết định nhận ai.", ex: "Chị Chi Lan là Hiring Manager." },
   intake: { def: "Buổi trao đổi đầu tiên để thống nhất tuyển ai, khi nào, lương bao nhiêu.", ex: "Hỏi 3 câu trong buổi intake." },
@@ -168,3 +174,5 @@ export const TERM_CARDS: Record<TermKey, { def: string; ex: string }> = {
   fulfillment: { def: "Số vị trí đã tuyển chia cho số vị trí cần tuyển. KPI chính của TA.", ex: "Tuyển 3 trên 4 vị trí là 75%." },
   conversion: { def: "Tỷ lệ ứng viên đi tiếp từ vòng này sang vòng sau.", ex: "10 CV, 3 người qua phone screen." },
 }
+
+export const TERM_CARDS = localized(TERM_CARDS_VI, EN.TERM_CARDS)

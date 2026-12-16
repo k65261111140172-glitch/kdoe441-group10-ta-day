@@ -1,17 +1,22 @@
 import type { MustKey } from "@/content/company"
 import {
-  ARCHETYPES,
+  ARCHETYPES_VI,
   BUZZWORDS,
+  CV_TEXT,
+  CV_TEXT_VI,
   FORWARDER_POOL,
   MAJOR_POOL,
-  NAME_POOL,
+  NAME_POOL_VI,
   POLISHED_MISS_OPTIONS,
   SCHOOL_POOL,
   type Archetype,
 } from "@/content/screening"
-import { scriptFor } from "@/content/phone"
+import { PHONE_SCRIPTS_VI, scriptFor } from "@/content/phone"
+import type { Lang } from "@/i18n"
 
 // Deterministic CV generator: same tester code → same 6 CVs.
+// v1.10: always generated from the Vietnamese content (the same CVs, ATS scores and misses whatever
+// the language on screen); localizeCVs() makes the English copy for display.
 
 export function hashString(s: string): number {
   let h = 2166136261
@@ -55,6 +60,8 @@ export interface CV {
   id: Archetype
   archetype: Archetype
   name: string
+  /** PersonAvatar seed, from the generated name: the same face in both languages */
+  avatar: string
   /** one line for the ATS card (not printed on the CV) */
   headline: string
   ats: number
@@ -75,12 +82,21 @@ export interface CV {
 
 const CITY = "Thang Long City"
 
+/** "Nguyễn Minh Anh" → "Nguyen Minh Anh" (how Vietnamese names are written in English). */
+export function stripDiacritics(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\u0111/g, "d")
+    .replace(/\u0110/g, "D")
+}
+
 /** Lowercase ASCII email from a Vietnamese name: "Nguyễn Minh Anh" → "minhanh.nguyen@example.com". */
 function emailFor(name: string) {
   const ascii = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
+    .replace(/[\u0111\u0110]/g, "d")
     .toLowerCase()
     .split(/\s+/)
   return `${ascii.slice(1).join("")}.${ascii[0]}@example.com`
@@ -89,14 +105,15 @@ function emailFor(name: string) {
 export function generateCVs(seed: string): CV[] {
   const rnd = mulberry32(hashString(seed || "T00"))
   const pick = <T,>(arr: T[]) => arr[Math.floor(rnd() * arr.length)]
-  const names = shuffle(NAME_POOL, rnd)
+  const names = shuffle(NAME_POOL_VI, rnd)
   const range = ([a, b]: [number, number]) => a + Math.floor(rnd() * (b - a + 1))
   const polishedMiss = pick(POLISHED_MISS_OPTIONS)
   const buzz = shuffle(BUZZWORDS, rnd)
 
   // The phone-screen claim of this playthrough appears in every internship,
   // except an Excel claim on a CV whose missing must-have is Excel (that would contradict the CV).
-  const claim = scriptFor(seed || "T00")
+  const claimId = scriptFor(seed || "T00").id
+  const claim = PHONE_SCRIPTS_VI.find((s) => s.id === claimId)!
   const internship = (dates: string, noClaim = false): CVEntry => ({
     org: pick(FORWARDER_POOL),
     location: CITY,
@@ -114,12 +131,13 @@ export function generateCVs(seed: string): CV[] {
     bullets,
   })
 
-  const cvs: CV[] = ARCHETYPES.map((a, i) => {
+  const cvs: CV[] = ARCHETYPES_VI.map((a, i) => {
     const name = names[i]
     const base = {
       id: a.id,
       archetype: a.id,
       name,
+      avatar: `${name} - Candidate`,
       ats: range(a.ats),
       layout: a.layout,
       contact: `${CITY}, Vietnam, ${emailFor(name)}`,
@@ -128,7 +146,7 @@ export function generateCVs(seed: string): CV[] {
     switch (a.id) {
       case "polished": {
         const missStart = polishedMiss === "start"
-        const tech = missStart ? "Excel (Pivot Table, VLOOKUP), Incoterms 2020, Canva" : "PowerPoint, Canva, Word, Incoterms 2020"
+        const tech = missStart ? CV_TEXT_VI.tech.polishedExcel : CV_TEXT_VI.tech.polishedOffice
         return {
           ...base,
           headline: "Import-Export Coordinator, IELTS 7.5, passionate about global trade",
@@ -154,8 +172,8 @@ export function generateCVs(seed: string): CV[] {
             ["Availability", missStart ? "Employed on an indefinite contract, 45 days' notice required" : "Available in 1 week"],
             ["Interests", "Public speaking, travel photography"],
           ],
-          english: "IELTS 7.5 (2024)",
-          availability: missStart ? "Đang có HĐ không xác định thời hạn, báo trước 45 ngày" : "Nhận việc sau 1 tuần",
+          english: CV_TEXT_VI.english.ielts75,
+          availability: missStart ? CV_TEXT_VI.availability.notice45 : CV_TEXT_VI.availability.week1,
           tech,
           misses: [polishedMiss],
         }
@@ -181,9 +199,9 @@ export function generateCVs(seed: string): CV[] {
             ["Strengths", "Data-driven, agile, synergy building, leadership, teamwork"],
             ["Availability", "Available immediately"],
           ],
-          english: "Tiếng Anh lưu loát, chưa có chứng chỉ",
-          availability: "Nhận việc ngay",
-          tech: "Excel (Pivot Table, VLOOKUP)",
+          english: CV_TEXT_VI.english.noCert,
+          availability: CV_TEXT_VI.availability.now,
+          tech: CV_TEXT_VI.tech.buzzword,
           misses: ["english"],
         }
       case "plain":
@@ -198,9 +216,9 @@ export function generateCVs(seed: string): CV[] {
             ["Technical", "Excel (Pivot Table, VLOOKUP), invoices and packing lists"],
             ["Availability", "Available in 2 weeks"],
           ],
-          english: "IELTS 6.5 (2025)",
-          availability: "Nhận việc sau 2 tuần",
-          tech: "Excel (Pivot Table, VLOOKUP), invoice, packing list",
+          english: CV_TEXT_VI.english.ielts65new,
+          availability: CV_TEXT_VI.availability.week2,
+          tech: CV_TEXT_VI.tech.plain,
           misses: [],
         }
       case "gap":
@@ -220,9 +238,9 @@ export function generateCVs(seed: string): CV[] {
             ["Technical", "Excel (Pivot Table, VLOOKUP), basic Incoterms, Google Sheets"],
             ["Availability", "Available immediately"],
           ],
-          english: "IELTS 6.0 (2024)",
-          availability: "Nhận việc ngay",
-          tech: "Excel (Pivot Table, VLOOKUP), Incoterms cơ bản",
+          english: CV_TEXT_VI.english.ielts60,
+          availability: CV_TEXT_VI.availability.now,
+          tech: CV_TEXT_VI.tech.gap,
           misses: [],
         }
       case "senior":
@@ -249,9 +267,9 @@ export function generateCVs(seed: string): CV[] {
             ["Availability", "Employed on an indefinite contract, 45 days' notice required"],
             ["Salary expectation", "25 million VND gross per month"],
           ],
-          english: "IELTS 6.5 (2021)",
-          availability: "Đang có HĐ không xác định thời hạn, báo trước 45 ngày",
-          tech: "Excel nâng cao (Pivot, VLOOKUP, Power Query), Incoterms, C/O",
+          english: CV_TEXT_VI.english.ielts65old,
+          availability: CV_TEXT_VI.availability.notice45,
+          tech: CV_TEXT_VI.tech.senior,
           misses: ["start"],
         }
       case "lowEnglish":
@@ -269,9 +287,9 @@ export function generateCVs(seed: string): CV[] {
             ["Technical", "Excel (Pivot Table, VLOOKUP), Incoterms 2020, e-customs declaration"],
             ["Availability", "Available immediately"],
           ],
-          english: "IELTS 5.5 (2025)",
-          availability: "Nhận việc ngay",
-          tech: "Excel (Pivot Table, VLOOKUP), Incoterms 2020, khai hải quan điện tử",
+          english: CV_TEXT_VI.english.ielts55,
+          availability: CV_TEXT_VI.availability.now,
+          tech: CV_TEXT_VI.tech.lowEnglish,
           misses: ["english"],
         }
     }
@@ -283,3 +301,35 @@ export function generateCVs(seed: string): CV[] {
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
+
+type CvTextGroup = keyof typeof CV_TEXT_VI
+
+/** The English entry with the same key as a Vietnamese summary written by generateCVs (unknown text is kept). */
+function swapText(group: CvTextGroup, text: string) {
+  const vi: Record<string, string> = CV_TEXT_VI[group]
+  const en: Record<string, string> = CV_TEXT[group]
+  const key = Object.keys(vi).find((k) => vi[k] === text)
+  return key ? en[key] : text
+}
+
+/**
+ * The CVs as shown in the language on screen. Vietnamese: the generated CVs themselves. English: copies
+ * with the name written without diacritics and the summaries in English. Ids, ATS scores, misses and the
+ * CV document (already in English) are untouched, so scoring is the same in both languages.
+ * Call it with `getLang()` / `useLang()` so CV_TEXT reads the same language.
+ */
+export function localizeCVs(cvs: CV[], lang: Lang): CV[] {
+  if (lang !== "en") return cvs
+  return cvs.map((cv) => ({
+    ...cv,
+    name: stripDiacritics(cv.name),
+    english: swapText("english", cv.english),
+    availability: swapText("availability", cv.availability),
+    tech: swapText("tech", cv.tech),
+    // English text has no en dash: "Sep 2023 – Dec 2023" reads "Sep 2023 to Dec 2023" (display only, nothing reads dates)
+    education: cv.education.map(enDates),
+    experience: cv.experience.map(enDates),
+    activities: cv.activities.map(enDates),
+  }))
+}
+const enDates = (e: CVEntry): CVEntry => ({ ...e, dates: e.dates.replace(/\s*\u2013\s*/g, " to ") })

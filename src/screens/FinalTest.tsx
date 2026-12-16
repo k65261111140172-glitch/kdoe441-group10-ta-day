@@ -6,13 +6,14 @@ import { scoreTest, TEST_QUESTIONS, type TestAnswers, type TestQuestion } from "
 import { Textarea } from "@/components/ui/textarea"
 import { FEEDBACK_QUESTIONS } from "@/content/reflection"
 import { useGame } from "@/game/store"
+import { useT } from "@/i18n"
+import { formatNumber } from "@/i18n/format"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
 import { playSfx } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 import { CaseSheet, Choice } from "@/screens/TestScreen"
 
 const LETTERS = "ABCDEFGH"
-const PARTS = ["5 câu hỏi và 2 đánh giá"]
 
 /** A question counts as right when every option is judged correctly (Q4 still scores partial credit in scoreTest). */
 export function isRight(q: TestQuestion, ans?: TestAnswers) {
@@ -29,7 +30,8 @@ const rightAnswer = (q: TestQuestion) =>
 
 type Feedback = { usefulness: number; intention: number; comment: string }
 
-const vn = (n: number) => String(n).replace(".", ",")
+/** 4.2 → "4,2" (vi) or "4.2" (en) */
+const vn = (n: number) => formatNumber(n)
 
 /**
  * The end screens put their main button in the same spot. The second click of a double-click
@@ -54,6 +56,9 @@ export function FinalTest() {
   const submitted = !!session?.post
   useDraft(session?.id, "posttest", { ans, fb }, !submitted)
   const resultRef = useRef<HTMLDivElement>(null)
+  const T = useT().start
+  const t = T.final
+  const PARTS = t.parts
 
   const missing = TEST_QUESTIONS.map((q, i) => ((ans[q.id] ?? []).length ? 0 : i + 1)).filter(Boolean)
   const answered = TEST_QUESTIONS.length - missing.length
@@ -81,27 +86,26 @@ export function FinalTest() {
     requestAnimationFrame(() => resultRef.current?.focus({ preventScroll: true }))
   }
 
-  const rateText = ratesMissing === 2 ? "2 câu đánh giá" : ratesMissing ? "1 câu đánh giá" : ""
-  const reason = missing.length || ratesMissing ? `Còn thiếu ${[missing.length ? `câu ${missing.join(", ")}` : "", rateText].filter(Boolean).join(" và ")}` : undefined
+  const reason = missing.length || ratesMissing ? t.missing(missing, ratesMissing) : undefined
   const primary = submitted ? (
-    <NextButton label="Hoàn thành" arrow={false} icon={<Check className="size-4" aria-hidden />} onClick={singleClick(next)} data-finish />
+    <NextButton label={t.finish} arrow={false} icon={<Check className="size-4" aria-hidden />} onClick={singleClick(next)} data-finish />
   ) : (
-    <NextButton label="Nộp bài" arrow={false} disabled={missing.length > 0 || ratesMissing > 0} reason={reason} onReason={toFirstMissing} onClick={submit} data-submit />
+    <NextButton label={T.test.submit} arrow={false} disabled={missing.length > 0 || ratesMissing > 0} reason={reason} onReason={toFirstMissing} onClick={submit} data-submit />
   )
 
   const hint = submitted ? (
-    "Xem bạn đã tiến bộ thế nào so với lúc đầu."
+    t.hintDone
   ) : (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span>Trả lời lại 5 câu lúc đầu, rồi chấm 2 câu đánh giá.</span>
+      <span>{t.hintTodo}</span>
       <span className="chip chip--xp num" aria-live="polite" data-answered>
-        Đã trả lời {answered}/5
+        {t.answered(answered)}
       </span>
     </span>
   )
 
   const questions = (
-    <ol className="grid gap-3 lg:grid-cols-2" aria-label="5 câu hỏi">
+    <ol className="grid gap-3 lg:grid-cols-2" aria-label={t.listLabel}>
       {TEST_QUESTIONS.map((q, i) => {
         const picked = ans[q.id] ?? []
         const multi = q.type === "multi"
@@ -119,15 +123,15 @@ export function FinalTest() {
                 <span className={cn("num grid size-[26px] shrink-0 place-items-center rounded-full border-[1.5px] border-ink font-display text-[0.85rem] font-extrabold", done && !submitted ? "bg-mint" : "bg-peach")} aria-hidden>
                   {done && !submitted ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
                 </span>
-                <span className="sr-only">Câu {i + 1}.</span>
+                <span className="sr-only">{t.srQuestion(i + 1)}</span>
                 <span className="min-w-0 flex-1 pt-0.5">
                   {q.q}
-                  {multi && <span className="ml-1.5 inline-block rounded-full border-[1.5px] border-soft-line bg-peach px-2 align-middle text-[13px] font-semibold">☑ Nhiều đáp án</span>}
+                  {multi && <span className="ml-1.5 inline-block rounded-full border-[1.5px] border-soft-line bg-peach px-2 align-middle text-[13px] font-semibold">{t.multiChip}</span>}
                 </span>
                 {submitted && <QualityIcon q={isRight(q, session?.post)} className="mt-0.5 size-5" />}
               </legend>
               {q.case && <CaseSheet q={q} className="mt-2" />}
-              <div className={cn("mt-2 grid gap-1.5", wide && "sm:grid-cols-2 lg:grid-cols-4")} role={multi ? "group" : "radiogroup"} aria-label={`Câu ${i + 1}`}>
+              <div className={cn("mt-2 grid gap-1.5", wide && "sm:grid-cols-2 lg:grid-cols-4")} role={multi ? "group" : "radiogroup"} aria-label={T.test.question(i + 1)}>
                 {q.options.map((o, k) => (
                   <Choice key={o.id} compact multi={multi} letter={LETTERS[k]} selected={picked.includes(o.id)} disabled={submitted} onClick={() => toggle(q, o.id)} data-option={o.id}>
                     {o.label}
@@ -146,17 +150,17 @@ export function FinalTest() {
       {submitted && session ? (
         <>
           <Result ref={resultRef} pre={session.pre} post={session.post} />
-          <Details label="Xem lại bài làm" className="mt-3">
+          <Details label={t.review} className="mt-3">
             {questions}
           </Details>
         </>
       ) : (
         <>
           {questions}
-          <section className="mt-3 rounded-[14px] border-[1.5px] border-soft-line bg-peach/60 p-3" aria-label="Đánh giá cho nhóm" data-rate-block>
+          <section className="mt-3 rounded-[14px] border-[1.5px] border-soft-line bg-peach/60 p-3" aria-label={t.rateBlock} data-rate-block>
             <div className="grid gap-x-6 gap-y-3 lg:grid-cols-[auto_auto_minmax(0,1fr)]">
-              <RatingRow id="rate-usefulness" label={FEEDBACK_QUESTIONS.usefulness} value={fb.usefulness} onChange={(v) => setFb({ ...fb, usefulness: v })} lo="Không hữu ích" hi="Rất hữu ích" />
-              <RatingRow id="rate-intention" label={FEEDBACK_QUESTIONS.intention} value={fb.intention} onChange={(v) => setFb({ ...fb, intention: v })} lo="Không muốn" hi="Rất muốn" />
+              <RatingRow id="rate-usefulness" label={FEEDBACK_QUESTIONS.usefulness} value={fb.usefulness} onChange={(v) => setFb({ ...fb, usefulness: v })} lo={t.usefulLo} hi={t.usefulHi} />
+              <RatingRow id="rate-intention" label={FEEDBACK_QUESTIONS.intention} value={fb.intention} onChange={(v) => setFb({ ...fb, intention: v })} lo={t.intentLo} hi={t.intentHi} />
               <div className="min-w-0">
                 <label htmlFor="comment" className="text-sm font-semibold">
                   {FEEDBACK_QUESTIONS.comment}
@@ -191,44 +195,46 @@ function Result({ pre, post, ref }: { pre?: TestAnswers; post?: TestAnswers; ref
   const b = scoreTest(post)
   const diff = Math.round((b - a) * 10) / 10
   const up = diff > 0
+  const T = useT().start
+  const t = T.final
   return (
-    <div ref={ref} tabIndex={-1} className="outline-none" data-result="final" aria-label="Kết quả kiểm tra cuối">
+    <div ref={ref} tabIndex={-1} className="outline-none" data-result="final" aria-label={t.resultLabel}>
       <div className="flex flex-wrap items-center gap-3 sm:gap-5">
         <dl className="flex items-center gap-2 sm:gap-3" data-scores>
           <div className="rounded-[12px] border-[1.5px] border-soft-line bg-card px-4 py-2 text-center">
-            <dt className="text-sm font-semibold">Lúc đầu</dt>
+            <dt className="text-sm font-semibold">{t.before}</dt>
             <dd className="big-num num mt-1" data-score-pre>
               {vn(a)}/5
             </dd>
           </div>
           <ArrowRight className="size-6 shrink-0" aria-hidden />
           <div className="rounded-[12px] border-2 border-ink bg-accent-50 px-4 py-2 text-center shadow-sticker-sm">
-            <dt className="text-sm font-semibold">Bây giờ</dt>
+            <dt className="text-sm font-semibold">{t.now}</dt>
             <dd className="big-num big-num--money num mt-1" data-score-post>
               {vn(b)}/5
             </dd>
           </div>
         </dl>
         <span className={cn("chip num text-base", up ? "bg-success-100" : "bg-accent-100")} data-score-diff>
-          {up ? `✓ Tăng ${vn(diff)} điểm` : diff === 0 ? "⚠ Giữ nguyên" : `⚠ Giảm ${vn(-diff)} điểm`}
+          {up ? t.up(vn(diff)) : diff === 0 ? t.same : t.down(vn(-diff))}
         </span>
       </div>
-      <ul className="mt-4 flex flex-wrap gap-2" aria-label="Từng câu" data-changes>
+      <ul className="mt-4 flex flex-wrap gap-2" aria-label={t.perQuestion} data-changes>
         {rows.map((r) => {
           const kind = r.after ? (r.before ? "kept" : "better") : r.before ? "worse" : "wrong"
-          const word = { kept: "Đúng", better: "Tiến bộ", worse: "Sai lại", wrong: "Chưa đúng" }[kind]
+          const word = t.change[kind]
           return (
             <li key={r.q.id} className={cn("chip text-[15px]", r.after ? "bg-success-100" : "bg-accent-100")} data-change={kind}>
-              <span className="num">Câu {r.n}</span> {r.after ? "✓" : "⚠"} {word}
+              <span className="num">{T.test.question(r.n)}</span> {r.after ? "✓" : "⚠"} {word}
             </li>
           )
         })}
       </ul>
       {wrong.length > 0 && (
-        <Details label="Đáp án đúng" className="mt-3">
+        <Details label={t.rightAnswers} className="mt-3">
           {wrong.map((r) => (
             <p key={r.q.id}>
-              <b>Câu {r.n}:</b> {rightAnswer(r.q)}
+              <b>{T.test.question(r.n)}:</b> {rightAnswer(r.q)}
             </p>
           ))}
         </Details>
@@ -239,6 +245,7 @@ function Result({ pre, post, ref }: { pre?: TestAnswers; post?: TestAnswers; ref
 
 /** One rating: the question and 5 tappable buttons (1 to 5). */
 function RatingRow({ id, label, value, onChange, lo, hi }: { id: string; label: string; value: number; onChange: (v: number) => void; lo: string; hi: string }) {
+  const t = useT().start.final
   return (
     <div id={id} className="scroll-mt-24">
       <div className="text-sm font-semibold" id={`${id}-label`}>
@@ -251,7 +258,7 @@ function RatingRow({ id, label, value, onChange, lo, hi }: { id: string; label: 
             type="button"
             role="radio"
             aria-checked={value === n}
-            aria-label={`${n} trên 5`}
+            aria-label={t.rateAria(n)}
             onClick={() => onChange(n)}
             className={cn(
               "num flex size-11 items-center justify-center rounded-[10px] border-2 font-display text-lg font-extrabold transition-colors duration-150 lg:size-10",

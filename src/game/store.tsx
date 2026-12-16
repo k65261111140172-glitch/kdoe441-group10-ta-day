@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { migrateStage, nextStage, STEPS, type StageKey } from "@/content/steps"
 import type { TestAnswers } from "@/content/tests"
+import { useLang } from "@/i18n"
 import { buildPayload, queueResult, startResultsSync } from "@/lib/results"
 import { clearCurrent, currentSession, saveSession } from "@/lib/storage"
-import { generateCVs, type CV } from "./cvgen"
+import { generateCVs, localizeCVs, type CV } from "./cvgen"
 import { computeOutcome, type Outcome } from "./engine"
 import { newSession, type Session } from "./session"
 
@@ -66,8 +67,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const saved = resumed || stored?.stage === "thanks" ? undefined : stored
   const [clockExtra, setClockExtra] = useState(0)
 
-  const cvs = useMemo(() => (stored ? generateCVs(stored.testerCode) : []), [stored?.testerCode])
-  const outcome = useMemo(() => (session ? computeOutcome(session, cvs) : undefined), [session, cvs])
+  // v1.10: the CVs are generated once per tester code (never again on a language switch); only the
+  // displayed copy and the outcome's text (ledger, labels, funnel) follow the language. Scores and KPIs
+  // read ids and numbers only, so they are the same in both languages.
+  const lang = useLang()
+  const generated = useMemo(() => (stored ? generateCVs(stored.testerCode) : []), [stored?.testerCode])
+  const cvs = useMemo(() => localizeCVs(generated, lang), [generated, lang])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `lang`: the outcome holds text read from content at compute time
+  const outcome = useMemo(() => (session ? computeOutcome(session, cvs) : undefined), [session, cvs, lang])
 
   const persist = useCallback((s: Session) => {
     saveSession(s)

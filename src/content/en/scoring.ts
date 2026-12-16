@@ -1,0 +1,162 @@
+import type { Widen } from "@/i18n/localized"
+import type { cvGroupLabel_VI, GROUP_LABEL_VI, METERS_VI, NOTE_VI } from "../scoring"
+
+// English text of src/content/scoring.ts. Same keys and numbers; only the words differ.
+// Notes follow "+30 Competency score: <note>", so they start in lower case and stay short.
+
+export const GROUP_LABEL: Widen<typeof GROUP_LABEL_VI> = {
+  intake: "3 intake questions",
+  channels: "Channel budget split",
+  boolean: "Boolean string",
+  phoneQ: "3 phone screen questions",
+  phoneDecision: "Decision after the call",
+  crisisActions: "Handling the cancellation",
+  crisisReply: "Reply to the Hiring Manager",
+  timeout: "Incident time ran out",
+  backup: "Backup candidate",
+  salary: "Offer salary",
+  accept: "Candidate accepts the offer",
+  levers: "Benefits in the offer",
+  probation: "Probation period",
+  rejection: "Rejection letter",
+  data: "Candidate data",
+  report: "2 report metrics",
+  "missed-start": "Start date not asked",
+  "missed-jdChange": "JD changes not asked",
+}
+export const cvGroupLabel: Widen<typeof cvGroupLabel_VI> = (name: string) => `Sorting ${name}'s CV`
+
+export const NOTE: Widen<typeof NOTE_VI> = {
+  missedStart: "start date not asked, found out late",
+  missedJd: "JD changes not asked, found out late",
+
+  mix: "used 3 or more channels",
+  ratio: "qualified share of 28% or more",
+  noRatio: "qualified share below 28%",
+  volume: "12 or more qualified profiles",
+  noVolume: "fewer than 12 qualified profiles",
+  entry: "at least 3 points for universities and referrals",
+  boolTech: "Boolean string uses sensible operators",
+  boolWords: "keywords fit the job and are in English",
+
+  cvShortOk: (n: string) => `rightly shortlisted ${n}`,
+  cvRejectOk: (n: string) => `rightly rejected ${n}`,
+  cvShortBad: (n: string) => `wrongly shortlisted ${n}`,
+  cvRejectBad: (n: string) => `wrongly rejected ${n}`,
+  cvReason: (n: string) => `right rejection reason for ${n}`,
+  cvBadReason: (n: string) => `rejected ${n} for a reason outside the must-haves`,
+  plain: "did not skip the CV with a low ATS score",
+  buzzword: "not fooled by buzzwords",
+
+  timeout: "time ran out, the interviewer had to wait",
+  backup: "the HM needs more backup candidates",
+
+  inBand: "kept the salary within the approved band",
+  overBand: "paid above the band, needs extra approval",
+  accepted: "the candidate accepted the offer",
+  declined: "the candidate declined the offer",
+  goodLevers: "picked the benefits the candidate wanted",
+  noPressure: "no pressure to accept quickly",
+  pressure: "a bonus to accept within 2 hours",
+  probationOk: "probation of no more than 60 days",
+  probationBad: "90-day probation, beyond the legal limit",
+}
+
+export const METERS: Widen<typeof METERS_VI> = {
+  score: {
+    name: "Competency score",
+    icon: "⭐",
+    what: "Points for the TA decisions you make today, added up over the 7 steps.",
+    up: ["Ask the right intake question: +50 (start date)", "Sort each CV correctly: +20", "A kind rejection letter: +60"],
+    down: ["Ask about private life: −30", "Share data without consent: −30", "90-day probation: −20"],
+    pass: "Grade B from 50% of the maximum score, A from 70%, S from 85%.",
+  },
+  step: {
+    name: "Points this step",
+    icon: "⭐",
+    what: "Before you play: the most this step can give. After: the points you earned.",
+    up: ["Each good choice adds to your Competency score"],
+    down: ["A wrong choice can take points away"],
+    pass: "No pass mark per step; the grade is for the whole day.",
+  },
+  pipeline: {
+    name: "Pipeline",
+    icon: "👥",
+    what: "Qualified candidates after 1 week: LinkedIn brings the profiles your Boolean string finds, other channels follow their budget.",
+    up: ["A Boolean string that matches more profiles, within the LinkedIn points", "More points for a channel: more candidates, fewer with each extra point"],
+    down: ["Nothing lowers it after the Sourcing step"],
+    pass: "The Sourcing score rates the budget plan: at least 12 expected qualified people and a share of at least 28%.",
+  },
+  shortlisted: {
+    name: "Shortlist",
+    icon: "⭐",
+    what: "The number of CVs you move to the Shortlist during CV screening.",
+    up: ["Each CV dragged to the Shortlist: +1"],
+    down: ["Each CV sorted wrongly: lead time +1 day"],
+    pass: "Met when you shortlist only CVs that meet all 4 must-haves.",
+  },
+  cx: {
+    name: "Candidate experience (CX)",
+    icon: "💛",
+    what: "How well candidates feel treated, on a scale of 1 to 5, starting at 4.0.",
+    up: ["Call to check in when a candidate cancels: +0.2", "A kind rejection letter: +0.3"],
+    down: ["Ask about private life: −0.6", "No rejection letter: −0.8", "A blaming email: −0.5"],
+    pass: "4.0 or higher is good.",
+  },
+  leadTime: {
+    name: "Lead time",
+    icon: "⏱",
+    what: "Expected days to complete the hire, starting at 16 days.",
+    up: ["Missing a key intake question: +2 days each", "Each CV sorted wrongly: +1 day", "Candidate declines the offer: +7 days"],
+    down: ["Answer the Hiring Manager with data: −2 days"],
+    pass: "Met when within the 15 to 20 day target.",
+  },
+  callCx: {
+    name: "Call experience",
+    icon: "💛",
+    what: "How pleasant the call feels to the candidate, on a scale of 0 to 100, starting at 80.",
+    up: ["Each question about the job: +5"],
+    down: ["Leading question: −10", "Private question: −40"],
+    pass: "50 or higher; below 50 the bar turns red.",
+  },
+  callInfo: {
+    name: "Information gathered",
+    icon: "🔎",
+    what: "How much more you know to check the claims, on a scale of 0 to 100.",
+    up: ["Behavioural question: +40", "Skill task: +35", "Salary and start date: +20"],
+    down: ["A leading question gives only +5, a private one +0"],
+    pass: "No pass mark; it only shows which questions give the most information.",
+  },
+  callTime: {
+    name: "Call minutes",
+    icon: "📞",
+    what: "Minutes of the call used so far, out of the 15 planned.",
+    up: ["Behavioural question: 5 minutes", "Skill task: 4 minutes", "Leading question: 1 minute"],
+    down: ["Nothing lowers it"],
+    pass: "Within 15 minutes is a pass; over 15 minutes the bar turns red.",
+  },
+  timer: {
+    name: "Time to respond",
+    icon: "⏳",
+    what: "Time left to choose how to respond, 90 seconds.",
+    up: ["“Need more time” makes the time 10 times longer"],
+    down: ["Time runs out: candidate experience −0.2"],
+    pass: "Choose before the time runs out.",
+  },
+  ats: {
+    name: "ATS match",
+    icon: "🤖",
+    what: "How many JD keywords the ATS software finds in the CV, 0 to 100%.",
+    up: ["The CV has many keywords from the JD"],
+    down: ["The CV is written plainly, with few keywords"],
+    pass: "Not used to score you: only the must-haves decide.",
+  },
+  budget: {
+    name: "Channel budget",
+    icon: "🎯",
+    what: "Budget points left to split across the channels, 10 points in total.",
+    up: ["Drag a channel's slider back to 0 to get its points back"],
+    down: ["Each point given to a channel: −1"],
+    pass: "Use all 10 points to move on to the Boolean step.",
+  },
+}

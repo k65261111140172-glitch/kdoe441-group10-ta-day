@@ -1,3 +1,5 @@
+import { localized } from "@/i18n/localized"
+import * as EN from "./en/sourcing"
 import type { Option } from "./types"
 
 // 10:00 Sourcing. All yields are HYPOTHETICAL numbers for the exercise.
@@ -19,7 +21,7 @@ export interface Channel {
 
 export const BUDGET_POINTS = 10
 
-export const CHANNELS: Channel[] = [
+export const CHANNELS_VI: Channel[] = [
   {
     id: "linkedin",
     name: "LinkedIn",
@@ -73,7 +75,7 @@ export const CHANNELS: Channel[] = [
 ]
 
 /** Boolean search options. `custom` lets the player type their own. */
-export const BOOLEAN_OPTIONS: (Option & { query: string })[] = [
+export const BOOLEAN_OPTIONS_VI: (Option & { query: string })[] = [
   {
     id: "best",
     note: "chuỗi cân bằng OR, AND và NOT",
@@ -109,6 +111,15 @@ export const BOOLEAN_OPTIONS: (Option & { query: string })[] = [
     comp: {},
   },
 ]
+
+/** JD keyword chips under the Boolean box; phrases are inserted with quotes. */
+export const KEYWORDS_VI: string[] = ["xuất nhập khẩu", "import export", "IELTS", "Excel", "senior"]
+
+// The English queries and keywords are the Vietnamese ones without diacritics: the search folds
+// diacritics, so they find exactly the same sample profiles.
+export const CHANNELS = localized(CHANNELS_VI, EN.CHANNELS)
+export const BOOLEAN_OPTIONS = localized(BOOLEAN_OPTIONS_VI, EN.BOOLEAN_OPTIONS)
+export const KEYWORDS = localized(KEYWORDS_VI, EN.KEYWORDS)
 
 /** Hypothetical "number of profiles" in the simulated search database. */
 export const SEARCH_BASE = 2400

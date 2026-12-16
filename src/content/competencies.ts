@@ -1,3 +1,5 @@
+import { derived, localized } from "@/i18n/localized"
+import * as EN from "./en/competencies"
 import type { CompKey } from "./types"
 
 // The 11 competencies of the HR-1 TA Executive framework.
@@ -11,7 +13,7 @@ export interface Competency {
   actions: [string, string]
 }
 
-export const COMPETENCIES: Competency[] = [
+export const COMPETENCIES_VI: Competency[] = [
   {
     key: "sourcing",
     name: "Multi-Channel Talent Sourcing",
@@ -113,4 +115,6 @@ export const COMPETENCIES: Competency[] = [
   },
 ]
 
-export const COMP_BY_KEY = Object.fromEntries(COMPETENCIES.map((c) => [c.key, c])) as Record<CompKey, Competency>
+export const COMPETENCIES = localized(COMPETENCIES_VI, EN.COMPETENCIES)
+
+export const COMP_BY_KEY = derived(COMPETENCIES_VI, EN.COMPETENCIES, (list) => Object.fromEntries(list.map((c) => [c.key, c])) as Record<CompKey, Competency>)

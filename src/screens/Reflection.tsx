@@ -9,11 +9,11 @@ import { COMP_BY_KEY } from "@/content/competencies"
 import { REACH_OUT, REFLECTION_QUESTIONS } from "@/content/reflection"
 import { nextLabel } from "@/content/steps"
 import { useGame } from "@/game/store"
+import { tr, useT } from "@/i18n"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
 import { cn } from "@/lib/utils"
 
-/** One reflection question per part, then the 30-day plan. */
-const PARTS = ["Điều bất ngờ nhất", "Bước khó nhất", "Năng lực muốn chuẩn bị", "Kế hoạch 30 ngày"]
+/** Index of the 30-day plan part (after the reflection questions). */
 const PLAN = REFLECTION_QUESTIONS.length
 
 export function Reflection() {
@@ -25,6 +25,10 @@ export function Reflection() {
   const [part, setPart] = useState(() => Math.min(draft?.part ?? 0, PLAN))
   useDraft(session?.id, "reflection", { answers, checks, part }, !review)
   const [copied, setCopied] = useState(false)
+  const T = useT().start
+  const t = T.reflection
+  /** One reflection question per part, then the 30-day plan. */
+  const PARTS = t.parts
   const weakest = outcome?.weakest ? COMP_BY_KEY[outcome.weakest] : undefined
   const canGo = answers.some((a) => a.trim().length >= 3)
   const shown = review ? PARTS.length : part
@@ -33,10 +37,10 @@ export function Reflection() {
     try {
       await navigator.clipboard.writeText(REACH_OUT.template)
       setCopied(true)
-      systemToast("done", "Đã sao chép mẫu tin nhắn.")
+      systemToast("done", tr().start.reflection.copied)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      systemToast("note", "Không sao chép được, hãy bôi đen để sao chép.")
+      systemToast("note", tr().start.reflection.copyFail)
     }
   }
 
@@ -63,26 +67,26 @@ export function Reflection() {
 
   const primary =
     review ? null : shown < PLAN ? (
-      <NextButton label={shown === PLAN - 1 ? "Sang kế hoạch" : "Câu tiếp"} onClick={() => setPart(shown + 1)} data-part-next />
+      <NextButton label={shown === PLAN - 1 ? t.toPlan : t.nextQ} onClick={() => setPart(shown + 1)} data-part-next />
     ) : (
-      <NextButton label={nextLabel("reflection")} disabled={!canGo} reason="Viết ít nhất 1 câu trả lời" onReason={toFirst} onClick={save} />
+      <NextButton label={nextLabel("reflection")} disabled={!canGo} reason={t.needOne} onReason={toFirst} onClick={save} />
     )
 
   const back =
     !review && shown > 0 ? (
       <button type="button" onClick={() => setPart(shown - 1)} className="btn-ghost inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[15px]" data-back data-part-back>
-        <ArrowLeft className="size-4" aria-hidden /> {shown === PLAN ? "Câu 3" : `Câu ${shown}`}
+        <ArrowLeft className="size-4" aria-hidden /> {T.test.question(shown === PLAN ? 3 : shown)}
       </button>
     ) : undefined
 
-  const hint = review ? "Xem lại câu trả lời và kế hoạch của bạn." : shown < PLAN ? "Viết 1 đến 3 câu, không ghi thông tin cá nhân." : "Đánh dấu việc bạn sẽ làm trong 30 ngày tới."
+  const hint = review ? t.hintReview : shown < PLAN ? t.hintWrite : t.hintPlan
 
   const plan = (
     <DocFrame
-      label="📋 Việc cần làm"
+      label={t.todo}
       actions={
-        <button type="button" onClick={copy} className="btn-ghost inline-flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-sm" aria-label="Sao chép mẫu tin nhắn" data-copy>
-          {copied ? <Check className="size-4 text-money" aria-hidden /> : <Copy className="size-4" aria-hidden />} Sao chép mẫu
+        <button type="button" onClick={copy} className="btn-ghost inline-flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-sm" aria-label={t.copyAria} data-copy>
+          {copied ? <Check className="size-4 text-money" aria-hidden /> : <Copy className="size-4" aria-hidden />} {t.copyBtn}
         </button>
       }
     >
@@ -106,7 +110,7 @@ export function Reflection() {
       </ul>
       {weakest && (
         <div className="mt-3 border-t border-dashed border-soft-line pt-3">
-          <h3 className="text-base">2 và 3. Chuẩn bị {weakest.name}</h3>
+          <h3 className="text-base">{t.prepare(weakest.name)}</h3>
           <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm leading-snug">
             {weakest.actions.map((a) => (
               <li key={a}>{a.replace(/\s*[–—]\s*/g, ", ")}</li>
@@ -114,7 +118,7 @@ export function Reflection() {
           </ol>
         </div>
       )}
-      <p className="mt-3 text-[13px]">Gợi ý để khám phá nghề, không đảm bảo kết quả nghề nghiệp nào.</p>
+      <p className="mt-3 text-[13px]">{t.disclaimer}</p>
     </DocFrame>
   )
 
@@ -144,7 +148,7 @@ export function Reflection() {
       {shown === PLAN && (
         <div className="sys-enter space-y-3">
           {plan}
-          <Details label="Mẫu tin nhắn">
+          <Details label={t.template}>
             <pre className="whitespace-pre-wrap rounded-[10px] border-[1.5px] border-soft-line bg-peach p-3 font-sans text-sm leading-relaxed">{REACH_OUT.template}</pre>
           </Details>
         </div>
@@ -152,7 +156,7 @@ export function Reflection() {
 
       {shown >= PARTS.length && (
         <div className="space-y-3">
-          <DocFrame label="📝 Câu trả lời của bạn">
+          <DocFrame label={t.yourAnswers}>
             <ol className="space-y-2.5">
               {REFLECTION_QUESTIONS.map((q, i) => (
                 <li key={q}>
@@ -160,7 +164,7 @@ export function Reflection() {
                     <span className="num">{i + 1}.</span> {q}
                   </p>
                   <p className="mt-0.5 whitespace-pre-wrap text-sm" data-reflection={i}>
-                    {answers[i].trim() || "(bỏ trống)"}
+                    {answers[i].trim() || t.empty}
                   </p>
                 </li>
               ))}

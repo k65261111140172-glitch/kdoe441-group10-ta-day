@@ -4,46 +4,54 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { HypoBadge, Situation } from "@/components/bits"
 import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
 import { Slider } from "@/components/ui/slider"
-import { PROFILES, profileLine } from "@/content/profiles"
-import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS } from "@/content/sourcing"
+import { PROFILES, matchingProfiles, profileLine } from "@/content/profiles"
+import { BOOLEAN_OPTIONS, BOOLEAN_OPTIONS_VI, BUDGET_POINTS, CHANNELS, KEYWORDS } from "@/content/sourcing"
+import { BOOLEAN_OPTIONS as BOOLEAN_OPTIONS_EN } from "@/content/en/sourcing"
 import { channelYield, evaluateBoolean, sourcingFunnel, sourcingResult, type FunnelRow } from "@/game/engine"
 import type { Session } from "@/game/session"
 import { useGame } from "@/game/store"
+import { tr, useLang, useT } from "@/i18n"
 import { compileBoolean, sameQuery } from "@/lib/boolean"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
 import { playSfx } from "@/lib/sound"
 import { cn } from "@/lib/utils"
 
-/** The model string behind "Dùng chuỗi mẫu" (the balanced answer). */
-const SAMPLE = BOOLEAN_OPTIONS.find((b) => b.id === "ok")!.query
+/** The model string behind "Dùng chuỗi mẫu" (the balanced answer), in the language on screen. */
+const sample = () => BOOLEAN_OPTIONS.find((b) => b.id === "ok")!.query
 
-/** JD keyword chips; phrases are inserted with quotes. */
-const KEYWORDS = ["xuất nhập khẩu", "import export", "IELTS", "Excel", "senior"]
 /** Operator buttons: label and what goes in. A pair of quotes leaves the cursor between them. */
-const OPERATORS: { label: string; insert: string; aria?: string }[] = [
+const OPERATORS: { label: string; insert: string; aria?: "open" | "close" | "quotes" }[] = [
   { label: "AND", insert: "AND" },
   { label: "OR", insert: "OR" },
   { label: "NOT", insert: "NOT" },
-  { label: "(", insert: "(", aria: "Mở ngoặc" },
-  { label: ")", insert: ")", aria: "Đóng ngoặc" },
-  { label: '" "', insert: '""', aria: "Cặp ngoặc kép" },
+  { label: "(", insert: "(", aria: "open" },
+  { label: ")", insert: ")", aria: "close" },
+  { label: '" "', insert: '""', aria: "quotes" },
 ]
-/** One icon and a short name per channel (the full name and blurb sit behind ℹ Chi tiết). */
-const CHANNEL_UI: Record<string, { icon: string; short: string }> = {
-  linkedin: { icon: "💼", short: "LinkedIn" },
-  topcv: { icon: "📄", short: "TopCV" },
-  facebook: { icon: "👥", short: "Facebook" },
-  university: { icon: "🎓", short: "Trường ĐH" },
-  referral: { icon: "🤝", short: "Referral" },
+/** One icon per channel; the short name is in the dictionary (the full name and blurb sit behind ℹ Chi tiết). */
+const CHANNEL_ICON: Record<string, string> = {
+  linkedin: "💼",
+  topcv: "📄",
+  facebook: "👥",
+  university: "🎓",
+  referral: "🤝",
 }
-const PARTS = ["Chia ngân sách kênh", "Ghép chuỗi Boolean"]
+/** Number of parts (budget, Boolean); `part` equals it once the search ran. */
+const PART_COUNT = 2
 
-/** Map a typed string to an answer-key option when it is one of them, else "custom". */
+/**
+ * Map a typed string to an answer-key option when it is one of them, else "custom". Both languages'
+ * answer-key strings count, so the same typed string gets the same id whatever the language on screen.
+ */
 function toBooleanId(text: string) {
-  return BOOLEAN_OPTIONS.find((b) => sameQuery(b.query, text))?.id ?? "custom"
+  return [...BOOLEAN_OPTIONS_VI, ...BOOLEAN_OPTIONS_EN].find((b) => sameQuery(b.query, text))?.id ?? "custom"
 }
 
 export function Sourcing() {
+  const t = useT()
+  const s = t.sourcing
+  const lang = useLang()
+  const PARTS = s.parts
   const { session, update, next, setClockExtra, review } = useGame()
   const saved = session?.sourcing
   const [draft] = useState(() => (saved ? undefined : loadDraft<{ alloc: Record<string, number>; text: string; part?: number }>(session?.id, "sourcing")))
@@ -52,8 +60,8 @@ export function Sourcing() {
   const [text, setText] = useState(savedText)
   const [debounced, setDebounced] = useState(savedText)
   const [submitted, setSubmitted] = useState(!!saved)
-  /** 0 budget, 1 Boolean; PARTS.length once the search ran */
-  const [part, setPart] = useState(saved ? PARTS.length : (draft?.part ?? 0))
+  /** 0 budget, 1 Boolean; PART_COUNT once the search ran */
+  const [part, setPart] = useState(saved ? PART_COUNT : (draft?.part ?? 0))
   const box = useRef<HTMLTextAreaElement>(null)
   useDraft(session?.id, "sourcing", { alloc, text, part }, !submitted && !review)
 
@@ -62,12 +70,13 @@ export function Sourcing() {
   }, [submitted, setClockExtra])
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(text), 250)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setDebounced(text), 250)
+    return () => clearTimeout(timer)
   }, [text])
 
-  const compiled = useMemo(() => compileBoolean(debounced), [debounced])
-  const matches = useMemo(() => ("match" in compiled && !compiled.empty ? PROFILES.filter((p) => compiled.match(profileLine(p))) : []), [compiled])
+  // `lang` in the deps: a syntax error message is shown in the language on screen
+  const compiled = useMemo(() => compileBoolean(debounced), [debounced, lang])
+  const matches = useMemo(() => ("match" in compiled && !compiled.empty ? matchingProfiles(compiled.match) : []), [compiled])
   const liveError = "error" in compiled ? compiled.error : undefined
   useEffect(() => {
     if (liveError && !submitted && !review) playSfx("error")
@@ -133,32 +142,32 @@ export function Sourcing() {
     shown >= PARTS.length ? (
       !review && <NextButton label={nextLabel("sourcing")} onClick={next} />
     ) : shown === 0 ? (
-      <NextButton label="Xong, sang Boolean" onClick={() => setPart(1)} disabled={used !== BUDGET_POINTS} reason={`Còn ${left} điểm`} data-part-next />
+      <NextButton label={s.toBoolean} onClick={() => setPart(1)} disabled={used !== BUDGET_POINTS} reason={s.pointsLeft(left)} data-part-next />
     ) : (
       <NextButton
-        label="Tìm hồ sơ"
+        label={s.search}
         icon={<Search className="size-4" aria-hidden />}
         arrow={false}
         onClick={submit}
         disabled={!canSubmit}
-        reason={liveError ? "Sửa lỗi trong chuỗi" : used !== BUDGET_POINTS ? `Còn ${left} điểm ở bước 1` : "Ghép chuỗi trước"}
+        reason={liveError ? s.fixString : used !== BUDGET_POINTS ? s.pointsLeftStep1(left) : s.buildFirst}
         data-submit
       />
     )
 
   const hint =
-    shown === 0 ? `Kéo để chia đủ ${BUDGET_POINTS} điểm cho các [kênh](channel).` : shown === 1 ? "Bấm từ khóa và toán tử để ghép chuỗi [Boolean](boolean)." : ""
+    shown === 0 ? s.hintBudget(BUDGET_POINTS) : shown === 1 ? s.hintBoolean : ""
 
   return (
     <StepShell stage="sourcing" primary={primary} hint={hint} parts={PARTS} part={shown} onOpenPart={(i) => setPart(i)}>
       {shown === 0 && (
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start" data-decision="channels">
-          <Situation className="md:col-span-2">Bạn có {BUDGET_POINTS} điểm ngân sách cho 5 kênh và cần ít nhất 12 hồ sơ đạt must-have.</Situation>
-          <ul className="space-y-3" aria-label="Kênh tuyển dụng">
+          <Situation className="md:col-span-2">{s.situationBudget(BUDGET_POINTS)}</Situation>
+          <ul className="space-y-3" aria-label={s.channelsAria}>
             {CHANNELS.map((c) => {
               const pts = alloc[c.id] ?? 0
               const y = channelYield(pts, c.perPoint, c.quality)
-              const ui = CHANNEL_UI[c.id] ?? { icon: "•", short: c.name }
+              const ui = { icon: CHANNEL_ICON[c.id] ?? "•", short: s.channelShort[c.id] ?? c.name }
               return (
                 <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_2rem_3.5rem] items-center gap-x-3 gap-y-1">
                   <span className="col-span-3 flex min-w-0 items-start gap-2" data-opt>
@@ -177,11 +186,11 @@ export function Sourcing() {
                     step={1}
                     disabled={submitted}
                     onValueChange={([v]) => setPoints(c.id, v, c.maxPoints)}
-                    aria-label={`Điểm cho ${c.name}`}
+                    aria-label={s.pointsFor(c.name)}
                     data-channel={c.id}
                   />
                   <span className="num text-right text-base font-bold">{pts}</span>
-                  <span className="num text-right text-sm font-semibold text-money" aria-label={`${y.qualified} phù hợp`}>
+                  <span className="num text-right text-sm font-semibold text-money" aria-label={s.qualifiedAria(y.qualified)}>
                     ✓ {y.qualified}
                   </span>
                 </li>
@@ -190,15 +199,15 @@ export function Sourcing() {
           </ul>
           <div className="rounded-[12px] border-2 border-ink bg-accent-50 p-3 text-center" aria-live="polite" data-big-number>
             <div className="big-num big-num--money num">{result.qualified}</div>
-            <div className="mt-1 text-sm font-semibold">ứng viên phù hợp dự kiến</div>
-            <HypoBadge className="mt-2">Giả định</HypoBadge>
+            <div className="mt-1 text-sm font-semibold">{s.expected}</div>
+            <HypoBadge className="mt-2">{s.hypo}</HypoBadge>
           </div>
           <Details className="md:col-span-2">
-            <p>1 điểm bằng khoảng 30 phút làm việc hoặc một khoản phí đăng tin. Cột ✓ là số ứng viên phù hợp. Càng thêm điểm cho một kênh, mỗi điểm càng mang về ít hồ sơ hơn.</p>
+            <p>{s.budgetDetails}</p>
             <ul className="space-y-1">
               {CHANNELS.map((c) => (
                 <li key={c.id}>
-                  <b>{c.name}:</b> {c.tip} Tốc độ {c.speed.toLowerCase()}.
+                  <b>{c.name}:</b> {c.tip} {s.speed(c.speed.toLowerCase())}
                 </li>
               ))}
             </ul>
@@ -208,10 +217,10 @@ export function Sourcing() {
 
       {shown === 1 && (
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px] md:items-start" data-decision="boolean">
-          <Situation className="md:col-span-2">Kho thử có {PROFILES.length} hồ sơ. Chuỗi cần đủ hẹp để chỉ còn người đúng vị trí.</Situation>
+          <Situation className="md:col-span-2">{s.situationBoolean(PROFILES.length)}</Situation>
           <div className="min-w-0">
             <label htmlFor="bool-input" className="sr-only">
-              Chuỗi Boolean
+              {s.inputLabel}
             </label>
             <div
               className={cn(
@@ -231,35 +240,35 @@ export function Sourcing() {
                 aria-describedby="bool-status"
                 aria-invalid={!!liveError}
                 className="min-h-12 w-full resize-none bg-transparent font-mono text-sm leading-relaxed outline-none"
-                placeholder="Bấm chip bên dưới hoặc gõ vào đây"
+                placeholder={s.placeholder}
                 data-boolean
               />
             </div>
             <div className="mt-2.5 space-y-2">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Từ khóa trong JD">
-                <span className="w-16 text-sm font-semibold">Từ khóa</span>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={s.keywordsAria}>
+                <span className="w-16 text-sm font-semibold">{s.keywords}</span>
                 {KEYWORDS.map((k) => (
                   <button key={k} type="button" onClick={() => insert(k.includes(" ") ? `"${k}"` : k)} className="chip-btn" data-keyword={k}>
                     {k}
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Toán tử">
-                <span className="w-16 text-sm font-semibold">Toán tử</span>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={s.operators}>
+                <span className="w-16 text-sm font-semibold">{s.operators}</span>
                 {OPERATORS.map((o) => (
                   <button
                     key={o.label}
                     type="button"
                     onClick={() => insert(o.insert)}
                     className="chip-btn min-w-10 justify-center bg-lilac font-mono font-semibold"
-                    aria-label={o.aria}
+                    aria-label={o.aria && s.operatorAria[o.aria]}
                     data-operator={o.label}
                   >
                     {o.label}
                   </button>
                 ))}
-                <button type="button" onClick={() => setText(SAMPLE)} className="ml-auto rounded-sm text-sm font-semibold text-link hover:underline" data-sample>
-                  Dùng chuỗi mẫu
+                <button type="button" onClick={() => setText(sample())} className="ml-auto rounded-sm text-sm font-semibold text-link hover:underline" data-sample>
+                  {s.useSample}
                 </button>
               </div>
             </div>
@@ -270,7 +279,7 @@ export function Sourcing() {
             ) : (
               <>
                 <div className="big-num num">{debounced.trim() ? matches.length : "?"}</div>
-                <div className="num mt-1 text-sm font-semibold">{debounced.trim() ? `hồ sơ khớp trên ${PROFILES.length}` : "hồ sơ khớp"}</div>
+                <div className="num mt-1 text-sm font-semibold">{debounced.trim() ? s.matchesOf(PROFILES.length) : s.matches}</div>
               </>
             )}
           </div>
@@ -279,34 +288,34 @@ export function Sourcing() {
 
       {shown >= PARTS.length && saved && (
         <FeedbackPanel
-          headline="Sau 1 tuần (mô phỏng)"
+          headline={s.headline}
           output={<FunnelBridge src={saved} />}
           criteria={[
             {
-              label: "Dùng từ 3 kênh",
+              label: s.crit.mix,
               met: result.criteria.mix,
-              note: `Bạn dùng ${result.channelsUsed} kênh.`,
+              note: s.crit.mixNote(result.channelsUsed),
             },
             {
-              label: "Tỷ lệ phù hợp từ 28%",
+              label: s.crit.ratio,
               met: result.criteria.ratio,
-              note: `Theo ngân sách của bạn: ${Math.round(result.ratio * 100)}%.`,
+              note: s.crit.ratioNote(Math.round(result.ratio * 100)),
             },
             {
-              label: "Kế hoạch đủ 12 người phù hợp",
+              label: s.crit.volume,
               met: result.criteria.volume,
-              note: `Ngân sách của bạn dự kiến ${result.qualified} người; số thực tế sau 1 tuần ở phễu trên.`,
+              note: s.crit.volumeNote(result.qualified),
             },
             {
-              label: "Ưu tiên kênh entry-level",
+              label: s.crit.entry,
               met: result.criteria.entry,
-              note: "Trường đại học và referral cộng lại từ 3 điểm.",
+              note: s.crit.entryNote,
             },
             {
-              label: "Chuỗi Boolean cân bằng",
+              label: s.crit.bool,
               met: !!boolGood,
               note: boolId === "custom" ? customNote(boolEval!) : boolOpt?.why,
-              fix: boolId === "custom" ? customFix(boolEval!) : BOOL_FIX[boolId ?? ""],
+              fix: boolId === "custom" ? customFix(boolEval!) : s.fix[boolId ?? ""],
             },
           ]}
           facts={["screeningTime"]}
@@ -315,7 +324,7 @@ export function Sourcing() {
             {saved.booleanId === "custom" ? saved.booleanText : boolOpt?.query}
           </p>
           {matches.length > 0 && !liveError ? (
-            <ol className="divide-y divide-soft-line rounded-md border border-soft-line bg-card" aria-label="5 hồ sơ đầu tiên">
+            <ol className="divide-y divide-soft-line rounded-md border border-soft-line bg-card" aria-label={s.top5Aria}>
               {matches.slice(0, 5).map((p) => (
                 <li key={p.id} className="px-3 py-1.5 leading-snug">
                   <span className="font-semibold">{p.name}</span>, {profileLine(p)}
@@ -323,7 +332,7 @@ export function Sourcing() {
               ))}
             </ol>
           ) : (
-            <p>Chuỗi này không khớp hồ sơ mẫu nào.</p>
+            <p>{s.noMatch}</p>
           )}
         </FeedbackPanel>
       )}
@@ -332,25 +341,22 @@ export function Sourcing() {
 }
 
 /** v1.8.3: the one line under "Chuỗi Boolean cân bằng ✗": why it failed and what a balanced string looks like. */
-const BALANCED = '("xuất nhập khẩu" OR "import export") AND IELTS NOT senior'
-const BOOL_FIX: Record<string, string> = {
-  broad: `Quá rộng: một từ là khớp. Dùng AND cho must-have, ví dụ ${BALANCED}.`,
-  narrow: `Quá hẹp: thêm OR cho từ đồng nghĩa, bớt AND, ví dụ ${BALANCED}.`,
-}
+// The answer-key lines are t.sourcing.fix (by option id); a typed string gets one of these.
 function customFix(e: ReturnType<typeof evaluateBoolean>) {
-  if (e.narrow) return `Quá hẹp: thêm OR cho từ đồng nghĩa, bớt AND, ví dụ ${BALANCED}.`
-  if (e.broad) return `Quá rộng: dùng AND cho must-have, ví dụ ${BALANCED}.`
-  return `Chưa cân bằng: cần AND, OR trong ngoặc và NOT, ví dụ ${BALANCED}.`
+  const f = tr().sourcing.customFix
+  if (e.narrow) return f.narrow
+  if (e.broad) return f.broad
+  return f.unbalanced
 }
 
-/** Icon and the name used in the funnel bridge (LinkedIn is the player's own Boolean search). */
-const BRIDGE_UI: Record<string, { icon: string; name: string }> = {
-  linkedin: { icon: "💼", name: "LinkedIn (chuỗi Boolean của bạn)" },
-  topcv: { icon: "📄", name: "TopCV (job board)" },
-  facebook: { icon: "👥", name: "Nhóm việc làm Facebook" },
-  university: { icon: "🎓", name: "Trường đại học (campus)" },
-  referral: { icon: "🤝", name: "Giới thiệu nội bộ" },
-  direct: { icon: "🌐", name: "Ứng tuyển qua web công ty" },
+/** Icon used in the funnel bridge; the names are t.sourcing.bridge (LinkedIn is the player's own Boolean search). */
+const BRIDGE_ICON: Record<string, string> = {
+  linkedin: "💼",
+  topcv: "📄",
+  facebook: "👥",
+  university: "🎓",
+  referral: "🤝",
+  direct: "🌐",
 }
 
 /**
@@ -358,16 +364,17 @@ const BRIDGE_UI: Record<string, { icon: string; name: string }> = {
  * number as the HUD Pipeline and the report), and what happens next (the top 6 CVs by ATS score).
  */
 export function FunnelBridge({ src }: { src: NonNullable<Session["sourcing"]> }) {
+  const s = useT().sourcing
   const f = sourcingFunnel(src)
   const rows = f.rows.filter((r) => r.id === "linkedin" || r.points > 0 || r.value > 0)
   const top = Math.max(1, ...rows.map((r) => r.value))
   const sub = (r: FunnelRow) =>
-    r.id !== "linkedin" ? null : r.points === 0 ? `Chuỗi khớp ${r.matches} hồ sơ, nhưng bạn không chia điểm cho LinkedIn.` : r.matches! > r.capacity! ? `Chuỗi khớp ${r.matches} hồ sơ; ${r.points} điểm chỉ đủ liên hệ ${r.capacity}.` : null
+    r.id !== "linkedin" ? null : r.points === 0 ? s.bridgeNoPoints(r.matches!) : r.matches! > r.capacity! ? s.bridgeCapacity(r.matches!, r.points, r.capacity!) : null
   return (
     <div className="space-y-2" data-funnel-bridge data-total={f.total} data-boolean-matches={f.matches}>
-      <ul className="space-y-1.5" aria-label="Ứng viên theo kênh">
+      <ul className="space-y-1.5" aria-label={s.bridgeAria}>
         {rows.map((r) => {
-          const ui = BRIDGE_UI[r.id] ?? { icon: "•", name: r.name }
+          const ui = { icon: BRIDGE_ICON[r.id] ?? "•", name: s.bridge[r.id] ?? r.name }
           const note = sub(r)
           return (
             <li key={r.id} className="grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_2.25rem] items-center gap-x-2 max-sm:grid-cols-[minmax(0,1fr)_2.25rem]" data-funnel-row={r.id} data-value={r.value}>
@@ -387,20 +394,21 @@ export function FunnelBridge({ src }: { src: NonNullable<Session["sourcing"]> })
         <span className="big-num big-num--money num text-[2rem]" data-funnel-total={f.total}>
           {f.total}
         </span>
-        <span className="font-semibold">ứng viên phù hợp sau 1 tuần</span>
+        <span className="font-semibold">{s.bridgeTotal}</span>
       </p>
-      <p className="text-sm">ATS đã xếp hạng. Trước 14:00 bạn chỉ kịp đọc kỹ {Math.min(f.read, f.total)} CV điểm cao nhất.</p>
+      <p className="text-sm">{s.bridgeNext(Math.min(f.read, f.total))}</p>
     </div>
   )
 }
 
 function customNote(e: ReturnType<typeof evaluateBoolean>) {
-  if (e.narrow) return "Quá hẹp: quá nhiều AND hoặc đòi nhiều năm kinh nghiệm."
-  if (e.broad) return "Quá rộng: chỉ dùng OR."
+  const n = tr().sourcing.customNote
+  if (e.narrow) return n.narrow
+  if (e.broad) return n.broad
   const tips = []
-  if (!e.ands) tips.push("thêm AND cho must-have")
-  if (!(e.ors && e.parens)) tips.push("gom từ đồng nghĩa trong ngoặc với OR")
-  if (!e.nots) tips.push("thêm NOT để loại cấp senior")
-  if (!e.hasEnglish) tips.push("thêm IELTS")
-  return tips.length ? `Gợi ý: ${tips.join(", ")}.` : "Cấu trúc tốt: có AND, OR trong ngoặc và NOT."
+  if (!e.ands) tips.push(n.ands)
+  if (!(e.ors && e.parens)) tips.push(n.orParens)
+  if (!e.nots) tips.push(n.nots)
+  if (!e.hasEnglish) tips.push(n.english)
+  return tips.length ? n.tips(tips.join(", ")) : n.good
 }

@@ -97,6 +97,7 @@ const REASON = { english: "Thiếu IELTS", excel: "Thiếu Excel", start: "Khôn
 const MISS = { buzzword: "english", senior: "start", lowEnglish: "english" }
 
 const results = []
+const langScreens = new Set()
 const APP_VERSION = fs.readFileSync(path.resolve("src/config.js"), "utf8").match(/APP_VERSION = "([^"]+)"/)[1]
 const ENDPOINT = "https://script.google.com/macros/s/"
 const PAYLOAD_KEYS = "sessionId testerCode appVersion startedAt finishedAt durationMin pre post preAnswers postAnswers usefulness intention comment device".split(" ")
@@ -445,7 +446,104 @@ async function run(mode, w) {
     }
     await page.evaluate((y) => window.scrollTo(0, y), y0)
     if (process.env.SHOTS) await shoot(label)
+    if (process.env.LANGCHECK === "1") await langCheck(label)
     await dismissIntros(label)
+  }
+  /**
+   * v1.10 (LANGCHECK=1): at every checkpoint switch the interface to English, check that no Vietnamese is left
+   * (text the test itself typed excepted), that nothing overflows, then switch back and check that nothing
+   * stored changed and the Vietnamese screen is the same as before.
+   */
+  const langCheck = async (label) => {
+    const state = () =>
+      page.evaluate(() => {
+        const out = {}
+        // scripted interruptions fire on a timer per step (inbox.tsx, deps [stage] only); one may land during the check
+        for (const [k, v] of Object.entries(localStorage)) if (k !== "taday.v1.lang") out[k] = v.replace(/"updatedAt":"[^"]*"/g, "").replace(/,?"interrupts":\[[^\]]*\]/g, "")
+        return JSON.stringify(out)
+      })
+    const viText = async () => (await page.locator("main").innerText().catch(() => "")).replace(/\d/g, "")
+    // let running animations finish first (the intake chip waits 1.1 s under the reply, then flies into the card)
+    for (let i = 0, prev = await viText(); i < 6; i++) {
+      await page.waitForTimeout(1300)
+      const now = await viText()
+      if (now === prev) break
+      prev = now
+    }
+    const s0 = await state()
+    const t0 = await viText()
+    await page.evaluate(() => document.querySelector("[data-lang=en]")?.click())
+    await page.waitForTimeout(250)
+    const typed = ["TA làm nhiều việc hơn mình nghĩ", "Hay, nên có thêm ví dụ"]
+    const left = await page.evaluate(
+      ([src, typed]) => {
+        const re = new RegExp(src, "i")
+        const out = []
+        // dnd-kit's live region keeps the last drag announcement (read once, in the language of that moment)
+        const skip = (el) => el.closest("[lang=vi], [data-cutscene-stash], [id^=DndLiveRegion]")
+        const ok = (t) => typed.some((x) => t.includes(x) || x.includes(t.trim()))
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const el = n.parentElement
+          if (!el || skip(el) || !re.test(n.nodeValue) || ok(n.nodeValue)) continue
+          if (!el.getClientRects().length && !el.closest(".sr-only")) continue
+          out.push(`"${n.nodeValue.trim().slice(0, 50)}"`)
+        }
+        for (const el of document.querySelectorAll("[aria-label], [title], [alt], [placeholder]"))
+          for (const a of ["aria-label", "title", "alt", "placeholder"]) {
+            const v = el.getAttribute(a)
+            if (v && re.test(v) && !skip(el) && !ok(v)) out.push(`${a}="${v.slice(0, 50)}"`)
+          }
+        if (re.test(document.title)) out.push(`<title>`)
+        return [...new Set(out)].slice(0, 6)
+      },
+      [/[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/.source, typed],
+    )
+    check(!left.length, `EN ${label}: Vietnamese left: ${left.join("; ")}`)
+    const dashes = await page.evaluate(() => {
+      const out = []
+      const walker = document.createTreeWalker(document.querySelector("#root") ?? document.body, NodeFilter.SHOW_TEXT)
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (/[\u2013\u2014]/.test(n.nodeValue) && n.parentElement?.getClientRects().length) out.push(`"${n.nodeValue.trim().slice(0, 40)}"`)
+      return out.slice(0, 4)
+    })
+    check(!dashes.length, `EN ${label}: en/em dash in English text: ${dashes.join("; ")}`)
+    langScreens.add(label)
+    const over = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
+    check(!over, `EN ${label}: horizontal overflow`)
+    const clipped = await page.evaluate(() => {
+      const out = []
+      for (const el of document.querySelectorAll("button, [role=button], [role=tab], [role=radio], [role=checkbox], a, .chip, [data-opt], [role=note], [role=dialog], [role=tooltip]")) {
+        const r = el.getBoundingClientRect()
+        if (!r.width || el.closest(".sr-only,[aria-hidden=true],[data-cutscene-stash]")) continue
+        if (r.right > window.innerWidth + 1 || r.left < -1) out.push(`${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 30)}" past the edge`)
+        else if (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX !== "auto" && getComputedStyle(el).overflowX !== "scroll") out.push(`${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 30)}" text wider than its box (${el.scrollWidth} > ${el.clientWidth})`)
+      }
+      return out.slice(0, 4)
+    })
+    check(!clipped.length, `EN ${label}: ${clipped.join("; ")}`)
+    for (const h of await page.evaluate(layoutHits)) check(false, `EN ${label}: ${h}`)
+    if (process.env.LANGSHOTS) {
+      fs.mkdirSync(process.env.LANGSHOTS, { recursive: true })
+      await page.screenshot({ path: path.join(process.env.LANGSHOTS, `${w}-${label}-en.jpg`), type: "jpeg", quality: 60 })
+    }
+    await page.evaluate(() => document.querySelector("[data-lang=vi]")?.click())
+    await page.waitForTimeout(250)
+    const s1 = await state()
+    if (s1 !== s0) {
+      const a = JSON.parse(s0), b = JSON.parse(s1)
+      const diff = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k]).map((k) => {
+        let i = 0
+        while (i < (a[k] ?? "").length && a[k]?.[i] === b[k]?.[i]) i++
+        return `${k} @${i}: ${(a[k] ?? "").slice(i, i + 60)} → ${(b[k] ?? "").slice(i, i + 60)}`
+      })
+      check(false, `EN ${label}: switching language changed what is stored: ${diff.join(" | ")}`)
+    }
+    const t1 = await viText()
+    if (t1 !== t0) {
+      let i = 0
+      while (t0[i] === t1[i]) i++
+      check(false, `EN ${label}: the Vietnamese screen differs after switching back at ${i}: "${t0.slice(Math.max(0, i - 30), i + 40)}" → "${t1.slice(Math.max(0, i - 30), i + 40)}"`)
+    }
   }
   /** Screenshot + layout checks for the review board (SHOTS=dir). */
   const shoot = async (label) => {
@@ -1297,7 +1395,7 @@ async function run(mode, w) {
   // v1.8.3: every kind of popup was opened and measured
   const wantCards = ["auto term", "term", "score hint", "meter score", "meter step", "meter ats", "meter timer", "intro meter-ats", "intro meter-call", "intro meter-timer", "decision dot", "badge hint", ...(w >= 1024 ? ["step tip"] : []), ...(mode === "mute" ? ["audio panel"] : [])]
   for (const k of wantCards) check(cardsChecked.has(k), `popup "${k}" never opened and measured`)
-  results.push({ mode, w, code: s.code, reportTabs, cardsChecked: [...cardsChecked], posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totals, totalWords: Object.values(words).reduce((a, b) => a + b, 0), deltaCheck: { ...(await page.evaluate(() => JSON.parse(sessionStorage.getItem("__deltas") ?? "{}")).catch(() => ({}))), texts: undefined }, introsSeen, metersTried: [...metersTried], shortOptions: [...optWords].filter(([t, n]) => t !== "__reasons" && n < 8).map(([t, n]) => `${n}: ${t}`), optionWords: [...optWords.values()].filter((n) => n).sort((a, b) => a - b), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(process.env.AXE === "1" ? { axe } : {}), ...(shots.length ? { shots } : {}) })
+  results.push({ mode, w, code: s.code, ...(process.env.LANGCHECK === "1" ? { langScreens: langScreens.size } : {}), reportTabs, cardsChecked: [...cardsChecked], posts: posts.length, adminFinished: doneCodes, minutes: ((Date.now() - t0) / 60000).toFixed(1), words, totals, totalWords: Object.values(words).reduce((a, b) => a + b, 0), deltaCheck: { ...(await page.evaluate(() => JSON.parse(sessionStorage.getItem("__deltas") ?? "{}")).catch(() => ({}))), texts: undefined }, introsSeen, metersTried: [...metersTried], shortOptions: [...optWords].filter(([t, n]) => t !== "__reasons" && n < 8).map(([t, n]) => `${n}: ${t}`), optionWords: [...optWords.values()].filter((n) => n).sort((a, b) => a - b), errors, issues, ...(missingFiles.length ? { missingFiles: [...new Set(missingFiles)].length } : {}), ...(process.env.AXE === "1" ? { axe } : {}), ...(shots.length ? { shots } : {}) })
   await browser.close()
 }
 

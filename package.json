@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && npm run check:i18n && vite build",
+    "check:i18n": "node --no-warnings scripts/check-i18n.mjs && node scripts/scan-vi.mjs",
     "test:e2e": "playwright test",
     "lint": "oxlint",
     "preview": "vite preview"

@@ -9,6 +9,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { reducedMotion, useSettings } from "@/lib/settings"
 import { cn } from "@/lib/utils"
 import { pts, SCORE_STEPS, stepBreakdown, XP_PER_POINT } from "@/lib/xp"
+import { getLang, tr, useT, type Lang } from "@/i18n"
+import { formatNumber } from "@/i18n/format"
 
 /*
  * Meters you can read.
@@ -60,19 +62,26 @@ function meterEl(ids: string[], dialog: boolean) {
 
 // ---------- intro cards (meters met later in the day) ----------
 
-/** One intro per group of meters that appear together. */
-const INTROS: { key: string; meters: string[]; title: string; icon: string; lines: string[]; dialog?: true }[] = [
-  {
-    key: "call",
-    meters: ["callCx", "callInfo", "callTime"],
-    title: "3 thanh của cuộc gọi",
-    icon: "📞",
-    lines: ["Trải nghiệm: ứng viên thấy dễ chịu không.", "Thông tin: bạn kiểm chứng được bao nhiêu.", "Phút gọi: tối đa 15 phút."],
-  },
-  // the countdown only exists inside the crisis dialog, so its intro opens there (the page behind is inert)
-  { key: "timer", meters: ["timer"], title: METERS.timer.name, icon: METERS.timer.icon, lines: [METERS.timer.what, METERS.timer.down[0]], dialog: true },
-  { key: "ats", meters: ["ats"], title: METERS.ats.name, icon: METERS.ats.icon, lines: [METERS.ats.what, METERS.ats.pass] },
-]
+type Intro = { key: string; meters: string[]; title: string; icon: string; lines: string[]; dialog?: true }
+
+/** One intro per group of meters that appear together. Built from content, once per language (read at render). */
+const introCache: Partial<Record<Lang, Intro[]>> = {}
+function intros(): Intro[] {
+  const lang = getLang()
+  const t = tr().shell.meters
+  return (introCache[lang] ??= [
+    {
+      key: "call",
+      meters: ["callCx", "callInfo", "callTime"],
+      title: t.callTitle,
+      icon: "📞",
+      lines: t.callLines,
+    },
+    // the countdown only exists inside the crisis dialog, so its intro opens there (the page behind is inert)
+    { key: "timer", meters: ["timer"], title: METERS.timer.name, icon: METERS.timer.icon, lines: [METERS.timer.what, METERS.timer.down[0]], dialog: true },
+    { key: "ats", meters: ["ats"], title: METERS.ats.name, icon: METERS.ats.icon, lines: [METERS.ats.what, METERS.ats.pass] },
+  ])
+}
 
 /** The intro card waiting to open (scope "dialog": inside a modal), if any. */
 export function usePendingMeterIntro(scope: "page" | "dialog" = "page") {
@@ -80,7 +89,7 @@ export function usePendingMeterIntro(scope: "page" | "dialog" = "page") {
   const { autoTerms } = useSettings()
   const on = useSyncExternalStore(present.sub, present.get)
   const seen = useMemo(() => session?.meters ?? [], [session?.meters])
-  const intro = !review && autoTerms && session ? INTROS.find((i) => !!i.dialog === (scope === "dialog") && !seen.includes(i.key) && i.meters.some((m) => on[m])) : undefined
+  const intro = !review && autoTerms && session ? intros().find((i) => !!i.dialog === (scope === "dialog") && !seen.includes(i.key) && i.meters.some((m) => on[m])) : undefined
   const done = (key: string) => {
     if (session && !seen.includes(key)) update({ meters: [...seen, key] })
   }
@@ -91,6 +100,7 @@ export function usePendingMeterIntro(scope: "page" | "dialog" = "page") {
 export function MeterIntroCard({ intro, onDone }: { intro: NonNullable<ReturnType<typeof usePendingMeterIntro>["intro"]>; onDone: () => void }) {
   const anchor = useRef<HTMLElement | null>(null)
   const [ok, setOk] = useState(false)
+  const t = useT().shell
   const on = useSyncExternalStore(present.sub, present.get)
   useLayoutEffect(() => {
     anchor.current = meterEl(intro.meters, !!intro.dialog)
@@ -109,7 +119,7 @@ export function MeterIntroCard({ intro, onDone }: { intro: NonNullable<ReturnTyp
       key={intro.key}
     >
       <div className="term-card__head">
-        <span className="term-card__new">MỚI</span>
+        <span className="term-card__new">{t.common.new}</span>
         <span aria-hidden>{intro.icon}</span> {intro.title}
       </div>
       <ul className="m-0 list-none space-y-0.5 p-0">
@@ -118,7 +128,7 @@ export function MeterIntroCard({ intro, onDone }: { intro: NonNullable<ReturnTyp
         ))}
       </ul>
       <button type="button" className="term-card__ok" onClick={onDone} data-meter-ok>
-        Đã hiểu ✓
+        {t.common.gotIt}
       </button>
     </AnchoredCard>
   )
@@ -138,6 +148,7 @@ export function MeterIntroSlot() {
  */
 export function ScoreHint() {
   const { session, update, review } = useGame()
+  const t = useT().shell.meters
   const anchor = useRef<HTMLElement | null>(null)
   const [ok, setOk] = useState(false)
   const on = useSyncExternalStore(present.sub, present.get)
@@ -169,8 +180,8 @@ export function ScoreHint() {
       className="anchored-card--tip flex items-center gap-2"
       contentProps={{ role: "note", "data-score-hint": "", onInteractOutside: (e) => e.preventDefault() }}
     >
-      <span>⭐ Điểm của bạn hiện ở đây</span>
-      <button type="button" onClick={close} className="-mr-1 rounded-sm p-0.5 hover:bg-hover" aria-label="Đóng gợi ý" data-score-hint-close>
+      <span>{t.scoreHint}</span>
+      <button type="button" onClick={close} className="-mr-1 rounded-sm p-0.5 hover:bg-hover" aria-label={t.closeHint} data-score-hint-close>
         <X className="size-3.5" aria-hidden />
       </button>
     </AnchoredCard>
@@ -181,6 +192,7 @@ export function ScoreHint() {
 
 function MeterCardBody({ id, value }: { id: string; value?: string }) {
   const m = METERS[id]
+  const t = useT().shell.meters
   if (!m) return null
   return (
     <>
@@ -191,13 +203,13 @@ function MeterCardBody({ id, value }: { id: string; value?: string }) {
       <div>{m.what}</div>
       <div className="grid gap-0.5 text-[13px]">
         <div>
-          <b className="text-success-700">Tăng:</b> {m.up.join("; ")}.
+          <b className="text-success-700">{t.up}</b> {m.up.join("; ")}.
         </div>
         <div>
-          <b className="text-danger-700">Giảm:</b> {m.down.join("; ")}.
+          <b className="text-danger-700">{t.down}</b> {m.down.join("; ")}.
         </div>
         <div>
-          <b>Đạt:</b> {m.pass}
+          <b>{t.pass}</b> {m.pass}
         </div>
       </div>
     </>
@@ -214,6 +226,7 @@ export function MeterInfo({ id, label, value, children, className, side = "botto
   const btn = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const uid = useMemo(() => Math.random().toString(36).slice(2), [])
+  const t = useT().shell.meters
 
   // register while visible, for the one-time intro
   useEffect(() => {
@@ -243,7 +256,7 @@ export function MeterInfo({ id, label, value, children, className, side = "botto
         type="button"
         className={cn("meter-btn", className)}
         data-meter={id}
-        aria-label={`${label}. Bấm để xem cách tính`}
+        aria-label={t.howItWorks(label)}
         aria-haspopup="dialog"
         aria-expanded={c.open}
         {...c.target}
@@ -289,7 +302,7 @@ export function MeterInfo({ id, label, value, children, className, side = "botto
             }}
             data-history-open
           >
-            📜 Lịch sử điểm
+            {t.history}
           </button>
         )}
       </AnchoredCard>
@@ -299,33 +312,43 @@ export function MeterInfo({ id, label, value, children, className, side = "botto
 
 // ---------- the score in words ----------
 
-const fmtNum = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",")
+const fmtNum = (n: number) => formatNumber(Math.round(n * 10) / 10, { maximumFractionDigits: 1, useGrouping: false })
 const signed = (n: number, digits = 0) => `${n > 0 ? "+" : "−"}${digits ? fmtNum(Math.abs(n)) : Math.abs(n)}`
 
 /** "+50 Điểm năng lực: hỏi hạn nhận việc, lộ yêu cầu 30 ngày" */
 export const scoreLine = (points: number, text: string) => `${signed(points * XP_PER_POINT)} ${METERS.score.name}: ${text}`
-const cxLine = (cx: number, text: string) => `${signed(cx, 1)} Trải nghiệm ứng viên: ${text}`
-const leadLine = (lead: number, text: string) => `${signed(lead)} ngày Lead time: ${text}`
+const cxLine = (cx: number, text: string) => tr().shell.meters.cxLine(signed(cx, 1), text)
+const leadLine = (lead: number, text: string) => tr().shell.meters.leadLine(signed(lead), text)
 
 // ---------- deltas under the HUD ----------
 
-type Line = { key: string; text: string; points?: number; good: boolean; kind: "score" | "kpi" }
+/**
+ * One line of the strip. v1.10: it keeps ids and numbers only; the words are looked up at render (the ledger
+ * entry's text by `id`, the labels from the dictionary), so a line on screen follows the VI | EN pill.
+ */
+type Line = { key: string; type: "score" | "rest" | "cx" | "lead"; id?: string; amount: number; count?: number; points?: number; good: boolean; kind: "score" | "kpi" }
+
+function lineText(l: Line, text: string) {
+  if (l.type === "score") return scoreLine(l.amount, text)
+  if (l.type === "rest") return tr().shell.meters.rest(signed(l.amount * XP_PER_POINT), METERS.score.name, l.count ?? 0)
+  return l.type === "cx" ? cxLine(l.amount, text) : leadLine(l.amount, text)
+}
 
 /** At most 3 lines: the biggest score changes (the rest summed in one line, so the lines still add up), then KPI changes if there is room. */
 function linesOf(fresh: LedgerEntry[]): Line[] {
   const score = fresh.filter((e) => e.points).sort((a, b) => Math.abs(b.points) - Math.abs(a.points))
   const out: Line[] = []
   const shown = score.length > 3 ? score.slice(0, 2) : score
-  for (const e of shown) out.push({ key: e.id, text: scoreLine(e.points, e.text), points: e.points * XP_PER_POINT, good: e.points > 0, kind: "score" })
+  for (const e of shown) out.push({ key: e.id, type: "score", id: e.id, amount: e.points, points: e.points * XP_PER_POINT, good: e.points > 0, kind: "score" })
   const rest = score.slice(shown.length)
   if (rest.length) {
     const sum = rest.reduce((a, e) => a + e.points, 0)
-    out.push({ key: "rest", text: `${signed(sum * XP_PER_POINT)} ${METERS.score.name}: ${rest.length} thay đổi khác, xem Lịch sử điểm`, points: sum * XP_PER_POINT, good: sum >= 0, kind: "score" })
+    out.push({ key: "rest", type: "rest", amount: sum, count: rest.length, points: sum * XP_PER_POINT, good: sum >= 0, kind: "score" })
   }
   for (const e of fresh) {
     if (out.length >= 3) break
-    if (e.cx) out.push({ key: `${e.id}-cx`, text: cxLine(e.cx, e.text), good: e.cx > 0, kind: "kpi" })
-    else if (e.lead) out.push({ key: `${e.id}-lead`, text: leadLine(e.lead, e.text), good: e.lead < 0, kind: "kpi" })
+    if (e.cx) out.push({ key: `${e.id}-cx`, type: "cx", id: e.id, amount: e.cx, good: e.cx > 0, kind: "kpi" })
+    else if (e.lead) out.push({ key: `${e.id}-lead`, type: "lead", id: e.id, amount: e.lead, good: e.lead < 0, kind: "kpi" })
   }
   return out
 }
@@ -340,6 +363,8 @@ export function ScoreDeltaStrip({ indent = 0 }: { indent?: number }) {
   const prev = useRef<{ sid?: string; map: Map<string, LedgerEntry> } | null>(null)
   const [batch, setBatch] = useState<{ key: number; lines: Line[] } | null>(null)
   const rm = reducedMotion()
+  useT() // re-render on VI | EN: the lines are worded at render
+  const textOf = new Map((ledger ?? []).map((e) => [e.id, e.text]))
 
   useEffect(() => {
     const sid = session?.id
@@ -381,7 +406,7 @@ export function ScoreDeltaStrip({ indent = 0 }: { indent?: number }) {
                 className={cn("w-fit max-w-full rounded-md border px-2 py-0.5 text-[13px] font-semibold leading-snug", i === 0 && "mt-1", i === batch.lines.length - 1 && "mb-1.5", l.good ? "border-success-700/30 bg-success-50 text-success-700" : "border-danger-700/30 bg-danger-50 text-danger-700")}
                 {...(l.kind === "score" ? { "data-score-delta": "", "data-points": l.points } : { "data-kpi-delta": "" })}
               >
-                {l.text}
+                {lineText(l, (l.id && textOf.get(l.id)) || "")}
               </li>
             ))}
           </motion.ul>
@@ -399,13 +424,15 @@ export function ScoreHistorySheet() {
   const ledger = outcome?.ledger ?? []
   const steps = stepBreakdown(outcome?.groups ?? [])
   const total = ledger.reduce((a, e) => a + e.points, 0) * XP_PER_POINT
+  const t = useT().shell.meters
   return (
     <Sheet open={open} onOpenChange={(o) => historyOpen.set(o)}>
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto sm:max-w-md" data-history-panel>
         <SheetHeader className="border-b-2 border-ink bg-card">
-          <SheetTitle className="font-display text-xl font-extrabold">📜 Lịch sử điểm</SheetTitle>
+          <SheetTitle className="font-display text-xl font-extrabold">{t.history}</SheetTitle>
           <SheetDescription className="text-sm text-ink">
-            Tổng <b className="num" data-history-total={total}>{pts(total)}</b> {METERS.score.name}, đúng bằng số trên thanh.
+            {t.total} <b className="num" data-history-total={total}>{pts(total)}</b> {METERS.score.name}
+            {t.totalTail}
           </SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4 pb-6 pt-3">
@@ -432,16 +459,16 @@ export function ScoreHistorySheet() {
                           {e.text}
                         </span>
                       )}
-                      {!!e.cx && <span className="text-[13px] text-ink-2">{cxLine(e.cx, e.points ? "như trên" : e.text)}</span>}
-                      {!!e.lead && <span className="text-[13px] text-ink-2">{leadLine(e.lead, e.points ? "như trên" : e.text)}</span>}
+                      {!!e.cx && <span className="text-[13px] text-ink-2">{cxLine(e.cx, e.points ? t.sameAsAbove : e.text)}</span>}
+                      {!!e.lead && <span className="text-[13px] text-ink-2">{leadLine(e.lead, e.points ? t.sameAsAbove : e.text)}</span>}
                     </li>
                   ))}
-                  {!rows.length && <li className="text-ink-2">Không có thay đổi.</li>}
+                  {!rows.length && <li className="text-ink-2">{t.noChange}</li>}
                 </ul>
               </section>
             )
           })}
-          {!ledger.length && <p>Chưa có điểm nào. Điểm đổi khi bạn nộp từng bước.</p>}
+          {!ledger.length && <p>{t.empty}</p>}
         </div>
       </SheetContent>
     </Sheet>

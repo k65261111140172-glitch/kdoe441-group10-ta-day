@@ -1,6 +1,8 @@
 // "Myth vs Reality" recap. {placeholders} are filled with the player's own data.
+import { localized } from "@/i18n/localized"
+import * as EN from "./en/myths"
 
-export const MYTHS = [
+export const MYTHS_VI = [
   {
     myth: "TA chỉ đăng tin tuyển dụng và lọc CV.",
     reality:
@@ -20,3 +22,4 @@ export const MYTHS = [
     fact: "offersDeclined",
   },
 ] as const
+export const MYTHS = localized(MYTHS_VI, EN.MYTHS)

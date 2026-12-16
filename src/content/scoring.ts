@@ -1,9 +1,12 @@
+import { localized, localizedFn } from "@/i18n/localized"
+import * as EN from "./en/scoring"
+
 // v1.8.2 Score explanations. Text only: the rules live in src/game/engine.ts and are described in docs/SCORING.md.
 // Each note is the reason shown next to a score change ("+30 Điểm năng lực: <note>"), at most 9 words,
 // so the whole line stays within 12 words. Notes for answer options sit on the option itself (`note`).
 
 /** The name of each decision in the score history and the end-of-day report. */
-export const GROUP_LABEL: Record<string, string> = {
+export const GROUP_LABEL_VI: Record<string, string> = {
   intake: "3 câu hỏi intake",
   channels: "Chia ngân sách kênh",
   boolean: "Chuỗi Boolean",
@@ -23,10 +26,12 @@ export const GROUP_LABEL: Record<string, string> = {
   "missed-start": "Chưa hỏi hạn nhận việc",
   "missed-jdChange": "Chưa hỏi JD thay đổi",
 }
-export const cvGroupLabel = (name: string) => `Xếp CV ${name}`
+export const GROUP_LABEL = localized(GROUP_LABEL_VI, EN.GROUP_LABEL)
+export const cvGroupLabel_VI = (name: string) => `Xếp CV ${name}`
+export const cvGroupLabel = localizedFn(cvGroupLabel_VI, EN.cvGroupLabel)
 
 /** Reasons for score changes that do not come from one answer option. */
-export const NOTE = {
+export const NOTE_VI = {
   missedStart: "chưa hỏi hạn nhận việc, biết muộn",
   missedJd: "chưa hỏi JD đổi gì, biết muộn",
 
@@ -61,6 +66,7 @@ export const NOTE = {
   probationOk: "thử việc không quá 60 ngày",
   probationBad: "thử việc 90 ngày, vượt mức luật",
 }
+export const NOTE = localized(NOTE_VI, EN.NOTE)
 
 /** Meters: name, icon and the explanation card. Point values are the real ones from the engine (x10 on the score bar). */
 export interface MeterInfo {
@@ -74,7 +80,7 @@ export interface MeterInfo {
   pass: string
 }
 
-export const METERS: Record<string, MeterInfo> = {
+export const METERS_VI: Record<string, MeterInfo> = {
   score: {
     name: "Điểm năng lực",
     icon: "⭐",
@@ -172,3 +178,4 @@ export const METERS: Record<string, MeterInfo> = {
     pass: "Phải dùng đủ 10 điểm mới sang bước Boolean.",
   },
 }
+export const METERS = localized(METERS_VI, EN.METERS)

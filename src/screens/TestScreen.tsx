@@ -5,6 +5,7 @@ import { DocFrame } from "@/components/bits"
 import { FocusBlock, NextButton, StepShell } from "@/components/StepShell"
 import { TEST_QUESTIONS, type TestAnswers, type TestQuestion } from "@/content/tests"
 import { useGame } from "@/game/store"
+import { useT } from "@/i18n"
 import { loadDraft, clearDraft, useDraft } from "@/lib/draft"
 import { reducedMotion } from "@/lib/settings"
 import { cn } from "@/lib/utils"
@@ -26,6 +27,7 @@ export function TestScreen({ mode }: { mode: "pre" }) {
   const [dir, setDir] = useState(1)
   useDraft(session?.id, key, { ans, i }, true)
   const headingRef = useRef<HTMLSpanElement>(null)
+  const t = useT().start.test
 
   const q = TEST_QUESTIONS[i]
   const picked = ans[q.id] ?? []
@@ -58,15 +60,15 @@ export function TestScreen({ mode }: { mode: "pre" }) {
   }
 
   const still = reducedMotion()
-  const reason = multi ? "Chọn ít nhất 1 đáp án" : "Chọn 1 đáp án"
+  const reason = multi ? t.reasonMulti : t.reasonSingle
   const actions = (
     <>
       {i > 0 && (
         <button type="button" onClick={() => go(-1)} className="btn-ghost inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[15px]" data-back data-test-back>
-          <ArrowLeft className="size-4" aria-hidden /> Câu {i}
+          <ArrowLeft className="size-4" aria-hidden /> {t.question(i)}
         </button>
       )}
-      <NextButton label={last ? "Nộp bài" : "Tiếp"} disabled={!answered} reason={reason} onClick={last ? submit : () => go(1)} arrow={!last} data-test-next />
+      <NextButton label={last ? t.submit : t.next} disabled={!answered} reason={reason} onClick={last ? submit : () => go(1)} arrow={!last} data-test-next />
     </>
   )
 
@@ -80,7 +82,7 @@ export function TestScreen({ mode }: { mode: "pre" }) {
             {q.q}
           </span>
         }
-        hint={multi ? "Chọn mọi đáp án bạn thấy đúng." : "Chọn 1 đáp án theo hiểu biết hiện tại."}
+        hint={multi ? t.hintMulti : t.hintSingle}
         actions={actions}
       >
         <Progress at={i} of={pages} />
@@ -113,12 +115,13 @@ export function TestScreen({ mode }: { mode: "pre" }) {
 
 /** "Câu 2/5" and one segment per question (done segments filled). */
 function Progress({ at, of }: { at: number; of: number }) {
+  const t = useT().start.test
   return (
     <div className="flex items-center gap-3">
       <span className="num shrink-0 font-display text-[15px] font-extrabold" aria-live="polite">
-        {`Câu ${at + 1}/${of}`}
+        {t.progress(at + 1, of)}
       </span>
-      <div className="flex flex-1 gap-1.5" role="progressbar" aria-label="Tiến độ" aria-valuemin={0} aria-valuemax={of} aria-valuenow={at + 1}>
+      <div className="flex flex-1 gap-1.5" role="progressbar" aria-label={t.progressLabel} aria-valuemin={0} aria-valuemax={of} aria-valuenow={at + 1}>
         {Array.from({ length: of }, (_, k) => (
           <span key={k} className={cn("h-2.5 flex-1 rounded-full border-[1.5px] border-ink transition-colors duration-200", k <= at ? "bg-tangerine" : "bg-card")} />
         ))}
@@ -129,9 +132,10 @@ function Progress({ at, of }: { at: number; of: number }) {
 
 /** The case of question 3 (vacancy and 4 candidates) as a document. Text unchanged from content/tests.ts. */
 export function CaseSheet({ q, className }: { q: TestQuestion; className?: string }) {
+  const t = useT().start.test
   if (!q.case) return null
   return (
-    <DocFrame label="📄 Hồ sơ ứng viên" className={className}>
+    <DocFrame label={t.caseLabel} className={className}>
       <p className="text-[15px] leading-snug">{q.case.intro}</p>
       <ul className="mt-2 grid gap-2 sm:grid-cols-2">
         {q.case.rows.map((r) => (

@@ -1,4 +1,5 @@
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
+import { LangToggle } from "@/components/LangToggle"
 import { Check, ChevronDown, Music, SlidersHorizontal, Volume2, VolumeX } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { DropdownMenu, Switch } from "radix-ui"
@@ -18,6 +19,7 @@ import { gotoStage, hashStage, resolveView, useHash } from "@/lib/nav"
 import { setSettings, useSettings } from "@/lib/settings"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
+import { useT } from "@/i18n"
 
 /**
  * v1.8 HUD. One row, 60px: mascot, clock, 7 day dots, the "Điểm năng lực" meter, KPI chips | glossary, inbox, sound.
@@ -26,6 +28,7 @@ import { cn } from "@/lib/utils"
 export function TopBar() {
   const { session, outcome, clockExtra, cvs } = useGame()
   const hash = useHash()
+  const t = useT().shell.topbar
   const stage = session?.stage ?? "welcome"
   const inGame = !!session && stage !== "welcome"
   const showNav = inGame && stageIndex(stage) >= stageIndex("intake")
@@ -51,7 +54,7 @@ export function TopBar() {
   return (
     <header className="hud sticky top-0 z-40" data-hud-pipeline={k?.pipeline}>
       <div ref={row} className="mx-auto flex h-[58px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
-        <a href="#" className={cn("flex shrink-0 items-center gap-2 rounded-md", inGame && "max-[429px]:hidden")} aria-label="TA Day-in-Life, màn hình chính">
+        <a href="#" className={cn("flex shrink-0 items-center gap-2 rounded-md", inGame && "max-[429px]:hidden")} aria-label={t.home}>
           <Mascot size={34} />
           {!inGame && <span className="font-display text-base font-extrabold max-sm:hidden">TA Day-in-Life</span>}
         </a>
@@ -75,6 +78,7 @@ export function TopBar() {
           <GlossaryButton />
           <InboxButton />
           <AudioControls />
+          <LangToggle />
         </div>
       </div>
       {showNav && <ScoreDeltaStrip indent={indent} />}
@@ -86,8 +90,9 @@ function GameClock({ minutes }: { minutes: number }) {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   const label = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+  const t = useT().shell.topbar
   return (
-    <div className="hud__clock flex shrink-0 items-center gap-1" role="timer" aria-label={`Giờ trong game ${label}`}>
+    <div className="hud__clock flex shrink-0 items-center gap-1" role="timer" aria-label={t.clock(label)}>
       <span aria-hidden className="text-base max-sm:hidden">⏱</span>
       <span className="num leading-none" aria-hidden data-clock={label}>
         <NumberFlowGroup>
@@ -108,13 +113,14 @@ function stepState(s: StageKey, current: StageKey): StepState {
 
 /** Desktop: the 7 day dots (done mint, now tangerine). Done dots reopen the step; names in tooltips. */
 function StepDots({ stage, view }: { stage: StageKey; view: StageKey }) {
+  const t = useT().shell.topbar
   return (
-    <nav aria-label="Các bước" className="hidden shrink-0 lg:block">
+    <nav aria-label={t.steps} className="hidden shrink-0 lg:block">
       <ol className="flex items-center gap-0.5">
         {NAV_STEPS.map((n, i) => {
           const st = stepState(n.stage, stage)
           const viewed = n.stage === view
-          const label = `Bước ${i + 1}: ${n.label}${st === "current" ? ", đang làm" : st === "done" ? ", đã xong, bấm để xem lại" : ", chưa mở"}`
+          const label = `${t.step(i + 1, n.label)}${t.dotState[st]}`
           return (
             <li key={n.stage} className="flex items-center">
               {i > 0 && <span aria-hidden className={cn("h-0.5 w-2", st === "locked" ? "bg-soft-line" : "bg-ink")} />}
@@ -141,12 +147,13 @@ function StepDots({ stage, view }: { stage: StageKey; view: StageKey }) {
 
 /** Phones and tablets: "Bước 3/7" with a dropdown, still one row. */
 function StepMenu({ stage, view, kpi }: { stage: StageKey; view: StageKey; kpi?: Kpi }) {
+  const t = useT().shell.topbar
   const idx = NAV_STEPS.findIndex((n) => n.stage === view)
-  const label = idx >= 0 ? `Bước ${idx + 1}/7` : STEPS[view].title.replace(/\[([^\]]+)\]\(\w+\)/g, "$1")
+  const label = idx >= 0 ? t.stepOf(idx + 1) : STEPS[view].title.replace(/\[([^\]]+)\]\(\w+\)/g, "$1")
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className={cn("hud-btn min-w-0 lg:hidden", idx >= 0 && "shrink-0 max-[379px]:shrink")} aria-label={`${label}, mở danh sách bước`} data-step-menu>
+        <button type="button" className={cn("hud-btn min-w-0 lg:hidden", idx >= 0 && "shrink-0 max-[379px]:shrink")} aria-label={t.openStepList(label)} data-step-menu>
           <span className="truncate">{idx >= 0 ? `${idx + 1}/7` : label}</span>
           <ChevronDown className="size-4 shrink-0" aria-hidden />
         </button>
@@ -170,7 +177,7 @@ function StepMenu({ stage, view, kpi }: { stage: StageKey; view: StageKey; kpi?:
                   {st === "done" ? <Check className="size-3" /> : i + 1}
                 </span>
                 {n.label}
-                <span className="ml-auto text-xs">{st === "current" ? "đang làm" : st === "done" ? "xem lại" : "chưa mở"}</span>
+                <span className="ml-auto text-xs">{t.menuState[st]}</span>
               </DropdownMenu.Item>
             )
           })}
@@ -179,7 +186,7 @@ function StepMenu({ stage, view, kpi }: { stage: StageKey; view: StageKey; kpi?:
               <span>Pipeline <b className="num">{kpi.pipeline}</b></span>
               <span>Shortlist <b className="num">{kpi.shortlisted}</b></span>
               <span>CX <b className="num">{kpi.cx.toFixed(1)}</b></span>
-              <span>Lead time <b className="num">{kpi.leadTime} ngày</b></span>
+              <span>Lead time <b className="num">{t.days(kpi.leadTime)}</b></span>
             </div>
           )}
         </DropdownMenu.Content>
@@ -192,15 +199,19 @@ type Kpi = { pipeline: number; shortlisted: number; cx: number; leadTime: number
 
 /** KPI mini-counter with a short-lived delta chip after each change. */
 function KpiStrip({ kpi }: { kpi: Kpi }) {
+  const t = useT().shell.topbar
   const items = [
     { id: "pipeline", label: "Pipeline", value: String(kpi.pipeline), raw: kpi.pipeline, compact: true },
     { id: "shortlisted", label: "Shortlist", value: String(kpi.shortlisted), raw: kpi.shortlisted, compact: false },
     { id: "cx", label: "CX", value: kpi.cx.toFixed(1), raw: kpi.cx, compact: false },
-    { id: "leadTime", label: "Lead time", value: `${kpi.leadTime} ngày`, raw: kpi.leadTime, compact: true, warn: kpi.leadTime > PLAN.targetMax },
+    { id: "leadTime", label: "Lead time", value: t.days(kpi.leadTime), raw: kpi.leadTime, compact: true, warn: kpi.leadTime > PLAN.targetMax },
   ]
   return (
-    <div role="group" className="chip chip--money mr-1 hidden h-[38px] gap-3 rounded-[10px] px-2.5 text-sm md:flex" aria-label="Chỉ số trực tiếp">
-      <span aria-hidden>📈</span>
+    <div role="group" className="chip chip--money mr-1 hidden h-[38px] gap-3 rounded-[10px] px-2.5 text-sm md:flex" aria-label={t.kpiGroup}>
+      {/* v1.10: the icon shows from 1280 px (room for the VI | EN pill) */}
+      <span aria-hidden className="max-xl:hidden">
+        📈
+      </span>
       {items.map((it) => (
         <KpiItem key={it.id} {...it} />
       ))}
@@ -209,6 +220,7 @@ function KpiStrip({ kpi }: { kpi: Kpi }) {
 }
 
 function KpiItem({ id, label, value, raw, compact, warn }: { id: string; label: string; value: string; raw: number; compact: boolean; warn?: boolean }) {
+  const tt = useT().shell.topbar
   const prev = useRef(raw)
   const [delta, setDelta] = useState<number | null>(null)
   useEffect(() => {
@@ -227,7 +239,7 @@ function KpiItem({ id, label, value, raw, compact, warn }: { id: string; label: 
           <span className="font-body text-[13px] font-semibold text-ink">{label}</span>
           <span className={cn("num font-extrabold text-money", warn && "text-danger-700")}>
             {value}
-            {warn && <span className="sr-only"> (vượt mục tiêu)</span>}
+            {warn && <span className="sr-only">{tt.overTarget}</span>}
           </span>
           <AnimatePresence>
             {delta !== null && (
@@ -244,7 +256,7 @@ function KpiItem({ id, label, value, raw, compact, warn }: { id: string; label: 
               >
                 {delta > 0 ? "+" : "−"}
                 {Math.abs(delta)}
-                {id === "leadTime" ? " ngày" : ""}
+                {id === "leadTime" ? tt.daysUnit : ""}
               </motion.span>
             )}
           </AnimatePresence>
@@ -283,37 +295,39 @@ function StepDot({ label, locked, children }: { label: string; locked: boolean; 
 /** Two toggles (Nhạc, Âm thanh) and a small panel with the volume, anchored to its button. Saved in localStorage. */
 function AudioControls() {
   const { music, sfx, volume, autoTerms, reduceMotion } = useSettings()
+  const t = useT().shell.topbar
   const iconBtn = "hud-btn relative w-[38px] justify-center px-0"
   const audioBtn = useRef<HTMLButtonElement>(null)
   const [audioOpen, setAudioOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => setSettings({ music: !music })} className={cn(iconBtn, "max-sm:hidden")} aria-pressed={music} aria-label="Nhạc nền" title={music ? "Tắt nhạc nền" : "Bật nhạc nền"} data-toggle="music">
+      {/* v1.10: the two quick toggles are kept (state, tests) but not shown: the same switches are in the panel, and the bar needs the room for the VI | EN pill */}
+      <button type="button" onClick={() => setSettings({ music: !music })} className={cn(iconBtn, "hidden")} aria-pressed={music} aria-label={t.music} title={music ? t.musicOff : t.musicOn} data-toggle="music">
         <Music className="size-4.5" aria-hidden />
         {!music && <span className="absolute h-0.5 w-6 rotate-45 rounded-full bg-current" aria-hidden />}
       </button>
-      <button type="button" onClick={() => setSettings({ sfx: !sfx })} className={cn(iconBtn, "max-sm:hidden")} aria-pressed={sfx} aria-label="Âm thanh" title={sfx ? "Tắt hiệu ứng âm thanh" : "Bật hiệu ứng âm thanh"} data-toggle="sfx">
+      <button type="button" onClick={() => setSettings({ sfx: !sfx })} className={cn(iconBtn, "hidden")} aria-pressed={sfx} aria-label={t.sound} title={sfx ? t.soundOff : t.soundOn} data-toggle="sfx">
         {sfx ? <Volume2 className="size-4.5" aria-hidden /> : <VolumeX className="size-4.5" aria-hidden />}
       </button>
-      <button ref={audioBtn} type="button" className={iconBtn} aria-label="Âm lượng và cài đặt âm thanh" aria-expanded={audioOpen} aria-haspopup="dialog" onClick={() => setAudioOpen(!audioOpen)} data-audio-menu>
+      <button ref={audioBtn} type="button" className={iconBtn} aria-label={t.audioMenu} aria-expanded={audioOpen} aria-haspopup="dialog" onClick={() => setAudioOpen(!audioOpen)} data-audio-menu>
         <SlidersHorizontal className="size-4.5" aria-hidden />
       </button>
-      <AnchoredCard id="audio-settings" open={audioOpen} onOpenChange={setAudioOpen} anchorRef={audioBtn} autoFocus className="anchored-card--panel w-72 text-sm" contentProps={{ "aria-label": "Cài đặt âm thanh", "data-audio-panel": "" }}>
+      <AnchoredCard id="audio-settings" open={audioOpen} onOpenChange={setAudioOpen} anchorRef={audioBtn} autoFocus className="anchored-card--panel w-72 text-sm" contentProps={{ "aria-label": t.audioPanel, "data-audio-panel": "" }}>
         <div>
             <div className="flex items-center justify-between">
               <label htmlFor="vol" className="font-medium">
-                Âm lượng
+                {t.volume}
               </label>
               <span className="num">{Math.round(volume * 100)}%</span>
             </div>
-            <Slider id="vol" value={[Math.round(volume * 100)]} min={0} max={100} step={5} onValueChange={([v]) => setSettings({ volume: v / 100 })} className="mt-2" aria-label="Âm lượng" data-volume />
+            <Slider id="vol" value={[Math.round(volume * 100)]} min={0} max={100} step={5} onValueChange={([v]) => setSettings({ volume: v / 100 })} className="mt-2" aria-label={t.volume} data-volume />
             <div className="mt-3 space-y-1 border-t pt-2">
-              <AudioSwitch label="Nhạc nền" checked={music} onChange={(v) => setSettings({ music: v })} />
-              <AudioSwitch label="Hiệu ứng âm thanh" checked={sfx} onChange={(v) => setSettings({ sfx: v })} />
+              <AudioSwitch label={t.music} checked={music} onChange={(v) => setSettings({ music: v })} />
+              <AudioSwitch label={t.soundEffects} checked={sfx} onChange={(v) => setSettings({ sfx: v })} />
             </div>
             <div className="mt-2 space-y-1 border-t border-soft-line pt-2">
-              <AudioSwitch label="Tự mở giải thích thuật ngữ" checked={autoTerms} onChange={(v) => setSettings({ autoTerms: v })} />
-              <AudioSwitch label="Giảm chuyển động" checked={reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} />
+              <AudioSwitch label={t.autoTerms} checked={autoTerms} onChange={(v) => setSettings({ autoTerms: v })} />
+              <AudioSwitch label={t.reduceMotion} checked={reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} />
             </div>
         </div>
       </AnchoredCard>
@@ -346,13 +360,14 @@ const PASS = GRADE_CUTOFFS.find((g) => g.grade === "B")!.min
  * points x 10. Below 1024 px: a small "⭐ 120" over "/1030 điểm" chip. Both open the meter card. A tick sounds when it grows.
  */
 function ScoreMeter({ xp, max }: { xp: number; max: number }) {
+  const t = useT().shell.topbar
   const prev = useRef(xp)
   useEffect(() => {
     if (xp > prev.current) playSfx("xp-tick")
     prev.current = xp
   }, [xp])
   const pct = Math.max(0, Math.min(100, (xp / max) * 100))
-  const label = `${METERS.score.name}: ${pts(xp)} trên ${max}`
+  const label = t.scoreOf(METERS.score.name, pts(xp), max)
   return (
     <div className="shrink-0" data-xp={xp} data-xp-max={max}>
       {/* name on top, then bar + number side by side, so "990/1030" never runs under the KPI strip */}
@@ -364,7 +379,7 @@ function ScoreMeter({ xp, max }: { xp: number; max: number }) {
           <span className="flex items-center gap-1.5">
             <span className="xpbar relative block w-14 xl:w-28" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={xp} aria-label={METERS.score.name}>
               <span style={{ width: `${pct}%` }} />
-              <i aria-hidden className="xpbar__tick" style={{ left: `${PASS * 100}%` }} title="Mốc hạng B (50%)" />
+              <i aria-hidden className="xpbar__tick" style={{ left: `${PASS * 100}%` }} title={t.passTick} />
             </span>
             <span className="num whitespace-nowrap text-[12px] font-extrabold">
               <NumberFlow value={xp} />
@@ -378,7 +393,7 @@ function ScoreMeter({ xp, max }: { xp: number; max: number }) {
           <span className="num text-[13px] font-extrabold">
             <span aria-hidden>⭐</span> {pts(xp)}
           </span>
-          <span className="num whitespace-nowrap text-[9px] font-semibold">/{max} điểm</span>
+          <span className="num whitespace-nowrap text-[9px] font-semibold">{t.ofPoints(max)}</span>
         </span>
       </MeterInfo>
     </div>

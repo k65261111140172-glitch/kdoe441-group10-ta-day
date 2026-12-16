@@ -1,3 +1,5 @@
+import { localized } from "@/i18n/localized"
+import * as EN from "./en/intake"
 import type { CompPoints, KpiEffect } from "./types"
 
 // 09:00 Intake chat. The player picks 3 of these 6 questions.
@@ -20,12 +22,12 @@ export interface IntakeQuestion {
   kpi?: KpiEffect
 }
 
-export const INTAKE_OPENING = [
+export const INTAKE_OPENING_VI = [
   "Chào em, chị Chi Lan đây. Chị cần gấp 1 bạn Import-Export Executive.",
   "JD cũ chị gửi trong file rồi. Chị có 30 phút trước giờ họp, em hỏi đi.",
 ]
 
-export const INTAKE_QUESTIONS: IntakeQuestion[] = [
+export const INTAKE_QUESTIONS_VI: IntakeQuestion[] = [
   {
     id: "start",
     note: "hỏi hạn nhận việc, lộ yêu cầu 30 ngày",
@@ -112,9 +114,17 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
 export const INTAKE_PICK = 3
 
 /** Shown when the player missed a key question — the information arrives late. */
-export const INTAKE_LATE: Record<"start" | "jdChange", string> = {
+export const INTAKE_LATE_VI: Record<"start" | "jdChange", string> = {
   start: "13:30 chị Chi Lan mới báo: phải nhận việc trong 30 ngày. Bạn lọc lại hồ sơ, lead time thêm 2 ngày.",
   jdChange: "13:30 chị Chi Lan mới báo: Excel là bắt buộc. Lead time thêm 2 ngày.",
 }
 
-export const INTAKE_CLOSING = "Ok em, chị đi họp đây. Có gì nhắn chị nhé."
+/** Single lines of the chat (a string cannot be localised on its own, so they sit in an object). */
+export const INTAKE_TEXT_VI = {
+  closing: "Ok em, chị đi họp đây. Có gì nhắn chị nhé.",
+}
+
+export const INTAKE_OPENING = localized(INTAKE_OPENING_VI, EN.INTAKE_OPENING)
+export const INTAKE_QUESTIONS = localized(INTAKE_QUESTIONS_VI, EN.INTAKE_QUESTIONS)
+export const INTAKE_LATE = localized(INTAKE_LATE_VI, EN.INTAKE_LATE)
+export const INTAKE_TEXT = localized(INTAKE_TEXT_VI, EN.INTAKE_TEXT)

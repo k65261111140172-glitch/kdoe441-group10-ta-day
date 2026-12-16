@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import type { CV, CVEntry } from "@/game/cvgen"
+import { useT } from "@/i18n"
 import { cn } from "@/lib/utils"
 
 /** Words compared with the JD must-haves when "Đối chiếu JD" is on. */
@@ -26,10 +27,11 @@ function mark(text: string, on: boolean): ReactNode {
  * Serif type on a white A4-ratio sheet with a 1px border. Text is in English.
  */
 export function CVDocument({ cv, jd = false, className }: { cv: CV; jd?: boolean; className?: string }) {
-  const m = (t: string) => mark(t, jd)
+  const t = useT().screening
+  const m = (s: string) => mark(s, jd)
   return (
     <article
-      aria-label={`CV của ${cv.name}`}
+      aria-label={t.cvAria(cv.name)}
       data-archetype={cv.archetype}
       lang="en"
       className={cn("paper mx-auto w-full max-w-[600px] px-6 py-7 font-cv text-[13.5px] leading-[1.45] text-gray-900 sm:aspect-[1/1.414] sm:px-10 sm:py-9", className)}

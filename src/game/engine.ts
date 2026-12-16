@@ -15,9 +15,10 @@ import { REJECT_REASONS } from "@/content/screening"
 import { cvGroupLabel, GROUP_LABEL, NOTE } from "@/content/scoring"
 import { BOOLEAN_OPTIONS, BUDGET_POINTS, CHANNELS, SEARCH_BASE } from "@/content/sourcing"
 import type { CompKey, CompPoints, KpiEffect } from "@/content/types"
-import { PROFILES, profileLine } from "@/content/profiles"
+import { BOOLEAN_WORDS, matchingProfiles } from "@/content/profiles"
+import { getLang, tr } from "@/i18n"
 import { compileBoolean } from "@/lib/boolean"
-import { generateCVs, type CV } from "./cvgen"
+import { generateCVs, localizeCVs, type CV } from "./cvgen"
 import type { Session } from "./session"
 
 /** The 7 scored steps. */
@@ -162,7 +163,8 @@ export const CVS_READ = 6
 /** How many mock LinkedIn profiles a Boolean string finds (the number on the Boolean screen). */
 export function booleanMatches(text: string) {
   const c = compileBoolean(text)
-  return "match" in c && !c.empty ? PROFILES.filter((p) => c.match(profileLine(p))).length : 0
+  // matched on the Vietnamese profile lines in both languages (same count whatever the language)
+  return "match" in c && !c.empty ? matchingProfiles(c.match).length : 0
 }
 
 /** The Boolean string the player submitted (typed, or one of the answer-key strings). */
@@ -197,7 +199,7 @@ export function sourcingFunnel(src: NonNullable<Session["sourcing"]>) {
   )
   let total = rows.reduce((a, x) => a + x.value, 0)
   if (total < CVS_READ) {
-    rows.push({ id: "direct", name: "Ứng tuyển thẳng qua web công ty", value: CVS_READ - total, points: 0 })
+    rows.push({ id: "direct", name: tr().screening.engine.direct, value: CVS_READ - total, points: 0 })
     total = CVS_READ
   }
   return { rows, total, matches, read: CVS_READ, planned: r.qualified }
@@ -213,9 +215,9 @@ export function evaluateBoolean(q: string) {
   const quotes = (s.match(/"[^"]+"/g) ?? []).length
   const parens = s.includes("(") && s.includes(")")
   const lower = s.toLowerCase()
-  const hasRole = /xuất nhập khẩu|import|export|logistics|xnk/.test(lower)
-  const hasEnglish = /ielts|tiếng anh|english/.test(lower)
-  const narrow = ands >= 5 || /\b[3-9]\+? ?(years|năm)\b/.test(lower)
+  const hasRole = BOOLEAN_WORDS.role.test(lower)
+  const hasEnglish = BOOLEAN_WORDS.english.test(lower)
+  const narrow = ands >= 5 || BOOLEAN_WORDS.narrow.test(lower)
   const broad = ands === 0 && ors >= 2
   let count = SEARCH_BASE
   if (!s) count = 0
@@ -303,7 +305,8 @@ export interface Outcome {
     fulfillment: number
     accepted?: boolean
   }
-  funnel: { stage: string; value: number }[]
+  /** `id` is the stage key (compare this, never `stage`, which is display text in the language on screen) */
+  funnel: { id: "pipeline" | "read" | "shortlist" | "phone" | "hm" | "offer" | "accepted"; stage: string; value: number }[]
   screeningCorrect: number
   missedIntake: ("start" | "jdChange")[]
   /** v1.8.2: why the score and the KPIs changed, in the order the day happened */
@@ -312,7 +315,8 @@ export interface Outcome {
 }
 
 export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
-  const cvs = cvsIn ?? generateCVs(s.testerCode)
+  // without CVs from the store: the same generated CVs, shown in the language on screen (ledger text only)
+  const cvs = cvsIn ?? localizeCVs(generateCVs(s.testerCode), getLang())
   const acc: Acc = { earned: zero(), max: zero(), kpi: { leadTime: 0, cx: 0, risk: 0 }, log: [], groups: [] }
   const missedIntake: ("start" | "jdChange")[] = []
 
@@ -473,14 +477,15 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
   const cx = Math.max(1, Math.min(5, Math.round((PLAN.startCx + acc.kpi.cx) * 10) / 10))
   const leadTime = PLAN.baseLeadTime + acc.kpi.leadTime
 
-  const funnel = [
-    { stage: "Pipeline", value: pipeline },
-    { stage: "CV đọc kỹ", value: s.screening ? Math.min(cvs.length, pipeline) : 0 },
-    { stage: "Shortlist", value: shortlisted },
-    { stage: "Phone screen", value: s.phone ? 1 : 0 },
-    { stage: "Phỏng vấn HM", value: s.offer ? 1 : 0 },
-    { stage: "Offer", value: s.offer ? 1 : 0 },
-    { stage: "Nhận offer", value: accepted ? 1 : 0 },
+  const st = tr().screening.engine.funnel
+  const funnel: Outcome["funnel"] = [
+    { id: "pipeline", stage: st.pipeline, value: pipeline },
+    { id: "read", stage: st.read, value: s.screening ? Math.min(cvs.length, pipeline) : 0 },
+    { id: "shortlist", stage: st.shortlist, value: shortlisted },
+    { id: "phone", stage: st.phone, value: s.phone ? 1 : 0 },
+    { id: "hm", stage: st.hm, value: s.offer ? 1 : 0 },
+    { id: "offer", stage: st.offer, value: s.offer ? 1 : 0 },
+    { id: "accepted", stage: st.accepted, value: accepted ? 1 : 0 },
   ]
 
   return {
@@ -508,5 +513,6 @@ export function computeOutcome(s: Session, cvsIn?: CV[]): Outcome {
 }
 
 export function riskLabel(r: number) {
-  return r >= 3 ? "Cao" : r >= 1 ? "Trung bình" : "Thấp"
+  const t = tr().screening.engine.risk
+  return r >= 3 ? t.high : r >= 1 ? t.mid : t.low
 }

@@ -1,3 +1,5 @@
+import { useT } from "@/i18n"
+import { useLang } from "@/i18n/lang"
 import { useSettings } from "@/lib/settings"
 import { MotionConfig } from "motion/react"
 import { useEffect, useRef } from "react"
@@ -120,30 +122,31 @@ function Game({ hidden, hash }: { hidden: boolean; hash: string }) {
 
 function Footer() {
   const { session, restart } = useGame()
+  const t = useT().shell.app
   return (
     <footer className="border-t-[1.5px] border-soft-line bg-cream">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-sm">
         <a href="#guide" className="hover:text-foreground hover:underline">
-          Hướng dẫn
+          {t.guide}
         </a>
         <a href="#scoring" className="hover:text-foreground hover:underline">
-          Cách tính điểm
+          {t.scoring}
         </a>
         <a href="#changelog" className="hover:text-foreground hover:underline">
-          Change log
+          {t.changelog}
         </a>
         <a href="#credits" className="hover:text-foreground hover:underline">
-          Ghi công
+          {t.credits}
         </a>
         {session && session.stage !== "thanks" && (
           <button
             type="button"
             className="hover:text-foreground hover:underline"
             onClick={() => {
-              if (window.confirm("Bắt đầu lại từ đầu với người chơi mới? Phiên hiện tại vẫn được lưu trên thiết bị.")) restart()
+              if (window.confirm(t.restartConfirm)) restart()
             }}
           >
-            Bắt đầu lại
+            {t.restart}
           </button>
         )}
       </div>
@@ -154,6 +157,7 @@ function Footer() {
 function Router() {
   const hash = useHash()
   const page = pageOf(hash)
+  const t = useT().shell.app
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [hash])
@@ -164,7 +168,7 @@ function Router() {
         onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}
         className="sr-only z-50 rounded-md border-2 border-ink bg-tangerine px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-2"
       >
-        Bỏ qua đến nội dung chính
+        {t.skipToMain}
       </a>
       <TopBar />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
@@ -182,6 +186,9 @@ function Router() {
 
 export default function App() {
   const { reduceMotion } = useSettings()
+  // v1.10: subscribing here re-renders the whole tree (nothing is memoised) when VI | EN changes, so every
+  // string switches at once while all state (answers, score, step, clock) stays where it is.
+  useLang()
   return (
     <GameProvider>
       <MotionConfig reducedMotion={reduceMotion ? "always" : "user"} transition={{ duration: 0.2, ease: "easeOut" }}>

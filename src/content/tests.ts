@@ -1,5 +1,7 @@
 // PRE-TEST and POST-TEST — the SAME 5 questions are asked before and after.
 // Max score = 5 (Q4 gives partial credit: 0.2 per statement judged correctly).
+import { localized } from "@/i18n/localized"
+import * as EN from "./en/tests"
 
 export interface TestQuestion {
   id: string
@@ -11,7 +13,7 @@ export interface TestQuestion {
   explain: string
 }
 
-export const TEST_QUESTIONS: TestQuestion[] = [
+export const TEST_QUESTIONS_VI: TestQuestion[] = [
   {
     id: "q1",
     q: "Với một TA mới, công việc nào tốn nhiều thời gian và công sức nhất?",
@@ -85,12 +87,14 @@ export const TEST_QUESTIONS: TestQuestion[] = [
   },
 ]
 
+export const TEST_QUESTIONS = localized(TEST_QUESTIONS_VI, EN.TEST_QUESTIONS)
+
 export type TestAnswers = Record<string, string[]>
 
 export function scoreTest(ans: TestAnswers | undefined): number {
   if (!ans) return 0
   let s = 0
-  for (const q of TEST_QUESTIONS) {
+  for (const q of TEST_QUESTIONS_VI) {
     const picked = ans[q.id] ?? []
     if (q.type === "single") {
       const opt = q.options.find((o) => o.id === picked[0])

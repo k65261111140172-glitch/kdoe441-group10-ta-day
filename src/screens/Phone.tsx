@@ -8,7 +8,7 @@ import { BAND, MUST_HAVES, type MustKey } from "@/content/company"
 import {
   MUST_REVEAL,
   PHONE_DECISIONS_FAIL,
-  PHONE_INTRO,
+  PHONE_LINES,
   PHONE_PICK,
   PHONE_TYPES,
   phoneDecisions,
@@ -28,10 +28,11 @@ import { DialogueLine, TypingIndicator, bubbleMotion } from "@/components/Chat"
 import { cn } from "@/lib/utils"
 import { MeterInfo } from "@/components/meters"
 import { METERS } from "@/content/scoring"
+import { tr, useT } from "@/i18n"
 
+/** One line of the call. Its words are looked up at render (`lineText`), so they follow the language on screen. */
 type Line = {
   from: "me" | "cand"
-  text: string
   id: string
   reveal?: boolean
   type?: PhoneType
@@ -81,13 +82,14 @@ const TYPE_ICON: Record<PhoneType, string> = {
   personal: "🏠",
 }
 
-const PARTS = ["Gọi điện", "Quyết định"]
+/** number of parts of the step (the call, the decision); their titles are t.phone.parts */
+const PART_COUNT = 2
 
 /** The candidate's reply; a candidate who misses a must-have gives it away where the question touches it. */
 function replyFor(script: PhoneScript, type: PhoneType, miss?: MustKey): { text: string; reveals: boolean } {
   if (miss === "start" && type === "practical")
     return {
-      text: `Em mong khoảng 20 triệu gross. ${MUST_REVEAL.start}`,
+      text: `${PHONE_LINES.startSalary} ${MUST_REVEAL.start}`,
       reveals: true,
     }
   if (miss === "excel" && (type === "skill" || type === "behavioural") && script.id === "excel") return { text: MUST_REVEAL.excel, reveals: true }
@@ -96,31 +98,41 @@ function replyFor(script: PhoneScript, type: PhoneType, miss?: MustKey): { text:
 }
 
 function buildLines(script: PhoneScript, asked: PhoneType[], miss: MustKey | undefined, complete: boolean): Line[] {
-  const out: Line[] = [{ from: "cand", text: PHONE_INTRO, id: "intro" }]
+  const out: Line[] = [{ from: "cand", id: "intro" }]
   let revealed = false
   for (const t of asked) {
     const r = replyFor(script, t, miss)
     revealed ||= r.reveals
-    out.push({ from: "me", text: script.questions[t].ask, id: `q-${t}` }, { from: "cand", text: r.text, id: `a-${t}`, reveal: r.reveals, type: t })
+    out.push({ from: "me", id: `q-${t}`, type: t }, { from: "cand", id: `a-${t}`, reveal: r.reveals, type: t })
   }
   if (complete && miss && !revealed)
     out.push({
       from: "cand",
-      text: MUST_REVEAL[miss],
       id: "reveal",
       reveal: true,
     })
   return out
 }
 
-/** "Mời phỏng vấn với Hiring Manager, ghi chú: ..." -> the action and the note, shown on two lines. */
+/** The words of a line, in the language on screen. */
+function lineText(script: PhoneScript, l: Line, miss?: MustKey): string {
+  if (l.id === "intro") return PHONE_LINES.intro
+  if (l.id === "reveal") return miss ? MUST_REVEAL[miss] : ""
+  if (!l.type) return ""
+  return l.from === "me" ? script.questions[l.type].ask : replyFor(script, l.type, miss).text
+}
+
+/** "Invite ..., note: ..." -> the action and the note, shown on two lines (separator t.phone.noteSep). */
 function splitDecision(label: string) {
-  const at = label.indexOf(", ghi chú: ")
-  return at < 0 ? { head: label, note: "" } : { head: label.slice(0, at), note: label.slice(at + 11) }
+  const sep = tr().phone.noteSep
+  const at = label.indexOf(sep)
+  return at < 0 ? { head: label, note: "" } : { head: label.slice(0, at), note: label.slice(at + sep.length) }
 }
 
 export function Phone() {
   const { session, cvs, update, next, setClockExtra, review } = useGame()
+  const T = useT().phone
+  const PARTS = T.parts
   const { cv, fallback } = phoneCandidate(cvs, session!)
   const script = scriptFor(session!.testerCode)
   const order = questionOrder(session!.testerCode)
@@ -141,7 +153,7 @@ export function Phone() {
   const [seconds, setSeconds] = useState(draft?.seconds ?? 0)
   const [caption, setCaption] = useState<{ id: string; n: number } | null>(null)
   /** 0 the call, 1 the decision; PARTS.length once the notes are saved */
-  const [part, setPart] = useState(saved ? PARTS.length : draft && draft.asked.length >= PHONE_PICK ? (draft.part ?? 0) : 0)
+  const [part, setPart] = useState(saved ? PART_COUNT : draft && draft.asked.length >= PHONE_PICK ? (draft.part ?? 0) : 0)
   const skip = useRef(false)
   const logEnd = useRef<HTMLDivElement>(null)
   const callDone = asked.length >= PHONE_PICK && !typing && !caption
@@ -175,7 +187,7 @@ export function Phone() {
       await wait(scaled(900), skip)
       if (!alive) return
       setTyping(false)
-      setLines([{ from: "cand", text: PHONE_INTRO, id: "intro" }])
+      setLines([{ from: "cand", id: "intro" }])
     })()
     return () => {
       alive = false
@@ -213,7 +225,7 @@ export function Phone() {
     const nextAsked = [...asked, t]
     setAsked(nextAsked)
     playSfx("sent")
-    setLines((l) => [...l, { from: "me", text: script.questions[t].ask, id: `q-${t}` }])
+    setLines((l) => [...l, { from: "me", id: `q-${t}`, type: t }])
     setTyping(true)
     const reply = replyFor(script, t, miss).text
     await wait(Math.round(typingTime(reply) * 0.6), skip)
@@ -255,7 +267,7 @@ export function Phone() {
   const firstName = cv.name.split(" ").slice(-1)[0]
   const candP = {
     name: firstName,
-    seed: `${cv.name} - Candidate`,
+    seed: cv.avatar,
     bg: "amber" as const,
   }
   const busy = phase === "dialing" || typing || !!caption
@@ -265,7 +277,7 @@ export function Phone() {
       !review && <NextButton label={nextLabel("phone")} onClick={next} />
     ) : shown === 0 ? (
       <NextButton
-        label="Gác máy"
+        label={T.hangUp}
         icon={<PhoneOff className="size-4" aria-hidden />}
         arrow={false}
         onClick={() => {
@@ -276,25 +288,25 @@ export function Phone() {
           })
         }}
         disabled={!callDone}
-        reason={asked.length < PHONE_PICK ? `Còn ${PHONE_PICK - asked.length} câu` : "Chờ trả lời"}
+        reason={asked.length < PHONE_PICK ? T.questionsLeft(PHONE_PICK - asked.length) : T.waitReply}
         data-part-next
       />
     ) : (
-      <NextButton label="Lưu ghi chú" arrow={false} disabled={!callDone || !decision} onClick={submit} reason="Chưa chọn" data-submit />
+      <NextButton label={T.saveNotes} arrow={false} disabled={!callDone || !decision} onClick={submit} reason={T.notChosen} data-submit />
     )
 
   const hint =
     shown === 0
       ? phase === "dialing"
-        ? "Chờ ứng viên nghe máy."
+        ? T.hint.dialing
         : callDone
-          ? "Bấm gác máy."
+          ? T.hint.callDone
           : asked.length
-            ? "Hỏi tiếp."
-            : "Hỏi 3 câu [phone screen](phoneScreen)."
+            ? T.hint.askMore
+            : T.hint.start
       : shown === 1
-        ? "Chọn 1 bước."
-        : "Xem lại."
+        ? T.hint.decide
+        : T.hint.review
 
   /** One line of the call: a dialogue bubble, and under each answer the lesson of that question type. */
   const renderLine = (l: Line) => {
@@ -303,17 +315,18 @@ export function Phone() {
         <motion.div key={l.id} {...bubbleMotion} data-line="me">
           <DialogueLine me>
             {/* the player's own question was just on the card: its first words are enough here */}
-            <ShortText text={l.text} max={6} />
+            <ShortText text={lineText(script, l, miss)} max={6} />
           </DialogueLine>
         </motion.div>
       )
     const type = l.type ? PHONE_TYPES.find((x) => x.id === l.type) : undefined
     const live = caption?.id === l.id
+    const text = lineText(script, l, miss)
     return (
       <motion.div key={l.id} {...bubbleMotion} data-line="cand">
         <DialogueLine
           person={candP}
-          text={live ? sentences(l.text).slice(0, caption.n).join(" ") : l.text}
+          text={live ? sentences(text).slice(0, caption.n).join(" ") : text}
           className={l.reveal ? "[&_.dialogue__bubble]:border-ink [&_.dialogue__bubble]:bg-butter" : undefined}
         />
         {type && !live && (
@@ -322,14 +335,14 @@ export function Phone() {
               <span aria-hidden>
                 <QualityIcon q={type.quality} className="size-4" />
               </span>
-              {QUALITY_WORD[type.quality]}
+              {T.quality[type.quality]}
             </span>
-            <Details label="Vì sao">
+            <Details label={T.why}>
               <p>{type.why}</p>
             </Details>
           </div>
         )}
-        {l.reveal && !live && <p className="ml-[58px] mt-1 text-[13px] font-semibold">⚠ Thiếu must-have</p>}
+        {l.reveal && !live && <p className="ml-[58px] mt-1 text-[13px] font-semibold">{T.missingMust}</p>}
       </motion.div>
     )
   }
@@ -341,18 +354,18 @@ export function Phone() {
 
   const callBar = (
     <div className="flex items-center gap-3 rounded-[12px] border-2 border-ink bg-peach px-3 py-2">
-      <PersonAvatar seed={`${cv.name} - Candidate`} bg="amber" name={cv.name} size={40} className="border-2 border-ink" />
+      <PersonAvatar seed={cv.avatar} bg="amber" name={cv.name} size={40} className="border-2 border-ink" />
       <div className="min-w-0" aria-live="polite">
         <span className="sr-only">{cv.name}</span>
         <div className="num flex items-center gap-1.5 font-semibold">
           {ended ? <PhoneOff className="size-3.5" aria-hidden /> : <PhoneCall className="size-3.5" aria-hidden />}
           {(phase === "connected" && asked.length > 0) || submitted ? (
-            <span className="sr-only">{ended ? "Đã kết thúc" : "Đã kết nối"}</span>
+            <span className="sr-only">{ended ? T.status.ended : T.status.connected}</span>
           ) : (
-            <span>{phase === "dialing" ? "Đang đổ chuông" : ended ? "Đã kết thúc" : "Đã kết nối"}</span>
+            <span>{phase === "dialing" ? T.status.ringing : ended ? T.status.ended : T.status.connected}</span>
           )}
           {phase === "connected" && !submitted && (
-            <span role="timer" aria-label="Thời gian cuộc gọi">
+            <span role="timer" aria-label={T.callTime}>
               {fmt(seconds)}
             </span>
           )}
@@ -360,12 +373,12 @@ export function Phone() {
       </div>
       {busy && !review ? (
         <button type="button" onClick={() => (skip.current = true)} className="btn-ghost ml-auto h-9 shrink-0 px-3 text-sm" data-skip>
-          Bỏ qua chờ
+          {T.skipWait}
         </button>
       ) : (
         <span className="chip chip--req num ml-auto shrink-0">
           <span aria-hidden>❓</span>
-          <span className="sr-only">Câu</span> {Math.min(asked.length, PHONE_PICK)}/{PHONE_PICK}
+          <span className="sr-only">{T.questionSr}</span> {Math.min(asked.length, PHONE_PICK)}/{PHONE_PICK}
         </span>
       )}
     </div>
@@ -393,7 +406,7 @@ export function Phone() {
     <>
       {fallback && (
         <p className="text-sm font-semibold" role="note">
-          📌 Chưa có shortlist, anh Quân chọn sẵn hồ sơ.
+          {T.fallback}
         </p>
       )}
       {!submitted && (
@@ -403,27 +416,27 @@ export function Phone() {
           </p>
           <dl className="mt-2 space-y-0.5 text-sm">
             <div>
-              <dt className="inline font-semibold">Tiếng Anh: </dt>
+              <dt className="inline font-semibold">{T.cv.english}</dt>
               <dd className="inline">{cv.english}</dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Nhận việc: </dt>
+              <dt className="inline font-semibold">{T.cv.start}</dt>
               <dd className="inline">{cv.availability}</dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Kỹ năng: </dt>
+              <dt className="inline font-semibold">{T.cv.skills}</dt>
               <dd className="inline">{cv.tech}</dd>
             </div>
           </dl>
         </DocFrame>
       )}
-      {ended && <DocFrame label="📝 Bạn biết được gì">{notes}</DocFrame>}
+      {ended && <DocFrame label={T.learnedTitle}>{notes}</DocFrame>}
       {shown === 0 && answered.length > 0 && !ended && (
-        <section className="kpi space-y-2" aria-label="Chỉ số cuộc gọi">
-          <Meter id="callCx" icon="💛" label="Trải nghiệm" value={cx} text={`${cx}`} bad={cx < 50} />
-          <Meter id="callInfo" icon="🔎" label="Thông tin" value={info} text={`${info}`} />
-          <Meter id="callTime" icon="📞" label="Phút gọi" value={(minutes / CALL_BUDGET) * 100} text={`${minutes}/${CALL_BUDGET}`} bad={minutes > CALL_BUDGET} />
-          <HypoBadge>Giả định</HypoBadge>
+        <section className="kpi space-y-2" aria-label={T.meters.group}>
+          <Meter id="callCx" icon="💛" label={T.meters.cx} value={cx} text={`${cx}`} bad={cx < 50} />
+          <Meter id="callInfo" icon="🔎" label={T.meters.info} value={info} text={`${info}`} />
+          <Meter id="callTime" icon="📞" label={T.meters.time} value={(minutes / CALL_BUDGET) * 100} text={`${minutes}/${CALL_BUDGET}`} bad={minutes > CALL_BUDGET} />
+          <HypoBadge>{T.meters.hypo}</HypoBadge>
         </section>
       )}
     </>
@@ -434,22 +447,22 @@ export function Phone() {
       {shown === 0 && (
         <div className="space-y-3">
           {callBar}
-          <div role="log" aria-label="Lời thoại cuộc gọi" className="space-y-3">
+          <div role="log" aria-label={T.logLabel} className="space-y-3">
             {older.some((l) => l.from === "me") && (
-              <Details label="Lời thoại trước">
+              <Details label={T.olderLabel}>
                 <div className="space-y-3">{older.map(renderLine)}</div>
               </Details>
             )}
             <AnimatePresence initial={false}>{current.map(renderLine)}</AnimatePresence>
-            {typing && <TypingIndicator person={candP} verb="đang trả lời" />}
+            {typing && <TypingIndicator person={candP} verb={T.typingVerb} />}
             <div ref={logEnd} className="scroll-mb-36" aria-hidden />
           </div>
           {!ended && (
             <section aria-labelledby="phone-q" data-decision="phoneQ">
               <h3 id="phone-q" className="sr-only">
-                Chọn câu hỏi tiếp theo
+                {T.pickHeading}
               </h3>
-              <Situation>Bạn có khoảng {CALL_BUDGET} phút gọi. Hỏi 3 câu nào để biết claim trên CV có thật?</Situation>
+              <Situation>{T.situationAsk(CALL_BUDGET)}</Situation>
               <div className="grid gap-2 sm:grid-cols-2" data-next-action={phase === "connected" && !typing && !caption && !review ? "" : undefined}>
                 {order.map((t) => {
                   const isAsked = asked.includes(t)
@@ -471,7 +484,7 @@ export function Phone() {
                       {/* v1.8.2: the question itself, so the player judges the wording, not a type name */}
                       <span className={cn("font-semibold", isAsked && "sr-only")} data-opt>
                         {script.questions[t].ask}
-                        {isAsked && " (đã hỏi)"}
+                        {isAsked && T.askedMark}
                       </span>
                     </button>
                   )
@@ -483,7 +496,7 @@ export function Phone() {
       )}
 
       {shown === 1 && (
-        <Details label="Ghi chú" className="mb-3 lg:hidden">
+        <Details label={T.notesLabel} className="mb-3 lg:hidden">
           {notes}
         </Details>
       )}
@@ -491,18 +504,23 @@ export function Phone() {
         <div
           className="grid gap-2"
           role="radiogroup"
-          aria-label="Bước tiếp theo với ứng viên"
+          aria-label={T.decisionGroup}
           data-decision="phoneDecision"
           data-next-action={!decision && !submitted && !review ? "" : undefined}
         >
-          <Situation>Cuộc gọi đã xong. Hiring Manager chỉ đọc CV và ghi chú của bạn. Bạn làm gì tiếp?</Situation>
+          <Situation>{T.situationDecide}</Situation>
           {decisions.map((d) => {
             const { head, note } = splitDecision(d.label)
             return (
               <OptionCard key={d.id} selected={decision === d.id} disabled={submitted} onToggle={() => setDecision(d.id)}>
                 <span data-opt>
                   <span className="font-semibold">{head}</span>
-                  {note && <span className="mt-0.5 block text-sm">📝 Ghi chú: {note}</span>}
+                  {note && (
+                    <span className="mt-0.5 block text-sm">
+                      {T.notePrefix}
+                      {note}
+                    </span>
+                  )}
                 </span>
               </OptionCard>
             )
@@ -512,30 +530,30 @@ export function Phone() {
 
       {shown >= PARTS.length && submitted && (
         <FeedbackPanel
-          headline="Kiểm chứng, không phán xét"
+          headline={T.feedback.headline}
           output={verified && cvHasClaim && !failing ? <p>{script.verdictLabel}.</p> : undefined}
           criteria={[
             {
-              label: "Kiểm chứng claim",
+              label: T.feedback.verify,
               met: verified,
-              note: "Câu hỏi hành vi hoặc bài toán kỹ năng cho chi tiết để biết claim có thật không.",
+              note: T.feedback.verifyNote,
             },
             {
-              label: "Hành vi, kỹ năng",
+              label: T.feedback.both,
               met: asked.includes("behavioural") && asked.includes("skill"),
             },
-            { label: "Không dẫn dắt", met: !asked.includes("leading") },
+            { label: T.feedback.noLeading, met: !asked.includes("leading") },
             {
-              label: "Không riêng tư",
+              label: T.feedback.noPersonal,
               met: !asked.includes("personal"),
-              note: "Có thể bị coi là phân biệt đối xử.",
+              note: T.feedback.noPersonalNote,
             },
             {
-              label: "Quyết định đúng",
+              label: T.feedback.decision,
               met: chosen?.quality === "good",
               note:
                 chosen &&
-                `Bạn chọn: ${splitDecision(chosen.label).head}. ${chosen.why}${failing ? ` Ứng viên chưa đạt must-have “${MUST_HAVES.find((m) => m.key === miss)?.label}”, điều này lẽ ra thấy được ở bước lọc CV.` : ""}`,
+                `${T.feedback.youChose(splitDecision(chosen.label).head, chosen.why)}${failing ? T.feedback.failNote(MUST_HAVES.find((m) => m.key === miss)?.label ?? "") : ""}`,
             },
           ]}
           facts={["connector"]}
@@ -551,7 +569,7 @@ export function Phone() {
               )
             })}
           </ul>
-          <div className="space-y-3 rounded-md border border-soft-line bg-card p-3" aria-label="Lời thoại cuộc gọi">
+          <div className="space-y-3 rounded-md border border-soft-line bg-card p-3" aria-label={T.logLabel}>
             {lines.map(renderLine)}
           </div>
         </FeedbackPanel>
@@ -560,15 +578,13 @@ export function Phone() {
   )
 }
 
-const QUALITY_WORD = { good: "Tốt", ok: "Tạm được", bad: "Chưa tốt" } as const
-
 /** A long line shows its first `max` words (12), "…" and ▶; a click shows all of it. The whole line is always there for screen readers. */
 function ShortText({ text, max = 12 }: { text: string; max?: number }) {
   const [open, setOpen] = useState(false)
   const all = text.split(/\s+/)
   if (open || all.length <= max + 2) return <>{text}</>
   return (
-    <button type="button" className="text-left" aria-expanded={false} onClick={() => setOpen(true)} title="Bấm để xem hết">
+    <button type="button" className="text-left" aria-expanded={false} onClick={() => setOpen(true)} title={tr().phone.showAll}>
       <span aria-hidden>
         {all.slice(0, max).join(" ")}… <span className="font-display font-extrabold">▶</span>
       </span>
@@ -619,11 +635,12 @@ function Meter({ id, icon, label, value, text, bad }: { id: string; icon: string
 }
 
 function learnedItems(script: PhoneScript, asked: PhoneType[], cv: CV, miss: MustKey | undefined, verified: boolean, cvHasClaim: boolean) {
+  const T = tr().phone
   const items: { q: "good" | "ok" | "bad"; text: string; more?: string }[] = []
   if (miss)
     items.push({
       q: "bad",
-      text: `Chưa đạt must-have: ${MUST_HAVES.find((m) => m.key === miss)?.label}.`,
+      text: T.learned.miss(MUST_HAVES.find((m) => m.key === miss)?.label ?? ""),
     })
   if (verified && cvHasClaim)
     items.push({
@@ -631,19 +648,19 @@ function learnedItems(script: PhoneScript, asked: PhoneType[], cv: CV, miss: Mus
       text: `${script.verdictLabel}.`,
       more: script.learned,
     })
-  else if (!verified) items.push({ q: "bad", text: "Claim chưa được kiểm chứng." })
+  else if (!verified) items.push({ q: "bad", text: T.learned.unverified })
   if (asked.includes("practical") && miss !== "start")
     items.push({
       q: "ok",
-      text: `Mong khoảng 16 triệu, cao hơn khung ${BAND.min} đến ${BAND.max} triệu, và đang chờ nơi khác.`,
+      text: T.learned.salary(BAND.min, BAND.max),
     })
   if (asked.includes("motivation"))
     items.push({
       q: "ok",
-      text: "Muốn dùng tiếng Anh hằng ngày và học quy trình bài bản.",
+      text: T.learned.motivation,
     })
-  if (asked.includes("leading")) items.push({ q: "bad", text: "Câu dẫn dắt chỉ nhận về “vâng”." })
-  if (asked.includes("personal")) items.push({ q: "bad", text: `${cv.name} khó chịu với câu hỏi riêng tư.` })
+  if (asked.includes("leading")) items.push({ q: "bad", text: T.learned.leading })
+  if (asked.includes("personal")) items.push({ q: "bad", text: T.learned.personal(cv.name) })
   return items
 }
 

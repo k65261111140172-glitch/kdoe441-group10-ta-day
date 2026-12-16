@@ -32,38 +32,30 @@ import type { ScreenDecision } from "@/game/session"
 import { useGame } from "@/game/store"
 import { cn } from "@/lib/utils"
 import { MeterInfo } from "@/components/meters"
+import { tr, useT } from "@/i18n"
 
 type Col = "new" | "review" | "phone" | "shortlist" | "reject"
-/** `label` is the full name (menus, announcements); `short` is the column header. */
-const COLS: { id: Col; label: string; short: string; icon: string }[] = [
-  { id: "new", label: "Mới", short: "Mới", icon: "📥" },
-  { id: "review", label: "Đang xem", short: "Đang xem", icon: "👀" },
-  { id: "phone", label: "Phone screen", short: "Phone", icon: "📞" },
-  { id: "shortlist", label: "Shortlist", short: "Shortlist", icon: "⭐" },
-  { id: "reject", label: "Loại", short: "Loại", icon: "🚫" },
+/** Column ids and icons; the names (`label` full, `short` header) are in t.screening.cols. */
+const COLS: { id: Col; icon: string }[] = [
+  { id: "new", icon: "📥" },
+  { id: "review", icon: "👀" },
+  { id: "phone", icon: "📞" },
+  { id: "shortlist", icon: "⭐" },
+  { id: "reject", icon: "🚫" },
 ]
 /** "Thiếu IELTS…" -> "thiếu IELTS…" (keeps IELTS, CV and Excel in capitals) */
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
-const colLabel = (c: Col) => COLS.find((x) => x.id === c)!.label
+/** Full column name in the language on screen (menus, announcements). */
+const colLabel = (c: Col) => tr().screening.cols[c].label
+const colShort = (c: Col) => tr().screening.cols[c].short
 const colIcon = (c: Col) => COLS.find((x) => x.id === c)!.icon
 
-/** One icon and a short label per must-have (the full wording sits in the title and behind ℹ Chi tiết). */
-const MUST_UI: Record<MustKey, { icon: string; short: string }> = {
-  degree: { icon: "🎓", short: "Khối ngành" },
-  english: { icon: "🗣️", short: "IELTS 6.0" },
-  excel: { icon: "📊", short: "Excel Pivot" },
-  start: { icon: "📅", short: "Nhận việc 30 ngày" },
-}
-
-/** What a chosen reason shows on a small card (the full label is in the list and in the CV panel). */
-const REASON_SHORT: Record<string, string> = {
-  english: "✗ IELTS",
-  excel: "✗ Excel",
-  start: "✗ 30 ngày",
-  degree: "✗ Ngành",
-  gap: "✗ Gap",
-  ats: "✗ ATS thấp",
-  design: "✗ Hình thức",
+/** One icon per must-have; the short label is t.screening.mustShort (the full wording sits in the title and behind ℹ Chi tiết). */
+const MUST_ICON: Record<MustKey, string> = {
+  degree: "🎓",
+  english: "🗣️",
+  excel: "📊",
+  start: "📅",
 }
 
 /**
@@ -86,7 +78,8 @@ function shortNames(cvs: CV[]) {
   return Object.fromEntries(cvs.map((c) => [c.id, cvs.filter((o) => last(o.name, 1) === last(c.name, 1)).length > 1 ? last(c.name, 2) : last(c.name, 1)]))
 }
 
-const avatarSeed = (cv: CV) => `${cv.name} - Candidate`
+/** the same face in both languages (cv.avatar = generated name + " - Candidate") */
+const avatarSeed = (cv: CV) => cv.avatar
 
 type Board = Record<Col, string[]>
 
@@ -111,6 +104,7 @@ const draftKey = (sid: string) => `taday.v1.draft.screening.${sid}`
 
 export function Screening() {
   const { session, cvs, outcome, update, next, setClockExtra, review } = useGame()
+  const t = useT().screening
   const saved = session?.screening
   const draft = useMemo(() => {
     if (saved || !session) return undefined
@@ -190,11 +184,11 @@ export function Screening() {
     !review && <NextButton label={nextLabel("screening")} onClick={next} />
   ) : (
     <NextButton
-      label="Chốt shortlist"
+      label={t.submit}
       arrow={false}
       disabled={!allDone}
       onClick={submit}
-      reason={undecided > 0 ? `Còn ${undecided} CV` : `${noReason} thẻ Loại cần lý do`}
+      reason={undecided > 0 ? t.cvLeft(undecided) : t.needReason(noReason)}
       data-submit
     />
   )
@@ -203,11 +197,11 @@ export function Screening() {
   const hint = submitted
     ? false
     : allDone
-      ? "Kiểm tra các cột, rồi chốt [shortlist](shortlist)."
-      : "Mở từng CV, so với [must-have](mustHave), rồi kéo sang Shortlist hoặc Loại."
+      ? t.hintDone
+      : t.hint
 
   return (
-    <StepShell stage="screening" wide hint={hint} focusTitle={submitted ? "Kết quả" : "Xếp 6 CV"} primary={primary} scored={submitted}>
+    <StepShell stage="screening" wide hint={hint} focusTitle={submitted ? t.focusResult : t.focusSort} primary={primary} scored={submitted}>
       {submitted ? (
         <ScreeningFeedback cvs={cvs} dec={decisions} names={names} open={setActive} />
       ) : (
@@ -215,9 +209,9 @@ export function Screening() {
           {/* v1.8.3: the same Pipeline as the HUD and the sourcing bridge; the board shows the top of the ATS ranking */}
           <Situation>
             <span data-cv-shown={cvs.length} data-cv-of={outcome?.kpi.pipeline}>
-              Đọc kỹ {cvs.length} trong {outcome?.kpi.pipeline ?? cvs.length} CV, theo điểm ATS.
+              {t.readOf(cvs.length, outcome?.kpi.pipeline ?? cvs.length)}
             </span>{" "}
-            Hiring Manager cần shortlist trước 14:00, CV bị loại phải có lý do.
+            {t.hmNeeds}
           </Situation>
           <Kanban
             board={board}
@@ -232,10 +226,11 @@ export function Screening() {
           />
           <Details className="mt-3">
             <p>
-              <b>Thanh xanh:</b> <Term k="matchPercent">match %</Term> của ATS, chấm theo từ khóa trùng JD. <b>Huy hiệu ✓ hoặc ✗:</b> CV có nhắc từ khóa đó hay không.
-              ATS không kiểm tra điểm IELTS hay ngày nhận việc, nên hãy mở CV.
+              <b>{t.barLabel}</b> {t.barBefore}
+              <Term k="matchPercent">{t.barTerm}</Term>
+              {t.barAfter} <b>{t.badgeLabel}</b> {t.badgeText}
             </p>
-            <p>Kéo thẻ bằng tay cầm ⠿, hoặc bấm nút ⇄ trên thẻ để chuyển cột. Thẻ ở cột Loại cần lý do.</p>
+            <p>{t.dragHelp}</p>
             <MustList missed={missed} full />
           </Details>
         </div>
@@ -279,13 +274,14 @@ function isLate(m: (typeof MUST_HAVES)[number], missed: string[]) {
 }
 
 function MustList({ missed, full }: { missed: string[]; full?: boolean }) {
+  const t = useT().screening
   return (
     <ul className="space-y-1">
       {MUST_HAVES.map((m) => (
         <li key={m.key} className="flex flex-wrap items-center gap-1.5">
-          <span aria-hidden>{MUST_UI[m.key].icon}</span>
-          <span>{full ? m.label : MUST_UI[m.key].short}</span>
-          {isLate(m, missed) && <span className="badge badge--warn">⚠ Biết muộn</span>}
+          <span aria-hidden>{MUST_ICON[m.key]}</span>
+          <span>{full ? m.label : t.mustShort[m.key]}</span>
+          {isLate(m, missed) && <span className="badge badge--warn">{t.late}</span>}
         </li>
       ))}
     </ul>
@@ -315,23 +311,24 @@ function Kanban({
   openCv: (id: string) => void
   locked: boolean
 }) {
+  const t = useT().screening
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   )
-  const nameOf = (id: string | number) => cvs.find((c) => c.id === id)?.name ?? "thẻ"
+  const nameOf = (id: string | number) => cvs.find((c) => c.id === id)?.name ?? t.cardFallback
   const where = (id: string | number | undefined) => {
     if (id === undefined) return ""
     const c = (COLS.find((x) => x.id === id)?.id ?? colOf(board, String(id))) as Col | undefined
     return c ? colLabel(c) : ""
   }
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Đã nhấc thẻ ${nameOf(active.id)}.`,
-    onDragOver: ({ active, over }) => (over ? `Thẻ ${nameOf(active.id)} đang ở cột ${where(over.id)}.` : `Thẻ ${nameOf(active.id)} chưa ở cột nào.`),
-    onDragEnd: ({ active, over }) => (over ? `Đã thả thẻ ${nameOf(active.id)} vào cột ${where(over.id)}.` : `Đã thả thẻ ${nameOf(active.id)}.`),
-    onDragCancel: ({ active }) => `Đã hủy. Thẻ ${nameOf(active.id)} về chỗ cũ.`,
+    onDragStart: ({ active }) => t.dragStart(nameOf(active.id)),
+    onDragOver: ({ active, over }) => (over ? t.dragOver(nameOf(active.id), where(over.id)) : t.dragNoCol(nameOf(active.id))),
+    onDragEnd: ({ active, over }) => (over ? t.dropIn(nameOf(active.id), where(over.id)) : t.dropped(nameOf(active.id))),
+    onDragCancel: ({ active }) => t.dragCancel(nameOf(active.id)),
   }
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
@@ -373,7 +370,7 @@ function Kanban({
         // the live region lives outside <main> (it is screen-reader text, not screen text)
         container: typeof document === "undefined" ? undefined : document.body,
         screenReaderInstructions: {
-          draggable: "Nhấn Space để nhấc thẻ, dùng phím mũi tên để chuyển cột, Space để thả, Esc để hủy.",
+          draggable: t.dragHowTo,
         },
       }}
     >
@@ -406,10 +403,11 @@ function Kanban({
 
 function Column({ col, ids, children }: { col: Col; ids: string[]; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: col })
+  const t = useT().screening
   const meta = COLS.find((c) => c.id === col)!
   return (
     <section
-      aria-label={`Cột ${meta.label}`}
+      aria-label={t.columnAria(t.cols[col].label)}
       className={cn(
         "flex min-h-24 flex-col rounded-[14px] border-[1.5px] border-soft-line bg-peach/60 transition-colors duration-150 md:h-[clamp(300px,calc(100dvh-300px),560px)]",
         isOver && "border-tangerine bg-accent-50",
@@ -418,7 +416,7 @@ function Column({ col, ids, children }: { col: Col; ids: string[]; children: Rea
     >
       <h3 className="num flex items-center gap-1.5 px-3 pb-1 pt-2 font-display text-[15px] font-bold">
         <span aria-hidden>{meta.icon}</span>
-        {col === "shortlist" ? <Term k="shortlist">{meta.short}</Term> : meta.short}
+        {col === "shortlist" ? <Term k="shortlist">{t.cols[col].short}</Term> : t.cols[col].short}
         <span className="ml-auto inline-flex min-w-6 justify-center rounded-full border-[1.5px] border-ink bg-white px-1.5 text-[13px] leading-5">{ids.length}</span>
       </h3>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -431,8 +429,9 @@ function Column({ col, ids, children }: { col: Col; ids: string[]; children: Rea
 }
 
 function MatchBar({ v, className }: { v: number; className?: string }) {
+  const t = useT().screening
   return (
-    <span role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v} aria-label={`Match ATS ${v}%`} className={cn("match block flex-1", className)}>
+    <span role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v} aria-label={t.matchAria(v)} className={cn("match block flex-1", className)}>
       <span style={{ width: `${v}%` }} />
     </span>
   )
@@ -460,6 +459,7 @@ function CardItem({
   locked: boolean
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: cv.id, disabled: locked })
+  const t = useT().screening
   return (
     <li
       ref={setNodeRef}
@@ -478,7 +478,7 @@ function CardItem({
             type="button"
             {...attributes}
             {...listeners}
-            aria-label={`Kéo thẻ ${cv.name}`}
+            aria-label={t.dragCard(cv.name)}
             className="relative z-10 -ml-1 shrink-0 cursor-grab rounded-sm p-0.5 hover:bg-hover active:cursor-grabbing"
             data-grip
           >
@@ -495,11 +495,11 @@ function CardItem({
           data-open
         >
           {short}
-          <span className="sr-only">, mở CV của {cv.name}</span>
+          <span className="sr-only">{t.openCv(cv.name)}</span>
         </button>
         {!locked && <MoveMenu name={cv.name} col={col} move={move} />}
       </div>
-      <MeterInfo id="ats" label={`Match ATS của ${cv.name}: ${cv.ats}%`} value={`${cv.ats}%`} className="relative z-[1] w-full">
+      <MeterInfo id="ats" label={t.atsOf(cv.name, cv.ats)} value={`${cv.ats}%`} className="relative z-[1] w-full">
         <span className="flex items-center gap-2">
           <span className="text-[12px] font-semibold">ATS</span>
           <MatchBar v={cv.ats} />
@@ -508,11 +508,11 @@ function CardItem({
           </span>
         </span>
       </MeterInfo>
-      <ul className="flex flex-wrap gap-[3px]" aria-label="Từ khóa ATS tìm thấy">
+      <ul className="flex flex-wrap gap-[3px]" aria-label={t.keywordsAria}>
         {keywordBadges(cv).map(({ k, hit }) => (
           <li key={k} className={cn("badge px-1 text-[12px]", hit ? "badge--ok" : "badge--miss")}>
             {hit ? "✓" : "✗"} {k}
-            <span className="sr-only">{hit ? " có trong CV" : " không có trong CV"}</span>
+            <span className="sr-only">{hit ? t.keywordHit : t.keywordMiss}</span>
           </li>
         ))}
       </ul>
@@ -522,14 +522,15 @@ function CardItem({
 }
 
 function MoveMenu({ name, col, move }: { name: string; col: Col; move: (to: Col) => void }) {
+  const t = useT().screening
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
           className="relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md border-[1.5px] border-soft-line bg-white hover:border-ink hover:bg-peach"
-          aria-label={`Chuyển ${name} sang cột khác`}
-          title="Chuyển cột"
+          aria-label={t.moveAria(name)}
+          title={t.moveTitle}
           data-move
         >
           <ArrowLeftRight className="size-3.5" aria-hidden />
@@ -545,7 +546,7 @@ function MoveMenu({ name, col, move }: { name: string; col: Col; move: (to: Col)
               data-to={c.id}
             >
               <span aria-hidden>{c.icon}</span>
-              {c.label}
+              {t.cols[c.id].label}
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.Content>
@@ -570,6 +571,7 @@ function ReasonSelect({
   short?: boolean
   className?: string
 }) {
+  const t = useT().screening
   const full = REJECT_REASONS.find((r) => r.id === value)?.label
   return (
     <Select value={value ?? ""} disabled={disabled} onValueChange={onChange}>
@@ -580,14 +582,14 @@ function ReasonSelect({
           value ? "border-ink" : "border-coral",
           className,
         )}
-        aria-label={`Lý do loại ${name}`}
+        aria-label={t.reasonAria(name)}
         title={full}
         data-reason
       >
-        <SelectValue placeholder="⚠ Chọn lý do">{value ? (short ? REASON_SHORT[value] : full) : undefined}</SelectValue>
+        <SelectValue placeholder={t.reasonPlaceholder}>{value ? (short ? t.reasonShort[value] : full) : undefined}</SelectValue>
       </SelectTrigger>
       <SelectContent className="max-w-[min(24rem,calc(100vw-2rem))]" data-decision="reason">
-        <Situation className="mx-2 mt-1 text-[13px]">Ghi lý do loại để gửi Hiring Manager và để trả lời nếu ứng viên hỏi.</Situation>
+        <Situation className="mx-2 mt-1 text-[13px]">{t.reasonWhy}</Situation>
         {REJECT_REASONS.map((r) => (
           <SelectItem key={r.id} value={r.id} className="whitespace-normal">
             <span data-opt>{r.label}</span>
@@ -624,6 +626,7 @@ function CvSheet({
   /** after submitting: the saved decision, shown with right/wrong and the lesson */
   verdict?: ScreenDecision
 }) {
+  const t = useT().screening
   const [jd, setJd] = useState(false)
   const [score, setScore] = useState<Record<string, Partial<Record<MustKey, Mark>>>>({})
   const marks = cv ? (score[cv.id] ?? {}) : {}
@@ -649,18 +652,18 @@ function CvSheet({
                 <MatchBar v={cv.ats} />
               </div>
               <SheetDescription className="sr-only">
-                CV hư cấu bằng tiếng Anh. Match % do ATS chấm theo từ khóa. Đang ở cột {col ? colLabel(col) : ""}.
+                {t.sheetDesc(col ? colLabel(col) : "")}
               </SheetDescription>
             </SheetHeader>
             <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_250px] md:overflow-hidden">
               <div className="p-3 sm:p-4 md:overflow-y-auto">
                 <DocFrame
-                  label="📄 CV ứng viên"
+                  label={t.docLabel}
                   paper={false}
                   actions={
                     <span className="flex shrink-0 items-center gap-2 text-sm font-semibold">
                       <label htmlFor="jd-toggle" className="cursor-pointer">
-                        Đối chiếu JD
+                        {t.jdToggle}
                       </label>
                       <Switch.Root
                         id="jd-toggle"
@@ -677,15 +680,15 @@ function CvSheet({
                   <CVDocument cv={cv} jd={jd} />
                 </DocFrame>
               </div>
-              <aside className="space-y-2 border-t-[1.5px] border-soft-line p-4 md:overflow-y-auto md:border-l-[1.5px] md:border-t-0" aria-label="Scorecard must-have">
+              <aside className="space-y-2 border-t-[1.5px] border-soft-line p-4 md:overflow-y-auto md:border-l-[1.5px] md:border-t-0" aria-label={t.scorecardAria}>
                 <h3 className="font-display text-[15px] font-bold">Must-have</h3>
                 <ul className="space-y-2.5">
                   {MUST_HAVES.map((m) => (
                     <li key={m.key} className="text-sm">
                       <div className="mb-1 flex flex-wrap items-center gap-1.5 font-semibold" title={m.label}>
-                        <span aria-hidden>{MUST_UI[m.key].icon}</span>
-                        {MUST_UI[m.key].short}
-                        {isLate(m, missed) && <span className="badge badge--warn">⚠ Biết muộn</span>}
+                        <span aria-hidden>{MUST_ICON[m.key]}</span>
+                        {t.mustShort[m.key]}
+                        {isLate(m, missed) && <span className="badge badge--warn">{t.late}</span>}
                       </div>
                       <div className="flex gap-1.5" role="group" aria-label={m.label}>
                         {(["yes", "no"] as const).map((v) => (
@@ -700,7 +703,7 @@ function CvSheet({
                               marks[m.key] === v && (v === "yes" ? "bg-success-100" : "bg-danger-100 text-coral-text"),
                             )}
                           >
-                            {v === "yes" ? "✓ Đạt" : "✗ Thiếu"}
+                            {v === "yes" ? t.met : t.missing}
                           </button>
                         ))}
                       </div>
@@ -715,7 +718,7 @@ function CvSheet({
               ) : (
                 !locked && (
                   <>
-                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Xếp CV vào cột">
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t.sortGroup}>
                       {(["phone", "shortlist", "reject"] as const).map((c) => (
                         <Button
                           key={c}
@@ -727,7 +730,7 @@ function CvSheet({
                           data-sheet-to={c}
                         >
                           <span aria-hidden>{colIcon(c)}</span>
-                          {COLS.find((x) => x.id === c)!.short}
+                          {colShort(c)}
                         </Button>
                       ))}
                     </div>
@@ -736,7 +739,7 @@ function CvSheet({
                 )
               )}
               <Button variant="ghost" className="ml-auto h-9" onClick={onClose}>
-                Đóng CV
+                {t.closeCv}
               </Button>
             </div>
           </>
@@ -748,6 +751,7 @@ function CvSheet({
 
 /** Right/wrong for one CV after the shortlist is locked, with the lesson of its archetype. */
 function Verdict({ cv, d }: { cv: CV; d: ScreenDecision }) {
+  const t = useT().screening
   const j = judgeCV(cv, d)
   const a = ARCHETYPES.find((x) => x.id === cv.archetype)!
   const st = status(j)
@@ -756,8 +760,7 @@ function Verdict({ cv, d }: { cv: CV; d: ScreenDecision }) {
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge s={st} />
         <span className="font-semibold">
-          Bạn chọn {d.decision === "shortlist" ? "Shortlist" : "Loại"}
-          {!j.decisionOk && `, nên ${j.qualified ? "Shortlist" : "Loại"}`}.
+          {t.verdict(t.decision[d.decision], j.decisionOk ? undefined : t.decision[j.qualified ? "shortlist" : "reject"])}
         </span>
       </div>
       <p className="mt-1">{a.lesson}</p>
@@ -773,14 +776,16 @@ function status(j: ReturnType<typeof judgeCV>): Status {
   return j.qualified || j.reasonOk ? "good" : "reason"
 }
 function StatusBadge({ s }: { s: Status }) {
+  const t = useT().screening
   return (
     <span className={cn("badge", s === "good" ? "badge--ok" : s === "reason" ? "badge--warn" : "badge--miss")}>
-      {s === "good" ? "✓ Đúng" : s === "reason" ? "⚠ Sai lý do" : "✗ Sai"}
+      {t.status[s]}
     </span>
   )
 }
 
 function ScreeningFeedback({ cvs, dec, names, open }: { cvs: CV[]; dec: Record<string, ScreenDecision>; names: Record<string, string>; open: (id: string) => void }) {
+  const t = useT().screening
   const judged = cvs.map((c) => ({
     c,
     d: dec[c.id],
@@ -792,12 +797,12 @@ function ScreeningFeedback({ cvs, dec, names, open }: { cvs: CV[]; dec: Record<s
   const plain = judged.find((x) => x.c.archetype === "plain")!
   const buzz = judged.find((x) => x.c.archetype === "buzzword")!
   const invalidReasons = judged.filter((x) => x.d?.decision === "reject" && x.j.reason && !x.j.reason.valid)
-  const label = (d?: ScreenDecision) => (d?.decision === "shortlist" ? "Shortlist" : `Loại, ${lowerFirst(REJECT_REASONS.find((r) => r.id === d?.reason)?.label ?? "")}`)
+  const label = (d?: ScreenDecision) => (d?.decision === "shortlist" ? t.decision.shortlist : t.rejectWith(lowerFirst(REJECT_REASONS.find((r) => r.id === d?.reason)?.label ?? "")))
   return (
     <FeedbackPanel
-      headline={`Đúng ${judged.filter((x) => x.j.decisionOk).length}/6 CV`}
+      headline={t.headline(judged.filter((x) => x.j.decisionOk).length)}
       output={
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Kết quả từng CV">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" aria-label={t.resultsAria}>
           {judged.map(({ c, d, j }) => (
             <li key={c.id}>
               <button
@@ -815,7 +820,7 @@ function ScreeningFeedback({ cvs, dec, names, open }: { cvs: CV[]; dec: Record<s
                 </span>
                 <StatusBadge s={status(j)} />
                 <span className="sr-only">
-                  {c.name}. Bạn chọn {d?.decision === "shortlist" ? "Shortlist" : "Loại"}. Mở CV.
+                  {t.resultSr(c.name, t.decision[d?.decision === "shortlist" ? "shortlist" : "reject"])}
                 </span>
               </button>
             </li>
@@ -824,29 +829,29 @@ function ScreeningFeedback({ cvs, dec, names, open }: { cvs: CV[]; dec: Record<s
       }
       criteria={[
         {
-          label: "Shortlist mọi CV đạt must-have",
+          label: t.criteria.shortlistAll,
           met: qualified.every((x) => x.d?.decision === "shortlist"),
-          note: `${qualified.filter((x) => x.d?.decision === "shortlist").length}/${qualified.length} CV đạt được chọn.`,
+          note: t.criteria.shortlistNote(qualified.filter((x) => x.d?.decision === "shortlist").length, qualified.length),
         },
         {
-          label: "Loại mọi CV thiếu must-have",
+          label: t.criteria.rejectAll,
           met: unq.every((x) => x.d?.decision === "reject"),
-          note: `${unq.filter((x) => x.d?.decision === "reject").length}/${unq.length} CV thiếu bị loại.`,
+          note: t.criteria.rejectNote(unq.filter((x) => x.d?.decision === "reject").length, unq.length),
         },
         {
-          label: "Lý do loại đúng",
+          label: t.criteria.reason,
           met: unq.every((x) => x.j.reasonOk),
-          note: "Lý do loại phải khớp must-have bị thiếu. Ví dụ: báo trước 45 ngày nghĩa là không kịp nhận việc.",
+          note: t.criteria.reasonNote,
         },
         {
-          label: "Không chọn theo match %",
+          label: t.criteria.match,
           met: plain.d?.decision === "shortlist" && buzz.d?.decision === "reject",
-          note: `Đừng để match % quyết định thay bạn: CV ${plain.c.ats}% đạt chuẩn, CV ${buzz.c.ats}% thì không.`,
+          note: t.criteria.matchNote(plain.c.ats, buzz.c.ats),
         },
         {
-          label: "Không loại vì thiên kiến",
+          label: t.criteria.bias,
           met: invalidReasons.length === 0,
-          note: "Gap, hình thức và match % không phải must-have.",
+          note: t.criteria.biasNote,
         },
       ]}
       facts={["atsReference", "notice"]}
@@ -862,14 +867,15 @@ function ScreeningFeedback({ cvs, dec, names, open }: { cvs: CV[]; dec: Record<s
                   {c.name} <span className="num font-normal">(match {c.ats}%)</span>
                 </div>
                 <div>
-                  Bạn chọn: {label(d)}.{!ok && ` Nên: ${j.qualified ? "Shortlist" : "Loại"}.`} {a.lesson}
+                  {t.youChose(label(d))}
+                  {!ok && t.shouldBe(t.decision[j.qualified ? "shortlist" : "reject"])} {a.lesson}
                 </div>
               </div>
             </li>
           )
         })}
       </ul>
-      <HypoBadge>CV, tên người và match % đều là dữ liệu giả định</HypoBadge>
+      <HypoBadge>{t.hypo}</HypoBadge>
     </FeedbackPanel>
   )
 }

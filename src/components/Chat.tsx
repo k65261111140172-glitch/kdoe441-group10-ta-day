@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react"
 import { PersonAvatar } from "@/components/bits"
 import { playSfx, startTyping } from "@/lib/sound"
 import { typingTime, wait } from "@/lib/timing"
+import { useT } from "@/i18n"
 
 type Person = { name: string; seed: string; bg: "teal" | "amber" }
 
@@ -10,7 +11,8 @@ type Person = { name: string; seed: string; bg: "teal" | "amber" }
  * "{Tên} đang nhập…" row: the avatar, a bubble with three pulsing dots, and the
  * name line under it. The dots are decorative; the line is read out once.
  */
-export function TypingIndicator({ person, verb = "đang nhập" }: { person: Person; verb?: string }) {
+export function TypingIndicator({ person, verb }: { person: Person; verb?: string }) {
+  const t = useT().shell.chat
   return (
     <div className="dialogue" data-typing>
       <span className="dialogue__portrait" aria-hidden>
@@ -33,7 +35,7 @@ export function TypingIndicator({ person, verb = "đang nhập" }: { person: Per
           ))}
         </div>
         <p className="mt-0.5 text-[13px] text-ink-2" role="status">
-          {person.name} {verb}…
+          {person.name} {verb ?? t.typing}…
         </p>
       </div>
     </div>
@@ -68,9 +70,10 @@ const firstWords = (s: string, n: number) => s.split(/\s+/).slice(0, n).join(" "
 export function DialogueLine({ person, text, me, children, className }: { person?: Person; text?: string; me?: boolean; children?: ReactNode; className?: string }) {
   const long = !!text && words(text) > BUBBLE_WORDS
   const [open, setOpen] = useState(false)
+  const t = useT().shell.chat
   const body = children ?? text
   const bubble = long ? (
-    <button type="button" className="dialogue__bubble" aria-expanded={open} onClick={() => setOpen(true)} title={open ? undefined : "Bấm để xem hết"}>
+    <button type="button" className="dialogue__bubble" aria-expanded={open} onClick={() => setOpen(true)} title={open ? undefined : t.showAll}>
       {open || children ? (
         <span className="inline-block" data-clamped={!open && !!children}>
           {body}
@@ -92,7 +95,7 @@ export function DialogueLine({ person, text, me, children, className }: { person
   if (me)
     return (
       <div className={`dialogue dialogue--me ${className ?? ""}`} data-me>
-        <span className="sr-only">Bạn:</span>
+        <span className="sr-only">{t.you}</span>
         {bubble}
       </div>
     )

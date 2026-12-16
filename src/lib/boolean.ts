@@ -2,6 +2,8 @@
 // and ( ) groups. Matching ignores case and Vietnamese diacritics. Adjacent terms are
 // joined with AND, the way most recruiting tools work.
 
+import { tr } from "@/i18n"
+
 type Tok = { t: "(" | ")" | "AND" | "OR" | "NOT" | "TERM"; v?: string }
 type Node = { k: "and" | "or"; a: Node; b: Node } | { k: "not"; a: Node } | { k: "term"; v: string }
 
@@ -12,7 +14,7 @@ export function fold(s: string) {
   return ` ${s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
+    .replace(/[\u0111\u0110]/g, "d") // đ Đ
     .toLowerCase()
     .replace(/[^a-z0-9.+]+/g, " ")
     .trim()} `
@@ -30,9 +32,9 @@ function tokenize(q: string): Tok[] {
       i++
     } else if (c === '"' || c === "“" || c === "”") {
       const end = q.slice(i + 1).search(/["“”]/)
-      if (end < 0) throw new BooleanError("Thiếu dấu \" để đóng cụm từ.")
+      if (end < 0) throw new BooleanError(tr().sourcing.err.openQuote)
       const v = q.slice(i + 1, i + 1 + end)
-      if (!v.trim()) throw new BooleanError("Cụm từ trong dấu \" \" đang trống.")
+      if (!v.trim()) throw new BooleanError(tr().sourcing.err.emptyQuote)
       out.push({ t: "TERM", v })
       i += end + 2
     } else {
@@ -50,7 +52,7 @@ function parse(toks: Tok[]): Node | null {
   let p = 0
   const peek = () => toks[p]
   const need = (op: string): never => {
-    throw new BooleanError(`Sau ${op} cần một từ khóa.`)
+    throw new BooleanError(tr().sourcing.err.after(op))
   }
   const orExpr = (): Node => {
     let a = andExpr()
@@ -84,12 +86,12 @@ function parse(toks: Tok[]): Node | null {
   }
   const primary = (): Node => {
     const t = peek()
-    if (!t) throw new BooleanError("Chuỗi đang dừng giữa chừng.")
+    if (!t) throw new BooleanError(tr().sourcing.err.unfinished)
     if (t.t === "(") {
       p++
-      if (peek()?.t === ")") throw new BooleanError("Cặp ngoặc ( ) đang trống.")
+      if (peek()?.t === ")") throw new BooleanError(tr().sourcing.err.emptyParens)
       const e = orExpr()
-      if (peek()?.t !== ")") throw new BooleanError("Thiếu dấu ) để đóng ngoặc.")
+      if (peek()?.t !== ")") throw new BooleanError(tr().sourcing.err.openParen)
       p++
       return e
     }
@@ -97,12 +99,12 @@ function parse(toks: Tok[]): Node | null {
       p++
       return { k: "term", v: fold(t.v!).trim() }
     }
-    if (t.t === ")") throw new BooleanError("Có dấu ) thừa.")
-    throw new BooleanError(`Trước ${t.t} cần một từ khóa.`)
+    if (t.t === ")") throw new BooleanError(tr().sourcing.err.extraParen)
+    throw new BooleanError(tr().sourcing.err.before(t.t))
   }
   if (!toks.length) return null
   const e = orExpr()
-  if (p < toks.length) throw new BooleanError(toks[p].t === ")" ? "Có dấu ) thừa." : "Không đọc được phần cuối chuỗi.")
+  if (p < toks.length) throw new BooleanError(toks[p].t === ")" ? tr().sourcing.err.extraParen : tr().sourcing.err.tail)
   return e
 }
 

@@ -1,7 +1,7 @@
 // TA Day-in-Life settings that are bundled into the build.
 
 /** Shown in the results payload ("appVersion"). Bump with each release. */
-export const APP_VERSION = "1.9"
+export const APP_VERSION = "1.10"
 
 /**
  * Google Apps Script web app that adds one row per finished game to the team's Google Sheet

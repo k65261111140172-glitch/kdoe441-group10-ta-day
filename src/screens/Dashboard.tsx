@@ -12,30 +12,16 @@ import { BOOLEAN_OPTIONS } from "@/content/sourcing"
 import { type StageKey, nextLabel } from "@/content/steps"
 import { EXPERT_NOTE } from "@/content/timeline"
 import type { FactKey } from "@/content/facts"
-import type { CompKey } from "@/content/types"
 import type { CV } from "@/game/cvgen"
 import { evaluateBoolean, judgeCV, riskLabel, sourcingFunnel, sourcingResult, type Outcome } from "@/game/engine"
 import type { Session } from "@/game/session"
 import { useGame } from "@/game/store"
 import { reducedMotion } from "@/lib/settings"
 import { playSfx } from "@/lib/sound"
-import { gradeOf, type Grade } from "@/lib/xp"
+import { type Dict, useT } from "@/i18n"
+import { formatNumber } from "@/i18n/format"
+import { gradeOf } from "@/lib/xp"
 import { BadgesPanel, CompsPanel, DecisionsPanel, FunnelPanel, MythsPanel, ReportHero, ReportTabs, ScorePanel, type BadgeItem, type CompBar, type DecisionDot, type Gauge } from "./report"
-
-/** Short Vietnamese competency names (the English framework names go in the tooltip). */
-export const COMP_VI: Record<CompKey, string> = {
-  sourcing: "Tìm nguồn ứng viên",
-  screening: "Sàng lọc",
-  coordination: "Điều phối",
-  workforce: "Kế hoạch tuyển dụng",
-  analytics: "Phân tích số liệu",
-  tech: "Công nghệ",
-  hmPartner: "Làm việc với HM",
-  branding: "Trải nghiệm ứng viên",
-  law: "Luật & dữ liệu",
-  comms: "Giao tiếp",
-  rigor: "Kỷ luật & thời gian",
-}
 
 type Q = "good" | "ok" | "bad"
 type Row = {
@@ -47,29 +33,24 @@ type Row = {
   weight: number
 }
 
-/** Short labels for the metric cards (the full option text stays for screen readers). */
-const METRIC_UI: Record<string, { icon: string; short: string }> = {
-  fulfillment: { icon: "🎯", short: "Fulfillment rate" },
-  ttf: { icon: "⏱️", short: "Time-to-fill" },
-  conversion: { icon: "🧮", short: "Stage conversion" },
-  views: { icon: "👀", short: "Lượt xem tin" },
-  cvs: { icon: "🧾", short: "Tổng số CV" },
-  overtime: { icon: "🌙", short: "Giờ làm thêm" },
-}
+type R = Dict["report"]
 
-/** One short line from Sếp Cặp per grade. */
-const MASCOT_LINE: Record<Grade, string> = {
-  S: "Chúc mừng, xuất sắc!",
-  A: "Chúc mừng, rất tốt!",
-  B: "Chúc mừng, khá lắm!",
-  C: "Chúc mừng, xong ngày đầu!",
+/** Icons for the metric cards; the short names are in t.report.metricShort (the full option text stays for screen readers). */
+const METRIC_ICON: Record<string, string> = {
+  fulfillment: "🎯",
+  ttf: "⏱️",
+  conversion: "🧮",
+  views: "👀",
+  cvs: "🧾",
+  overtime: "🌙",
 }
+const metricShort = (t: R, id: string): string | undefined => (t.metricShort as Record<string, string>)[id]
 
 /**
  * One row per decision point: the verdict and one consequence line from the player's own choices.
  * `weight` ranks the misses (higher = shown first): offer and intake mistakes cost the most.
  */
-function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
+function decisions(t: R, s: Session, cvs: CV[], o: Outcome): Row[] {
   const rows: Row[] = []
   const asked = s.intake?.asked ?? []
   const has = (k: string) => asked.includes(k)
@@ -77,15 +58,9 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
   rows.push({
     stage: "intake",
     time: "09:00",
-    label: "Intake",
+    label: t.stepName.intake,
     q: missed.length === 0 ? "good" : !has("start") || !has("jdChange") ? (missed.length >= 2 ? "bad" : "ok") : "ok",
-    text: !has("start")
-      ? "Chưa hỏi ngày cần người, nên không biết phải nhận việc trong 30 ngày"
-      : !has("jdChange")
-        ? "Chưa hỏi JD còn đúng không, nên Excel thành bắt buộc mà không biết"
-        : !has("band")
-          ? "Chưa hỏi band, đến bước offer mới biết khung lương"
-          : "Hỏi đủ ngày cần người, JD mới và band lương",
+    text: !has("start") ? t.did.intakeNoStart : !has("jdChange") ? t.did.intakeNoJd : !has("band") ? t.did.intakeNoBand : t.did.intakeAll,
     weight: 5,
   })
   if (s.sourcing) {
@@ -94,15 +69,15 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
     rows.push({
       stage: "sourcing",
       time: "10:30",
-      label: "Sourcing",
+      label: t.stepName.sourcing,
       q: met >= 4 ? "good" : met >= 2 ? "ok" : "bad",
       text: !r.criteria.mix
-        ? `Chỉ dùng ${r.channelsUsed} kênh, phụ thuộc vào một nguồn`
+        ? t.did.srcMix(r.channelsUsed)
         : !r.criteria.ratio
-          ? `Kế hoạch chỉ ${Math.round(r.ratio * 100)}% ứng viên phù hợp, tốn giờ lọc CV`
+          ? t.did.srcRatio(Math.round(r.ratio * 100))
           : !r.criteria.volume
-            ? `Kế hoạch chỉ dự kiến ${r.qualified} người phù hợp, ít lựa chọn`
-            : `Pipeline ${sourcingFunnel(s.sourcing).total} người từ ${r.channelsUsed} kênh và chuỗi Boolean`,
+            ? t.did.srcVolume(r.qualified)
+            : t.did.srcAll(sourcingFunnel(s.sourcing).total, r.channelsUsed),
       weight: 2,
     })
   }
@@ -117,13 +92,9 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
     rows.push({
       stage: "screening",
       time: "13:00",
-      label: "Lọc CV",
+      label: t.stepName.screening,
       q: ok === 6 ? "good" : ok >= 4 ? "ok" : "bad",
-      text: wrongIn
-        ? `Shortlist ${wrongIn.c.name} dù thiếu must-have (đúng ${ok}/6 CV)`
-        : wrongOut
-          ? `Loại nhầm ${wrongOut.c.name} dù đạt chuẩn (đúng ${ok}/6 CV)`
-          : "Đúng cả 6 CV, không tin mù điểm ATS",
+      text: wrongIn ? t.did.scrWrongIn(wrongIn.c.name, ok) : wrongOut ? t.did.scrWrongOut(wrongOut.c.name, ok) : t.did.scrAll,
       weight: 4,
     })
   }
@@ -133,15 +104,9 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
     rows.push({
       stage: "phone",
       time: "14:00",
-      label: "Phone screen",
+      label: t.stepName.phone,
       q: a.includes("personal") || a.includes("leading") ? "bad" : verified ? "good" : "ok",
-      text: a.includes("personal")
-        ? "Hỏi chuyện riêng tư, trải nghiệm ứng viên giảm mạnh"
-        : a.includes("leading")
-          ? "Câu hỏi gợi ý sẵn đáp án, chưa kiểm chứng được claim"
-          : verified
-            ? "Kiểm chứng claim trên CV bằng câu hỏi cụ thể"
-            : "Chưa kiểm chứng claim trên CV",
+      text: a.includes("personal") ? t.did.phonePersonal : a.includes("leading") ? t.did.phoneLeading : verified ? t.did.phoneVerified : t.did.phoneUnverified,
       weight: 3,
     })
   }
@@ -150,9 +115,9 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
     rows.push({
       stage: "crisis",
       time: "15:45",
-      label: "Sự cố",
+      label: t.stepName.crisis,
       q: r?.quality ?? "ok",
-      text: (s.crisis.timedOut ? "Hết giờ. " : "") + (r?.why.replace(/\.$/, "") ?? ""),
+      text: (s.crisis.timedOut ? t.did.timedOut : "") + (r?.why.replace(/\.$/, "") ?? ""),
       weight: 3,
     })
   }
@@ -162,17 +127,17 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
     rows.push({
       stage: "offer",
       time: "17:00",
-      label: "Offer",
+      label: t.stepName.offer,
       q: accepted && !of.overBand && of.probation <= 60 && of.rejection !== "ghost" ? "good" : accepted && of.probation <= 60 ? "ok" : "bad",
       text: !accepted
-        ? "Ứng viên từ chối offer, phải tuyển lại thêm khoảng 7 ngày"
+        ? t.did.offerDeclined
         : of.probation > 60
-          ? `Thử việc ${of.probation} ngày, vượt mức luật cho phép`
+          ? t.did.offerProbation(of.probation)
           : of.overBand
-            ? "Vượt band, phải xin duyệt thêm 3 ngày"
+            ? t.did.offerOverBand
             : of.rejection === "ghost"
-              ? "Ứng viên còn lại không nhận được thư từ chối"
-              : "Ứng viên nhận offer trong band",
+              ? t.did.offerGhost
+              : t.did.offerOk,
       weight: 6,
     })
   }
@@ -182,9 +147,9 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
     rows.push({
       stage: "dashboard",
       time: "17:45",
-      label: "Báo cáo",
+      label: t.stepName.report,
       q: both ? "good" : m.includes("fulfillment") || m.includes("ttf") ? "ok" : "bad",
-      text: both ? "Báo cáo fulfillment rate và time-to-fill" : `Báo cáo ${m.map((id) => (METRIC_UI[id]?.short ?? id).toLowerCase()).join(" và ")}`,
+      text: both ? t.did.reportBoth : t.did.reportSome(m.map((id) => (metricShort(t, id) ?? id).toLowerCase())),
       weight: 1,
     })
   }
@@ -195,7 +160,7 @@ function decisions(s: Session, cvs: CV[], o: Outcome): Row[] {
  * Achievement badges, all read from results the game already scores (no new rules).
  * The Boolean one uses the same test as the sourcing feedback ("Chuỗi Boolean cân bằng").
  */
-function achievements(s: Session, cvs: CV[], o: Outcome, rows: Row[]) {
+function achievements(t: R, s: Session, cvs: CV[], o: Outcome, rows: Row[]) {
   const src = s.sourcing
   const boolGood = !src
     ? false
@@ -211,43 +176,43 @@ function achievements(s: Session, cvs: CV[], o: Outcome, rows: Row[]) {
     {
       id: "boolean",
       icon: "🔎",
-      name: "Thợ săn Boolean",
-      why: "Chuỗi Boolean cân bằng ở bước tìm ứng viên.",
+      name: t.badge.boolean.name,
+      why: t.badge.boolean.why,
       met: boolGood,
     },
     {
       id: "screening",
       icon: "🎯",
-      name: "Lọc chuẩn",
-      why: `Lọc đúng cả ${cvs.length} CV.`,
+      name: t.badge.screening.name,
+      why: t.badge.screening.why(cvs.length),
       met: o.screeningCorrect === cvs.length,
     },
     {
       id: "offer",
       icon: "🤝",
-      name: "Chốt offer gọn",
-      why: "Ứng viên nhận offer trong band.",
+      name: t.badge.offer.name,
+      why: t.badge.offer.why,
       met: !!o.kpi.accepted && !of?.overBand,
     },
     {
       id: "data",
       icon: "⚖️",
-      name: "Giữ đúng luật",
-      why: "Xử lý dữ liệu ứng viên đúng luật.",
+      name: t.badge.data.name,
+      why: t.badge.data.why,
       met: of?.data === "consent" || of?.data === "delete",
     },
     {
       id: "intake",
       icon: "🧭",
-      name: "Hỏi đủ intake",
-      why: "Hỏi đủ ngày cần người, JD mới và band.",
+      name: t.badge.intake.name,
+      why: t.badge.intake.why,
       met: q("intake") === "good",
     },
     {
       id: "phone",
       icon: "📞",
-      name: "Hỏi đúng chỗ",
-      why: "Kiểm chứng claim bằng câu hỏi cụ thể.",
+      name: t.badge.phone.name,
+      why: t.badge.phone.why,
       met: q("phone") === "good",
     },
   ]
@@ -311,6 +276,7 @@ function confetti() {
 
 export function Dashboard() {
   const { session, cvs, outcome, update, next, review } = useGame()
+  const t = useT().report
   const terms = useTermProgress()
   const saved = session?.report?.metrics
   const [metrics, setMetrics] = useState<string[]>(saved ?? [])
@@ -325,11 +291,11 @@ export function Dashboard() {
     const left = REPORT_PICK - metrics.length
     const primary = !review && (
       <NextButton
-        label="Gửi báo cáo"
+        label={t.pick.submit}
         icon={<Send className="size-4" aria-hidden />}
         arrow={false}
         disabled={metrics.length !== REPORT_PICK}
-        reason={`Còn ${left} chỉ số`}
+        reason={t.pick.left(left)}
         onClick={() => {
           update({ report: { metrics } })
           setRevealed(true)
@@ -341,18 +307,18 @@ export function Dashboard() {
       />
     )
     return (
-      <StepShell stage="dashboard" hint={`Chọn ${REPORT_PICK} con số anh Quân cần nhất.`} focusTitle={`Chọn ${REPORT_PICK} chỉ số`} primary={primary}>
+      <StepShell stage="dashboard" hint={t.pick.hint(REPORT_PICK)} focusTitle={t.pick.focus(REPORT_PICK)} primary={primary}>
         <div data-decision="report">
-        <Situation>Anh Quân đọc báo cáo lúc 17:45 trong 1 phút. Con số nào cho biết tuyển dụng có đúng tiến độ?</Situation>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={`Chọn ${REPORT_PICK} chỉ số cho báo cáo`}>
+        <Situation>{t.pick.situation}</Situation>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={t.pick.group(REPORT_PICK)}>
           {REPORT_METRICS.map((m) => {
-            // the content text writes ranges with a dash; the UI says "đến"
-            const full = m.label.replace(/\s*[–—]\s*/g, " đến ")
-            const ui = METRIC_UI[m.id] ?? { icon: "•", short: full }
+            // the content text writes ranges with a dash; the UI says t.report.pick.rangeTo
+            const full = m.label.replace(/\s*[–—]\s*/g, t.pick.rangeTo)
+            const icon = METRIC_ICON[m.id] ?? "•"
             return (
               <OptionCard key={m.id} multi selected={metrics.includes(m.id)} disabled={!metrics.includes(m.id) && metrics.length >= REPORT_PICK} onToggle={() => toggle(m.id)}>
                 <span className="font-semibold" data-opt>
-                  <span aria-hidden>{ui.icon}</span> {full}
+                  <span aria-hidden>{icon}</span> {full}
                 </span>
               </OptionCard>
             )
@@ -378,7 +344,7 @@ export function Dashboard() {
       .replace("{plainAts}", String(plain.ats))
       .replace("{buzzName}", buzz.name)
       .replace("{buzzAts}", String(buzz.ats))
-      .replace("{offerResult}", k.accepted ? "ứng viên đã nhận offer" : "ứng viên đã từ chối offer")
+      .replace("{offerResult}", k.accepted ? t.offerResult.accepted : t.offerResult.declined)
 
   // grade: the existing competency score over the whole day (earned / max), cut-offs in GRADE_CUTOFFS
   const earned = comps.reduce((a, c) => a + c.earned, 0)
@@ -386,24 +352,24 @@ export function Dashboard() {
   const share = max > 0 ? Math.max(0, Math.min(1, earned / max)) : 0
   const grade = gradeOf(share)
 
-  const rows = decisions(session!, cvs, outcome)
+  const rows = decisions(t, session!, cvs, outcome)
   const dots: DecisionDot[] = rows.map((r) => ({ stage: r.stage, time: r.time, label: r.label, good: r.q === "good", did: r.text, expert: EXPERT_NOTE[r.stage] }))
   const badges: BadgeItem[] = [
-    ...achievements(session!, cvs, outcome, rows),
-    { id: "dictionary", icon: "📒", name: "Từ điển sống", why: `Nhặt đủ ${terms.total} thẻ thuật ngữ (bạn có ${terms.collected}).`, met: terms.all },
+    ...achievements(t, session!, cvs, outcome, rows),
+    { id: "dictionary", icon: "📒", name: t.badge.dictionary.name, why: t.badge.dictionary.why(terms.total, terms.collected), met: terms.all },
   ]
   const compBars: CompBar[] = [...comps]
     .sort((a, b) => b.pct - a.pct)
-    .map((c) => ({ key: c.key, name: COMP_VI[c.key], pct: c.pct, role: c.key === strongest.key ? "top" : weak2.some((w) => w.key === c.key) ? "low" : "mid" }))
+    .map((c) => ({ key: c.key, name: t.comp[c.key], pct: c.pct, role: c.key === strongest.key ? "top" : weak2.some((w) => w.key === c.key) ? "low" : "mid" }))
 
   // the hero: one headline and 4 gauges, each with its target marked on the ring
   const gauges: Gauge[] = [
-    { id: "fulfillment", label: "Fulfillment", value: `${k.fulfillment}%`, at: k.fulfillment / 100, target: 1, targetText: `Mục tiêu 100% (${k.planned}/${k.planned})`, ok: k.fulfillment >= 100 },
-    { id: "ttf", label: "Time-to-fill", value: `${k.leadTime}`, at: k.leadTime / 30, target: PLAN.targetMax / 30, targetText: `Ngày, mục tiêu ≤${PLAN.targetMax}`, ok: k.leadTime <= PLAN.targetMax },
-    { id: "cx", label: "CX", value: k.cx.toFixed(1).replace(".", ","), at: k.cx / 5, target: 4 / 5, targetText: "Trên 5, mục tiêu ≥4,0", ok: k.cx >= 4 },
-    { id: "risk", label: "Rủi ro nghỉ thử việc", value: riskLabel(k.risk), at: Math.min(k.risk, 4) / 4, target: 1 / 4, targetText: "Mục tiêu: thấp", ok: k.risk < 1 },
+    { id: "fulfillment", label: "Fulfillment", value: `${k.fulfillment}%`, at: k.fulfillment / 100, target: 1, targetText: t.gauge.fulfillmentTarget(k.planned), ok: k.fulfillment >= 100 },
+    { id: "ttf", label: "Time-to-fill", value: `${k.leadTime}`, at: k.leadTime / 30, target: PLAN.targetMax / 30, targetText: t.gauge.ttfTarget(PLAN.targetMax), ok: k.leadTime <= PLAN.targetMax },
+    { id: "cx", label: "CX", value: formatNumber(k.cx, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), at: k.cx / 5, target: 4 / 5, targetText: t.gauge.cxTarget, ok: k.cx >= 4 },
+    { id: "risk", label: t.gauge.risk, value: riskLabel(k.risk), at: Math.min(k.risk, 4) / 4, target: 1 / 4, targetText: t.gauge.riskTarget, ok: k.risk < 1 },
   ]
-  const headline = `Tuyển được ${k.filled}/${k.planned} vị trí trong ${k.leadTime} ngày`
+  const headline = t.headline(k.filled, k.planned, k.leadTime)
   const myths = MYTHS.map((m) => ({ myth: m.myth, reality: fill(m.reality), fact: m.fact as FactKey }))
 
   return (
@@ -411,19 +377,19 @@ export function Dashboard() {
       stage="dashboard"
       wide
       scored
-      focusTitle="Nhiệm vụ hoàn thành"
+      focusTitle={t.missionDone}
       hint={
         <span className="flex items-center gap-2">
           <Mascot size={34} />
-          <span data-mascot-line>{MASCOT_LINE[grade]}</span>
+          <span data-mascot-line>{t.mascot[grade]}</span>
         </span>
       }
       lead={
         <div>
           <ReportHero grade={grade} headline={headline} gauges={gauges} animated={!reducedMotion()} />
           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-2" data-disclaimer>
-            <HypoBadge>Giả định</HypoBadge>
-            Điểm chỉ phản ánh lựa chọn trong trò chơi, không phải đánh giá năng lực thật.
+            <HypoBadge>{t.hypo}</HypoBadge>
+            {t.disclaimer}
           </p>
           <ReportTabs
             panels={{

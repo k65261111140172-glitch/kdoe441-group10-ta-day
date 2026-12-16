@@ -5,6 +5,7 @@ import { AnchoredCard, useHoverCard } from "@/components/anchored"
 import { openScoreHistory } from "@/components/meters"
 import { FACTS, type FactKey } from "@/content/facts"
 import type { Outcome } from "@/game/engine"
+import { useT } from "@/i18n"
 import { reducedMotion } from "@/lib/settings"
 import { cn } from "@/lib/utils"
 import { costliest, GRADE_CUTOFFS, pts, stepBreakdown, XP_PER_POINT, type Grade } from "@/lib/xp"
@@ -58,16 +59,17 @@ function Ring({ g }: { g: Gauge }) {
 }
 
 export function ReportHero({ grade, headline, gauges, animated }: { grade: Grade; headline: string; gauges: Gauge[]; animated: boolean }) {
+  const t = useT().report
   return (
     <section className="rounded-[14px] border-[1.5px] border-soft-line bg-card p-4 max-sm:p-3" aria-labelledby="hero-h" data-headline data-report>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 max-sm:gap-x-3">
-        <div className={cn("stamp max-sm:size-16 max-sm:text-[2.2rem]", animated && "sys-enter")} role="img" aria-label={`Xếp hạng ${grade}`} data-grade={grade}>
+        <div className={cn("stamp max-sm:size-16 max-sm:text-[2.2rem]", animated && "sys-enter")} role="img" aria-label={t.hero.gradeAria(grade)} data-grade={grade}>
           {grade}
         </div>
         <h2 id="hero-h" className="m-0 text-[1.35rem] leading-tight max-sm:text-[1.1rem]">
           {headline}
         </h2>
-        <ul className="col-span-2 grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-label="4 chỉ số chính">
+        <ul className="col-span-2 grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-label={t.hero.kpiList}>
           {gauges.map((g) => (
             <li key={g.id} className={cn("kpi flex items-center gap-2 max-sm:flex-col max-sm:text-center", !g.ok && "bg-accent-50")} data-kpi={g.ok ? "ok" : "miss"} data-kpi-id={g.id}>
               <Ring g={g} />
@@ -75,7 +77,7 @@ export function ReportHero({ grade, headline, gauges, animated }: { grade: Grade
                 <div className="text-sm font-semibold leading-tight">{g.label}</div>
                 <div className="text-[12px] leading-tight text-ink-2">{g.targetText}</div>
                 <span className={cn("badge", g.ok ? "badge--ok" : "badge--warn")}>
-                  {g.ok ? "✓ Đạt" : "⚠ Chưa đạt"}
+                  {g.ok ? t.hero.met : t.hero.miss}
                   <span className="sr-only">
                     {" "}
                     {g.label}: {g.value}
@@ -93,20 +95,22 @@ export function ReportHero({ grade, headline, gauges, animated }: { grade: Grade
 // ---------- tabs ----------
 
 export type TabKey = "decisions" | "funnel" | "comps" | "badges" | "myths" | "score"
-const TABS: { key: TabKey; label: string; icon: string }[] = [
-  { key: "decisions", label: "Quyết định", icon: "🕘" },
-  { key: "funnel", label: "Phễu", icon: "🔻" },
-  { key: "comps", label: "Năng lực", icon: "📊" },
-  { key: "badges", label: "Huy hiệu", icon: "🏅" },
-  { key: "myths", label: "Tưởng rằng và thực tế", icon: "🔄" },
-  { key: "score", label: "Cách tính điểm", icon: "🧮" },
+/** Tab order and icons; the labels are in t.report.tabs. */
+const TABS: { key: TabKey; icon: string }[] = [
+  { key: "decisions", icon: "🕘" },
+  { key: "funnel", icon: "🔻" },
+  { key: "comps", icon: "📊" },
+  { key: "badges", icon: "🏅" },
+  { key: "myths", icon: "🔄" },
+  { key: "score", icon: "🧮" },
 ]
 
 export function ReportTabs({ panels }: { panels: Record<TabKey, ReactNode> }) {
   const [tab, setTab] = useState<TabKey>("decisions")
+  const tt = useT().report.tabs
   return (
     <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabKey)} className="mt-4" data-report>
-      <Tabs.List className="flex flex-wrap gap-1.5" aria-label="Chi tiết báo cáo">
+      <Tabs.List className="flex flex-wrap gap-1.5" aria-label={tt.list}>
         {TABS.map((t) => (
           <Tabs.Trigger
             key={t.key}
@@ -114,7 +118,7 @@ export function ReportTabs({ panels }: { panels: Record<TabKey, ReactNode> }) {
             className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border-[1.5px] border-soft-line bg-card px-3 text-[14px] font-semibold hover:bg-hover data-[state=active]:border-ink data-[state=active]:bg-accent-100"
             data-report-tab={t.key}
           >
-            <span aria-hidden>{t.icon}</span> {t.label}
+            <span aria-hidden>{t.icon}</span> {tt[t.key]}
           </Tabs.Trigger>
         ))}
       </Tabs.List>
@@ -141,13 +145,14 @@ export interface DecisionDot {
 function Dot({ d }: { d: DecisionDot }) {
   const btn = useRef<HTMLButtonElement>(null)
   const c = useHoverCard({ focusOpens: false })
+  const t = useT().report.dots
   return (
     <li className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
       <button
         ref={btn}
         type="button"
         className={cn("relative z-[1] grid size-9 place-items-center rounded-full border-2 border-ink text-[15px] font-extrabold", d.good ? "bg-mint" : "bg-butter")}
-        aria-label={`${d.time} ${d.label}: ${d.good ? "tốt" : "cần xem lại"}. Bấm để xem`}
+        aria-label={t.aria(d.time, d.label, d.good)}
         aria-expanded={c.open}
         {...c.target}
         data-timeline={d.stage}
@@ -162,11 +167,11 @@ function Dot({ d }: { d: DecisionDot }) {
           <span className="num">{d.time}</span> {d.label}
         </div>
         <p>
-          <b>Bạn:</b> {d.did}.
+          <b>{t.you}</b> {d.did}.
         </p>
         {d.expert && (
           <p className="border-l-[3px] border-tangerine pl-2">
-            <b>TA có kinh nghiệm:</b> {d.expert}
+            <b>{t.expert}</b> {d.expert}
           </p>
         )}
       </AnchoredCard>
@@ -175,15 +180,16 @@ function Dot({ d }: { d: DecisionDot }) {
 }
 
 export function DecisionsPanel({ dots }: { dots: DecisionDot[] }) {
+  const t = useT().report.dots
   return (
     <div>
-      <ol className="relative flex items-start justify-between gap-1" aria-label="Các quyết định trong ngày">
+      <ol className="relative flex items-start justify-between gap-1" aria-label={t.list}>
         <span aria-hidden className="pointer-events-none absolute left-[7%] right-[7%] top-[17px] h-0.5 bg-ink" />
         {dots.map((d) => (
           <Dot key={d.stage} d={d} />
         ))}
       </ol>
-      <p className="mt-3 text-sm">Bấm một chấm: bạn đã làm gì, TA có kinh nghiệm làm gì.</p>
+      <p className="mt-3 text-sm">{t.help}</p>
     </div>
   )
 }
@@ -191,6 +197,7 @@ export function DecisionsPanel({ dots }: { dots: DecisionDot[] }) {
 // ---------- 2. Phễu: horizontal funnel bars ----------
 
 export function FunnelPanel({ funnel }: { funnel: Outcome["funnel"] }) {
+  const t = useT().report.funnel
   const data = funnel.map((f, i) => {
     const prev = funnel[i - 1]?.value
     return { ...f, pct: i > 0 && prev ? Math.round((f.value / prev) * 100) : null }
@@ -215,20 +222,21 @@ export function FunnelPanel({ funnel }: { funnel: Outcome["funnel"] }) {
             <YAxis type="category" dataKey="stage" width={108} tickLine={false} axisLine={false} tick={{ fontSize: 13, fill: "var(--ink)" }} />
             <Tooltip
               cursor={{ fill: "var(--peach)" }}
-              formatter={(v, _n, item) => [`${v} người${item?.payload?.pct != null ? `, ${item.payload.pct}% từ vòng trước` : ""}`, ""]}
+              formatter={(v, _n, item) => [t.tip(Number(v), item?.payload?.pct), ""]}
               separator=""
               contentStyle={{ border: "2px solid var(--ink)", borderRadius: 10, background: "var(--accent-50)", fontSize: 13 }}
             />
             <Bar dataKey="value" radius={[0, 4, 4, 0]} isAnimationActive={!reducedMotion()} minPointSize={2}>
-              {data.map((d) => (
-                <Cell key={d.stage} fill={d.stage === "Nhận offer" ? "var(--tangerine)" : "var(--mint)"} />
+              {data.map((d, i) => (
+                // the last stage of the funnel is "accepted the offer"
+                <Cell key={d.stage} fill={i === data.length - 1 ? "var(--tangerine)" : "var(--mint)"} />
               ))}
               <LabelList dataKey="value" content={label} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-1 text-sm">Số người ở mỗi vòng, % là tỷ lệ đi tiếp từ vòng trước.</p>
+      <p className="mt-1 text-sm">{t.help}</p>
     </div>
   )
 }
@@ -245,6 +253,7 @@ export interface CompBar {
 export function CompsPanel({ comps }: { comps: CompBar[] }) {
   const [all, setAll] = useState(false)
   const shown = all ? comps : comps.filter((c) => c.role !== "mid")
+  const t = useT().report.comps
   return (
     <div>
       <ul className="space-y-2" data-comps>
@@ -252,7 +261,7 @@ export function CompsPanel({ comps }: { comps: CompBar[] }) {
           <li key={c.key} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_3.25rem] items-center gap-2 max-sm:grid-cols-[minmax(0,8rem)_minmax(0,1fr)_3rem]" data-comp={c.role === "mid" ? undefined : c.role}>
             <span className={cn("text-sm leading-tight", c.role !== "mid" && "font-semibold")}>
               {c.name}
-              {c.role !== "mid" && <span className="sr-only">{c.role === "top" ? ", mạnh nhất" : ", cần luyện"}</span>}
+              {c.role !== "mid" && <span className="sr-only">{c.role === "top" ? t.top : t.low}</span>}
             </span>
             <span className="h-3.5 overflow-hidden rounded-full border-[1.5px] border-ink bg-white" aria-hidden>
               <span className={cn("block h-full rounded-r-full", c.role === "top" ? "bg-mint" : c.role === "low" ? "bg-butter" : "bg-gray-200")} style={{ width: `${Math.max(2, c.pct)}%` }} />
@@ -265,7 +274,7 @@ export function CompsPanel({ comps }: { comps: CompBar[] }) {
         ))}
       </ul>
       <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="mt-3 text-sm font-semibold text-link hover:underline" data-all-comps>
-        {all ? "Thu gọn" : `Xem cả ${comps.length} năng lực`}
+        {all ? t.less : t.all(comps.length)}
       </button>
     </div>
   )
@@ -284,6 +293,7 @@ export interface BadgeItem {
 function Sticker({ b }: { b: BadgeItem }) {
   const btn = useRef<HTMLButtonElement>(null)
   const c = useHoverCard({ focusOpens: false })
+  const t = useT().report.badges
   return (
     <li>
       <button
@@ -299,16 +309,17 @@ function Sticker({ b }: { b: BadgeItem }) {
           {b.met ? b.icon : "🔒"}
         </span>
         {b.name}
-        <span className="sr-only">{b.met ? ", đã đạt" : ", chưa mở"}</span>
+        <span className="sr-only">{b.met ? t.earned : t.locked}</span>
       </button>
       <AnchoredCard id={`badge:${b.id}`} open={c.open} onOpenChange={c.setOpen} anchorRef={btn} className="anchored-card--tip" contentProps={{ ...c.card, role: "note", "data-badge-hint": b.id }}>
-        {b.met ? `✓ ${b.why}` : `🔒 Cách mở: ${b.why.charAt(0).toLowerCase()}${b.why.slice(1)}`}
+        {b.met ? `✓ ${b.why}` : t.unlock(`${b.why.charAt(0).toLowerCase()}${b.why.slice(1)}`)}
       </AnchoredCard>
     </li>
   )
 }
 
 export function BadgesPanel({ badges }: { badges: BadgeItem[] }) {
+  const t = useT().report.badges
   return (
     <div>
       <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7" data-badges>
@@ -316,7 +327,7 @@ export function BadgesPanel({ badges }: { badges: BadgeItem[] }) {
           <Sticker key={b.id} b={b} />
         ))}
       </ul>
-      <p className="mt-3 text-sm">Bấm huy hiệu để xem cách mở.</p>
+      <p className="mt-3 text-sm">{t.help}</p>
     </div>
   )
 }
@@ -325,6 +336,7 @@ export function BadgesPanel({ badges }: { badges: BadgeItem[] }) {
 
 export function MythsPanel({ myths }: { myths: { myth: string; reality: string; fact: FactKey }[] }) {
   const [flipped, setFlipped] = useState<number[]>([])
+  const t = useT().report.myths
   return (
     <div>
       <ul className="grid gap-3 md:grid-cols-3">
@@ -335,15 +347,15 @@ export function MythsPanel({ myths }: { myths: { myth: string; reality: string; 
             <li key={m.myth} className="flip-card" data-flipped={on || undefined}>
               <button type="button" className="flip-card__inner" aria-pressed={on} onClick={() => setFlipped(on ? flipped.filter((x) => x !== i) : [...flipped, i])} data-myth={i}>
                 <span className="flip-card__face flip-card__front" aria-hidden={on}>
-                  <span className="text-[12px] font-semibold uppercase tracking-wide">Tưởng rằng</span>
+                  <span className="text-[12px] font-semibold uppercase tracking-wide">{t.front}</span>
                   <span className="font-display text-[16px] font-extrabold leading-snug">{m.myth}</span>
-                  <span className="mt-auto text-[12px] font-semibold text-link">Lật thẻ ↻</span>
+                  <span className="mt-auto text-[12px] font-semibold text-link">{t.flip}</span>
                 </span>
                 <span className="flip-card__face flip-card__back" aria-hidden={!on}>
-                  <span className="text-[12px] font-semibold uppercase tracking-wide">Hôm nay</span>
+                  <span className="text-[12px] font-semibold uppercase tracking-wide">{t.back}</span>
                   <span className="text-[14px] leading-snug">{m.reality}</span>
                   <span className="mt-auto text-[12px] leading-snug">
-                    📌 {f.text} <span className="text-ink-2">Nguồn: {f.source}</span>
+                    📌 {f.text} <span className="text-ink-2">{t.source(f.source)}</span>
                   </span>
                 </span>
               </button>
@@ -362,6 +374,7 @@ export function ScorePanel({ outcome, share, grade }: { outcome: Outcome; share:
   const worst = costliest(outcome.groups, 2)
   const total = outcome.ledger.reduce((a, e) => a + e.points, 0) * XP_PER_POINT
   const max = steps.reduce((a, st) => a + st.max, 0)
+  const t = useT().report.score
   return (
     <div className="space-y-3" data-score-breakdown>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -369,13 +382,13 @@ export function ScorePanel({ outcome, share, grade }: { outcome: Outcome; share:
           <span className="num" data-breakdown-total={total}>
             {pts(total)}/{max}
           </span>{" "}
-          điểm
+          {t.points}
         </span>
         <button type="button" onClick={openScoreHistory} className="ml-auto text-sm font-semibold text-link hover:underline" data-history-open>
-          📜 Lịch sử điểm
+          {t.history}
         </button>
       </div>
-      <ol className="space-y-1.5" aria-label="Điểm theo bước">
+      <ol className="space-y-1.5" aria-label={t.byStep}>
         {steps.map((st) => {
           const f = st.max > 0 ? Math.max(0, Math.min(1, st.earned / st.max)) : 0
           return (
@@ -395,7 +408,7 @@ export function ScorePanel({ outcome, share, grade }: { outcome: Outcome; share:
         })}
       </ol>
       <p className="num flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-grade-cutoffs>
-        <b>Bạn {Math.round(share * 100)}%:</b>
+        <b>{t.you(Math.round(share * 100))}</b>
         {GRADE_CUTOFFS.map((g) => (
           <span key={g.grade} className={cn("rounded-md px-1.5", g.grade === grade && "border-[1.5px] border-ink bg-accent-100 font-extrabold")}>
             {g.grade} {g.min > 0 ? `≥${Math.round(g.min * 100)}%` : "<50%"}
@@ -404,7 +417,7 @@ export function ScorePanel({ outcome, share, grade }: { outcome: Outcome; share:
       </p>
       {worst.length > 0 && (
         <p className="text-sm" data-costliest>
-          <b>Mất nhiều nhất:</b>{" "}
+          <b>{t.costliest}</b>{" "}
           {worst.map((g, i) => (
             <span key={g.id}>
               {i > 0 && "; "}

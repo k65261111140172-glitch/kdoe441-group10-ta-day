@@ -6,6 +6,7 @@ import { useGame } from "@/game/store"
 import { reducedMotion } from "@/lib/settings"
 import { duck } from "@/lib/sound"
 import { cn } from "@/lib/utils"
+import { useT } from "@/i18n"
 
 /*
  * v1.9 cutscenes: the intro (right after "Chấp nhận nhiệm vụ") and the outro (right before the post-test).
@@ -18,18 +19,15 @@ import { cn } from "@/lib/utils"
 
 export type CutsceneKind = "intro" | "outro"
 
-const META: Record<CutsceneKind, { src: string; poster: string; chip: string; label: string }> = {
+// the videos are shared by both languages; the chip and the label are read at render (t.shell.cutscene[kind])
+const META: Record<CutsceneKind, { src: string; poster: string }> = {
   intro: {
     src: "./media/intro.mp4",
     poster: "./media/intro-poster.jpg",
-    chip: "Đoạn mở đầu",
-    label: "Video mở đầu: sinh viên FTU ngủ gục và bị hút vào thế giới của một chuyên viên thu hút nhân tài",
   },
   outro: {
     src: "./media/outro.mp4",
     poster: "./media/outro-poster.jpg",
-    chip: "Nhiệm vụ hoàn thành",
-    label: "Video kết: nhiệm vụ hoàn thành, nhân vật trở về thế giới thật và tỉnh dậy ở bàn học",
   },
 }
 
@@ -120,7 +118,8 @@ export function CutsceneHost() {
 }
 
 function Cutscene({ open }: { open: Open }) {
-  const meta = META[open.kind]
+  const t = useT().shell.cutscene
+  const meta = { ...META[open.kind], ...t[open.kind] }
   const v = videoFor(open.kind)
   // the portal mounts a tick after this component, so the frame is filled by a callback ref, not an effect
   const frame = (node: HTMLDivElement | null) => {
@@ -290,7 +289,7 @@ function Cutscene({ open }: { open: Open }) {
                 type="button"
                 onClick={toggleMute}
                 className="ml-auto inline-flex size-10 items-center justify-center rounded-[10px] border-2 border-ink bg-cream text-ink hover:bg-white"
-                aria-label={muted ? "Bật tiếng (M)" : "Tắt tiếng (M)"}
+                aria-label={muted ? t.unmute : t.mute}
                 aria-pressed={muted}
                 data-cutscene-mute
               >
@@ -306,7 +305,7 @@ function Cutscene({ open }: { open: Open }) {
                 onClick={toggle}
                 disabled={done}
                 className="absolute inset-0 flex items-center justify-center outline-offset-[-4px] disabled:cursor-default"
-                aria-label={paused ? "Phát tiếp video (Space)" : "Tạm dừng video (Space)"}
+                aria-label={paused ? t.resume : t.pause}
                 data-cutscene-toggle
               >
                 {paused && !done && !blocked && !closing && (
@@ -325,14 +324,14 @@ function Cutscene({ open }: { open: Open }) {
                   <span className="flex size-20 items-center justify-center rounded-full border-[3px] border-ink bg-tangerine text-ink shadow-sticker" aria-hidden>
                     <Play className="size-9 translate-x-0.5 fill-current" />
                   </span>
-                  Bấm để xem
+                  {t.watch}
                 </button>
               )}
               {failed && (
                 <div className="absolute inset-0" data-cutscene-error>
                   <img src={meta.poster} alt="" className="size-full object-cover" />
                   <p role="alert" className="absolute inset-x-3 bottom-3 rounded-[10px] border-2 border-ink bg-cream px-3 py-2 text-center text-[15px] font-semibold text-ink">
-                    Không phát được video
+                    {t.error}
                   </p>
                 </div>
               )}
@@ -350,7 +349,7 @@ function Cutscene({ open }: { open: Open }) {
                 className={cn("h-11 rounded-[10px] px-3 font-display text-[15px] font-bold text-cream/75 hover:text-cream hover:underline", !skipShown && "invisible")}
                 data-cutscene-skip
               >
-                Bỏ qua
+                {t.skip}
               </button>
               <button
                 ref={go}
@@ -360,7 +359,7 @@ function Cutscene({ open }: { open: Open }) {
                 className={cn("btn-sys inline-flex items-center justify-center gap-2 px-6", !done && "opacity-60", done && "cutscene-pulse")}
                 data-cutscene-continue
               >
-                Tiếp tục <ArrowRight className="size-4" aria-hidden />
+                {t.next} <ArrowRight className="size-4" aria-hidden />
               </button>
             </div>
           </div>

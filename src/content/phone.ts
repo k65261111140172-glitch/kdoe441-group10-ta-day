@@ -1,5 +1,7 @@
 import type { Option } from "./types"
 import type { MustKey } from "./company"
+import { localized, localizedFn } from "@/i18n/localized"
+import * as EN from "./en/phone"
 
 // 14:00 Phone screen. The player calls one shortlisted candidate and asks
 // 3 of 6 questions, one at a time. The 6 questions are 6 different TYPES,
@@ -10,7 +12,7 @@ import type { MustKey } from "./company"
 export type PhoneType = "behavioural" | "skill" | "leading" | "practical" | "motivation" | "personal"
 
 /** Scoring and lesson per question type (same for every script). Feeds Screening + Communication only. */
-export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
+export const PHONE_TYPES_VI: (Option & { id: PhoneType; typeLabel: string })[] = [
   {
     id: "behavioural",
     note: "hỏi hành vi, buộc ứng viên kể chi tiết",
@@ -66,6 +68,7 @@ export const PHONE_TYPES: (Option & { id: PhoneType; typeLabel: string })[] = [
     kpi: { cx: -0.6 },
   },
 ]
+export const PHONE_TYPES = localized(PHONE_TYPES_VI, EN.PHONE_TYPES)
 
 export interface PhoneScript {
   id: "excel" | "shipments" | "english"
@@ -96,7 +99,7 @@ const MOTIVATION = {
   reply: "Em muốn dùng tiếng Anh hằng ngày và học quy trình xuất nhập khẩu bài bản của một tập đoàn nước ngoài ạ.",
 }
 
-export const PHONE_SCRIPTS: PhoneScript[] = [
+export const PHONE_SCRIPTS_VI: PhoneScript[] = [
   {
     id: "excel",
     cvBullet: "Thành thạo Excel, làm báo cáo xuất nhập khẩu hằng tuần cho trưởng nhóm",
@@ -192,19 +195,27 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
   },
 ]
 
-export const PHONE_INTRO = "Alo, em chào chị ạ. Em nghe đây ạ."
+export const PHONE_SCRIPTS = localized(PHONE_SCRIPTS_VI, EN.PHONE_SCRIPTS)
+
+/** Lines of the call outside the scripts: the greeting, and the salary line before the notice-period reveal. */
+export const PHONE_LINES_VI = {
+  intro: "Alo, em chào chị ạ. Em nghe đây ạ.",
+  startSalary: "Em mong khoảng 20 triệu gross.",
+}
+export const PHONE_LINES = localized(PHONE_LINES_VI, EN.PHONE_LINES)
 export const PHONE_PICK = 3
 
 /** What a wrongly-shortlisted candidate reveals in the call. */
-export const MUST_REVEAL: Record<MustKey, string> = {
+export const MUST_REVEAL_VI: Record<MustKey, string> = {
   english: "À chị ơi, em chưa thi IELTS ạ, em tự tin giao tiếp thôi.",
   excel: "Excel thì em mới dùng cơ bản thôi ạ, chưa làm Pivot bao giờ.",
   start: "Em đang có hợp đồng không xác định thời hạn nên phải báo trước 45 ngày ạ.",
   degree: "Em học ngành khác ạ.",
 }
+export const MUST_REVEAL = localized(MUST_REVEAL_VI, EN.MUST_REVEAL)
 
 /** Decisions after the call when the candidate meets every must-have. Ids are used by the engine. */
-export function phoneDecisions(script: PhoneScript): Option[] {
+export function phoneDecisions_VI(script: PhoneScript): Option[] {
   return [
     {
       id: "invite-notes",
@@ -232,9 +243,10 @@ export function phoneDecisions(script: PhoneScript): Option[] {
     },
   ]
 }
+export const phoneDecisions = localizedFn(phoneDecisions_VI, EN.phoneDecisions)
 
 /** Used when the called candidate actually fails a must-have. */
-export const PHONE_DECISIONS_FAIL: Option[] = [
+export const PHONE_DECISIONS_FAIL_VI: Option[] = [
   {
     id: "stop-polite",
     note: "dừng lịch sự với ứng viên chưa đạt",
@@ -252,6 +264,7 @@ export const PHONE_DECISIONS_FAIL: Option[] = [
     comp: { screening: -1 },
   },
 ]
+export const PHONE_DECISIONS_FAIL = localized(PHONE_DECISIONS_FAIL_VI, EN.PHONE_DECISIONS_FAIL)
 
 // ---- deterministic helpers (same tester code → same script and order, also in review mode) ----
 

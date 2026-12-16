@@ -5,11 +5,13 @@ import { DocFrame, OptionCard, Situation } from "@/components/bits"
 import { DialogueLine, TypingIndicator } from "@/components/Chat"
 import { Term } from "@/components/glossary"
 import { FeedbackPanel, NextButton, StepShell } from "@/components/StepShell"
-import { systemToast } from "@/components/SystemToast"
+import { Tr, systemToast } from "@/components/SystemToast"
 import { Slider } from "@/components/ui/slider"
 import { BAND, ROLE } from "@/content/company"
-import { CANDIDATE_ASK, CANDIDATE_EMAIL, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, OVER_BAND_OPTION, PROBATION_OPTIONS, REJECTION_TEMPLATES, rejectionLetter } from "@/content/offer"
+import { CANDIDATE_ASK, CANDIDATE_EMAIL, CANDIDATE_EMAIL_MARKS, COMPETING_OFFER, DATA_OPTIONS, LEVER_PICK, LEVER_SENTENCE, LEVERS, OVER_BAND_TEXT, PROBATION_OPTIONS, REJECTION_TEMPLATES, rejectionLetter } from "@/content/offer"
 import { offerCandidates, offerScore } from "@/game/engine"
+import { useLang, useT } from "@/i18n"
+import { formatNumber } from "@/i18n/format"
 import { useGame } from "@/game/store"
 import { playSent, playSfx, startTyping } from "@/lib/sound"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
@@ -18,30 +20,19 @@ import { cn } from "@/lib/utils"
 
 type SendState = "idle" | "sending" | "sent"
 
-/** 0 compose the offer, 1 the candidate's reply, 2 rejection letter + data; PARTS.length = result */
-const PARTS = ["Soạn offer", "Phản hồi", "Từ chối"]
+/** 0 compose the offer, 1 the candidate's reply, 2 rejection letter + data (names: t.offer.parts); PART_COUNT = result */
+const PART_COUNT = 3
 
-/** Short labels on screen (the full option text stays for screen readers and in the letter preview). */
-const LEVER_UI: Record<string, { icon: string; short: string }> = {
-  training: { icon: "🎓", short: "Học nghiệp vụ" },
-  path: { icon: "📈", short: "Lộ trình 6 tháng" },
-  hybrid: { icon: "🏠", short: "Hybrid" },
-  pressure: { icon: "⏱️", short: "Thưởng chốt nhanh" },
-}
-const REJ_UI: Record<string, { icon: string; short: string }> = {
-  respectful: { icon: "💌", short: "Thư tử tế" },
-  generic: { icon: "📄", short: "Mẫu chung" },
-  ghost: { icon: "🙈", short: "Không gửi gì" },
-}
-const DATA_UI: Record<string, { icon: string; short: string }> = {
-  consent: { icon: "🙋", short: "Hỏi rồi mới giữ" },
-  delete: { icon: "🧹", short: "Xóa khi kết thúc" },
-  keep: { icon: "🗄️", short: "Lưu mãi" },
-  share: { icon: "📦", short: "Gửi đối tác" },
-}
+/** Icons per option id; the short labels are in t.offer.leverShort / rejShort / dataShort (the full option text stays for screen readers and in the letter preview). */
+const LEVER_ICON: Record<string, string> = { training: "🎓", path: "📈", hybrid: "🏠", pressure: "⏱️" }
+const REJ_ICON: Record<string, string> = { respectful: "💌", generic: "📄", ghost: "🙈" }
+const DATA_ICON: Record<string, string> = { consent: "🙋", delete: "🧹", keep: "🗄️", share: "📦" }
 
 export function Offer() {
   const { session, cvs, update, next, setClockExtra, review } = useGame()
+  const t = useT()
+  const T = t.offer
+  const PARTS = T.parts
   const saved = session?.offer
   const { offer: cand, reject: rej, backup } = offerCandidates(cvs, session!)
   const knewBand = session?.intake?.asked.includes("band")
@@ -63,12 +54,12 @@ export function Offer() {
   const [offerState, setOfferState] = useState<SendState>(saved || draft?.sent ? "sent" : "idle")
   const [replied, setReplied] = useState(!!saved || !!draft?.sent)
   const [candTyping, setCandTyping] = useState(false)
-  const [part, setPart] = useState(saved ? PARTS.length : draft?.sent ? Math.max(1, Math.min(2, draft.part ?? 1)) : 0)
+  const [part, setPart] = useState(saved ? PART_COUNT : draft?.sent ? Math.max(1, Math.min(2, draft.part ?? 1)) : 0)
   const [rejection, setRejection] = useState(saved?.rejection ?? draft?.rejection ?? "")
   const [data, setData] = useState(saved?.data ?? draft?.data ?? "")
   const [rejState, setRejState] = useState<SendState>(saved ? "sent" : "idle")
   const submitted = !!saved || rejState === "sent"
-  const shown = review || submitted ? PARTS.length : part
+  const shown = review || submitted ? PART_COUNT : part
   useDraft(
     session?.id,
     "offer",
@@ -92,9 +83,9 @@ export function Offer() {
   // context that used to sit in banners: one short toast each, when the composer first opens
   useEffect(() => {
     if (saved || review || draft?.sent) return
-    if (backup) systemToast("note", `${cand.name} thay ứng viên 14:00, lead time thêm 2 ngày.`, { id: "offer-backup" })
+    if (backup) systemToast("note", <BackupToastText id={cand.id} />, { id: "offer-backup" })
     if (!knewBand)
-      systemToast("note", "Bạn chưa hỏi band lúc intake, giờ mới biết.", {
+      systemToast("note", <Tr get={(t) => t.offer.toastBand} />, {
         id: "offer-band",
         silent: backup,
       })
@@ -147,14 +138,14 @@ export function Offer() {
     })
     clearDraft(session?.id, "offer")
     setRejState("sent")
-    setPart(PARTS.length)
+    setPart(PART_COUNT)
     toTop()
   }
 
-  const offerMissing = [levers.length === 0 && "ưu đãi", !probation && "thử việc"].filter(Boolean) as string[]
+  const offerMissing = [levers.length === 0 && T.missing.perks, !probation && T.missing.probation].filter(Boolean) as string[]
   const offerReady = offerMissing.length === 0
-  const rejMissing = [!rejection && "nội dung thư", !data && "cách xử lý dữ liệu"].filter(Boolean) as string[]
-  const tpl = REJECTION_TEMPLATES.find((t) => t.id === rejection)
+  const rejMissing = [!rejection && T.missing.letter, !data && T.missing.data].filter(Boolean) as string[]
+  const tpl = REJECTION_TEMPLATES.find((x) => x.id === rejection)
 
   const goodData = data === "consent" || data === "delete"
   const candPerson = {
@@ -169,51 +160,51 @@ export function Offer() {
   }
   const offerGood = result_.accepted && !overBand
 
-  const sendLabel = (state: SendState, label: string) => (state === "sending" ? "Đang gửi…" : state === "sent" ? "Đã gửi" : label)
+  const sendLabel = (state: SendState, label: string) => (state === "sending" ? T.sending : state === "sent" ? T.sent : label)
   const sendIcon = (state: SendState) => (state === "sending" ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Send className="size-4" aria-hidden />)
 
   const primary =
-    shown >= PARTS.length ? (
+    shown >= PART_COUNT ? (
       !review && <NextButton label={nextLabel("offer")} onClick={next} />
     ) : shown === 0 ? (
       <NextButton
-        label={sendLabel(offerState, "Gửi offer")}
+        label={sendLabel(offerState, T.sendOffer)}
         icon={sendIcon(offerState)}
         arrow={false}
         onClick={sendOffer}
         disabled={!offerReady || offerState !== "idle"}
-        reason={offerState === "idle" ? `Còn ${offerMissing.length} mục ⚠` : undefined}
+        reason={offerState === "idle" ? T.reasonLeft(offerMissing.length) : undefined}
         aria-live="polite"
         data-send
       />
     ) : shown === 1 ? (
       <NextButton
-        label="Soạn thư từ chối"
+        label={T.toReject}
         onClick={() => {
           setPart(2)
           toTop()
         }}
         disabled={!replied}
-        reason="Chờ ứng viên trả lời"
+        reason={T.waitReply}
         data-to-reject
       />
     ) : (
       <NextButton
-        label={sendLabel(rejState, rejection === "ghost" ? "Lưu quyết định" : "Gửi thư từ chối")}
+        label={sendLabel(rejState, rejection === "ghost" ? T.saveDecision : T.sendRejection)}
         icon={sendIcon(rejState)}
         arrow={false}
         onClick={sendRejection}
         disabled={!rejection || !data || rejState !== "idle"}
-        reason={rejState === "idle" ? `Còn thiếu: ${rejMissing.join(", ")}` : undefined}
+        reason={rejState === "idle" ? T.reasonMissing(rejMissing.join(", ")) : undefined}
         aria-live="polite"
         data-send
       />
     )
 
-  const hint = shown === 0 ? "Đặt 3 khối rồi gửi [offer](offer)." : shown === 1 ? "Đọc câu trả lời." : shown === 2 ? "Chọn thư và dữ liệu." : "Xem kết quả."
+  const hint = shown === 0 ? T.hint.compose : shown === 1 ? T.hint.reply : shown === 2 ? T.hint.reject : T.hint.result
 
   const candEmail = (
-    <DocFrame label="✉️ Ứng viên" aria-label={`Email của ${cand.name}`}>
+    <DocFrame label={T.candLabel} aria-label={T.candAria(cand.name)}>
       <div className="space-y-2 text-sm leading-relaxed">
         {CANDIDATE_EMAIL(cand.name).map((p) => (
           <p key={p}>
@@ -228,19 +219,19 @@ export function Offer() {
     <StepShell stage="offer" primary={primary} hint={hint} parts={PARTS} part={shown} wide aside={shown === 0 ? candEmail : undefined} asideWidth={280}>
       {shown === 0 && (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
-          <ol className="space-y-3" aria-label="Các khối của offer">
-            <ComposerBlock icon="💰" title="Lương" ok situation={<>Ứng viên muốn {vn(CANDIDATE_ASK)} triệu, có offer khác {vn(COMPETING_OFFER)}; khung lương tối đa {vn(BAND.max)} triệu.</>}>
+          <ol className="space-y-3" aria-label={T.blocksAria}>
+            <ComposerBlock icon="💰" title={T.salaryTitle} ok situation={T.salarySituation(vn(CANDIDATE_ASK), vn(COMPETING_OFFER), vn(BAND.max))}>
               <SalaryStrip salary={salary} overBand={overBand} locked={offerLocked} onChange={setSalary} />
               <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm font-semibold">
                 <input type="checkbox" checked={overBand} disabled={offerLocked} onChange={(e) => setOverBand(e.target.checked)} className="mt-0.5 size-4 accent-tangerine" data-overband />
-                <span data-opt>{OVER_BAND_OPTION}</span>
+                <span data-opt>{OVER_BAND_TEXT.option}</span>
               </label>
             </ComposerBlock>
 
-            <ComposerBlock icon="🎁" title={`${LEVER_PICK} ưu đãi`} ok={levers.length > 0} situation="Ứng viên quan tâm nhất: được học nghiệp vụ và có lộ trình rõ.">
+            <ComposerBlock icon="🎁" title={T.perksTitle(LEVER_PICK)} ok={levers.length > 0} situation={T.perksSituation}>
               <div className="grid gap-2 sm:grid-cols-2">
                 {LEVERS.map((l) => {
-                  const ui = LEVER_UI[l.id] ?? { icon: "•", short: l.label }
+                  const ui = { icon: LEVER_ICON[l.id] ?? "•" }
                   return (
                     <OptionCard
                       key={l.id}
@@ -263,13 +254,13 @@ export function Offer() {
               icon="⏳"
               title={
                 <>
-                  <Term k="probation">Thử việc</Term> (ngày)
+                  <Term k="probation">{T.probationTerm}</Term> {T.probationUnit}
                 </>
               }
               ok={probation > 0}
-              situation="Offer phải ghi rõ số ngày thử việc trước khi ký chính thức."
+              situation={T.probationSituation}
             >
-              <div className="grid gap-2" role="radiogroup" aria-label="Thời gian thử việc">
+              <div className="grid gap-2" role="radiogroup" aria-label={T.probationAria}>
                 {PROBATION_OPTIONS.map((p) => (
                   <button
                     key={p.days}
@@ -292,16 +283,17 @@ export function Offer() {
           </ol>
 
           {/* the letter, built from the blocks the player sets */}
-          <DocFrame label="✉️ Email offer" aria-label="Xem trước email offer">
+          <DocFrame label={T.email.label} aria-label={T.email.aria}>
             <div className="space-y-2 text-sm leading-relaxed" aria-live="polite">
               <p className="border-b border-dashed border-soft-line pb-1.5 text-[13px]">
-                <b>Đến:</b> {cand.name}
+                <b>{T.email.to}</b> {cand.name}
                 <br />
-                <b>Tiêu đề:</b> Thư mời nhận việc {ROLE.title}
+                <b>{T.email.subjectLabel}</b> {T.email.subject(ROLE.title)}
               </p>
-              <p>Chào {cand.name},</p>
+              <p>{T.email.greeting(cand.name)}</p>
               <p>
-                Lumora Việt Nam trân trọng mời bạn nhận vị trí {ROLE.title}, mức lương <mark className="claim">{vn(finalSalary)} triệu gross mỗi tháng</mark>.
+                {T.email.intro(ROLE.title)}
+                <mark className="claim">{T.email.salary(vn(finalSalary))}</mark>.
               </p>
               <p>
                 {levers.length ? (
@@ -311,12 +303,15 @@ export function Offer() {
                     </mark>
                   ))
                 ) : (
-                  <Empty>ưu đãi ngoài lương</Empty>
+                  <Empty>{T.email.emptyPerks}</Empty>
                 )}
               </p>
-              <p>Bạn nhận việc trong 30 ngày, thời gian thử việc {probation ? <mark className="claim">{probation} ngày</mark> : <Empty>số ngày</Empty>}.</p>
-              <p>Bạn phản hồi giúp trong 3 ngày làm việc nhé. Có câu hỏi gì, bạn trả lời thẳng thư này cho bộ phận Tuyển dụng.</p>
-              <p className="text-[12px]">Lương, band và offer khác trong trò chơi là số liệu giả định.</p>
+              <p>
+                {T.email.start}
+                {probation ? <mark className="claim">{T.email.days(probation)}</mark> : <Empty>{T.email.emptyDays}</Empty>}.
+              </p>
+              <p>{T.email.reply}</p>
+              <p className="text-[12px]">{T.email.hypo}</p>
             </div>
           </DocFrame>
         </div>
@@ -330,14 +325,12 @@ export function Offer() {
             <div className="sys-enter space-y-3" role="status" data-result={offerGood ? "good" : "bad"}>
               <DialogueLine
                 person={candPerson}
-                text={
-                  result_.accepted ? "Em cảm ơn chị. Em xin nhận offer và sẽ bắt đầu trong vòng 30 ngày ạ." : "Em cảm ơn chị. Em quyết định nhận offer bên kia vì phù hợp hơn với mong muốn của em ạ."
-                }
+                text={result_.accepted ? T.candAccept : T.candDecline}
               />
-              <Outcome good={offerGood}>{!result_.accepted ? "Tuyển lại thêm 7 ngày" : overBand ? "Vượt band: chờ duyệt 3 ngày" : "Nhận offer trong band"}</Outcome>
+              <Outcome good={offerGood}>{!result_.accepted ? T.outcomeDeclined : overBand ? T.outcomeOverBand : T.outcomeInBand}</Outcome>
             </div>
           ) : (
-            <p className="text-sm font-semibold">✓ Đã gửi offer</p>
+            <p className="text-sm font-semibold">{T.offerSent}</p>
           )}
         </div>
       )}
@@ -347,16 +340,16 @@ export function Offer() {
           <div className="space-y-3">
             <fieldset>
               <legend className="mb-1.5 font-display font-extrabold">
-                <Tick ok={!!rejection} /> Thư
+                <Tick ok={!!rejection} /> {T.letterLegend}
               </legend>
-              <div className="grid gap-2" role="radiogroup" aria-label="Nội dung thư" data-decision="rejection">
-                <Situation className="text-[14px]">{rej.name} đạt yêu cầu nhưng công ty chỉ tuyển một người. Bạn gửi thư nào?</Situation>
-                {REJECTION_TEMPLATES.map((t) => {
-                  const ui = REJ_UI[t.id] ?? { icon: "•", short: t.label }
+              <div className="grid gap-2" role="radiogroup" aria-label={T.letterAria} data-decision="rejection">
+                <Situation className="text-[14px]">{T.letterSituation(rej.name)}</Situation>
+                {REJECTION_TEMPLATES.map((r) => {
+                  const ui = { icon: REJ_ICON[r.id] ?? "•" }
                   return (
-                    <OptionCard key={t.id} selected={rejection === t.id} disabled={submitted || !!review} onToggle={() => setRejection(t.id)} className="py-2">
+                    <OptionCard key={r.id} selected={rejection === r.id} disabled={submitted || !!review} onToggle={() => setRejection(r.id)} className="py-2">
                       <span className="text-sm font-semibold" data-opt>
-                        <span aria-hidden>{ui.icon}</span> {t.label}
+                        <span aria-hidden>{ui.icon}</span> {r.label}
                       </span>
                     </OptionCard>
                   )
@@ -365,12 +358,12 @@ export function Offer() {
             </fieldset>
             <fieldset>
               <legend className="mb-1.5 font-display font-extrabold">
-                <Tick ok={!!data} /> Dữ liệu
+                <Tick ok={!!data} /> {T.dataLegend}
               </legend>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Dữ liệu của ứng viên không trúng tuyển" data-decision="data">
-                <Situation className="text-[14px] sm:col-span-2">Hồ sơ có CV, email, số điện thoại của ứng viên. Đợt tuyển kết thúc, bạn xử lý thế nào?</Situation>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={T.dataAria} data-decision="data">
+                <Situation className="text-[14px] sm:col-span-2">{T.dataSituation}</Situation>
                 {DATA_OPTIONS.map((d) => {
-                  const ui = DATA_UI[d.id] ?? { icon: "•", short: d.label }
+                  const ui = { icon: DATA_ICON[d.id] ?? "•" }
                   return (
                     <OptionCard key={d.id} selected={data === d.id} disabled={submitted || !!review} onToggle={() => setData(d.id)} className="py-2">
                       <span className="text-sm font-semibold" data-opt>
@@ -382,47 +375,47 @@ export function Offer() {
               </div>
             </fieldset>
           </div>
-          <RejectionLetter label="✉️ Thư từ chối" to={rej.name} rejection={rejection} data={data} preview />
+          <RejectionLetter label={T.rejLabel} to={rej.name} rejection={rejection} data={data} preview />
         </div>
       )}
 
-      {shown >= PARTS.length && saved && (
+      {shown >= PART_COUNT && saved && (
         <FeedbackPanel
-          headline={result_.accepted ? "Offer được nhận" : "Offer bị từ chối"}
+          headline={result_.accepted ? T.fb.accepted : T.fb.declined}
           output={
             <p className="flex flex-wrap items-baseline gap-x-2" data-result={offerGood && saved.rejection === "respectful" && goodData ? "good" : "bad"}>
               <span className="big-num num">{vn(finalSalary)}</span>
-              <span className="font-semibold">triệu</span>
+              <span className="font-semibold">{T.million}</span>
             </p>
           }
           criteria={[
             {
-              label: "Giữ trong band",
+              label: T.fb.band,
               met: !overBand,
-              note: overBand ? "Vượt band phải xin duyệt, thêm 3 ngày lead time." : "Offer nằm trong khung lương C&B đã duyệt.",
+              note: overBand ? T.fb.bandOver : T.fb.bandIn,
             },
             {
-              label: "Ưu đãi trúng ý",
+              label: T.fb.perks,
               met: levers.filter((id) => LEVERS.find((l) => l.id === id)?.quality === "good").length >= 1,
-              note: `Ứng viên muốn học nghiệp vụ và có lộ trình. ${levers.map((id) => LEVERS.find((l) => l.id === id)?.why).join(" ")}`,
+              note: `${T.fb.perksLead} ${levers.map((id) => LEVERS.find((l) => l.id === id)?.why).join(" ")}`,
             },
             {
-              label: "Không ép vội",
+              label: T.fb.noRush,
               met: !levers.includes("pressure"),
               note: levers.includes("pressure") ? LEVERS.find((l) => l.id === "pressure")?.why : undefined,
             },
             {
-              label: "Thử việc đúng luật",
+              label: T.fb.probation,
               met: probation <= 60,
-              note: probation > 60 ? "Tối đa 60 ngày với công việc cần trình độ cao đẳng trở lên." : undefined,
+              note: probation > 60 ? T.fb.probationMax : undefined,
             },
             {
-              label: "Từ chối tôn trọng",
+              label: T.fb.rejection,
               met: rejection === "respectful",
               note: tpl?.why,
             },
             {
-              label: "Dữ liệu đúng luật",
+              label: T.fb.data,
               met: goodData,
               note: DATA_OPTIONS.find((d) => d.id === data)?.why,
             },
@@ -430,27 +423,23 @@ export function Offer() {
           facts={["offersDeclined", "probationMax", "dataDelete"]}
         >
           <p>
-            <b>Offer của bạn:</b> {vn(finalSalary)} triệu {overBand ? "(vượt band)" : "(trong band)"}, thử việc {probation} ngày. {result_.accepted ? "Ứng viên nhận offer." : "Ứng viên từ chối."}
+            <b>{T.fb.yourOffer}</b> {T.fb.summary(vn(finalSalary), overBand, probation)} {result_.accepted ? T.fb.candAccepted : T.fb.candDeclined}
           </p>
           <DialogueLine
             person={rejPerson}
             text={
-              rejection === "ghost"
-                ? "Chị ơi, em vẫn chưa nhận được kết quả phỏng vấn ạ? (3 ngày sau)"
-                : rejection === "respectful"
-                  ? "Em cảm ơn chị đã báo kết quả rõ ràng và góp ý cho em ạ."
-                  : "Dạ, em cảm ơn ạ."
+              rejection === "ghost" ? T.fb.rejGhost : rejection === "respectful" ? T.fb.rejRespectful : T.fb.rejGeneric
             }
           />
-          <RejectionLetter label="✉️ Thư đã gửi" to={rej.name} rejection={rejection} data={data} />
+          <RejectionLetter label={T.sentLabel} to={rej.name} rejection={rejection} data={data} />
           <Outcome good={rejection === "respectful" && goodData}>
             {data === "keep" || data === "share"
-              ? "Giữ hoặc chia sẻ hồ sơ khi chưa được đồng ý là vi phạm quy định dữ liệu cá nhân."
+              ? T.fb.outcomeData
               : rejection === "ghost"
-                ? "Ứng viên không nhận được kết quả, dễ để lại ấn tượng xấu về công ty."
+                ? T.fb.outcomeGhost
                 : rejection === "generic"
-                  ? "Thư mẫu chung, ứng viên không biết mình cần cải thiện gì."
-                  : "Ứng viên vẫn có ấn tượng tốt về công ty."}
+                  ? T.fb.outcomeGeneric
+                  : T.fb.outcomeGood}
           </Outcome>
         </FeedbackPanel>
       )}
@@ -458,15 +447,16 @@ export function Offer() {
   )
 }
 
-/** Vietnamese decimal: 13,5 */
-const vn = (v: number) => v.toFixed(1).replace(".", ",")
+/** Amount with one decimal in the language on screen: 13,5 (vi) or 13.5 (en). */
+const vn = (v: number) => formatNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })
 
 /** ✓ / ⚠ consequence line with a word. */
 function Outcome({ good, children }: { good: boolean; children: ReactNode }) {
+  const T = useT().offer
   return (
     <p className={cn("flex w-fit items-start gap-1.5 rounded-[10px] border-2 border-ink px-2.5 py-1 font-semibold", good ? "bg-success-100" : "bg-accent-100")}>
       <span aria-hidden>{good ? "✓" : "⚠"}</span>
-      <span className="sr-only">{good ? "Tốt:" : "Cần xem lại:"}</span>
+      <span className="sr-only">{good ? T.good : T.review}</span>
       {children}
     </p>
   )
@@ -474,12 +464,13 @@ function Outcome({ good, children }: { good: boolean; children: ReactNode }) {
 
 /** Tick for one block of a letter: mint ✓ when set, butter ⚠ when still missing. */
 function Tick({ ok }: { ok: boolean }) {
+  const T = useT().offer
   return (
     <>
       <span aria-hidden className={cn("mr-1 inline-grid size-5 place-items-center rounded-full border-[1.5px] border-ink align-[-3px] text-[11px] leading-none", ok ? "bg-mint" : "bg-butter")}>
         {ok ? "✓" : "⚠"}
       </span>
-      <span className="sr-only">{ok ? "Đã chọn: " : "Còn thiếu: "}</span>
+      <span className="sr-only">{ok ? T.picked : T.stillMissing}</span>
     </>
   )
 }
@@ -501,14 +492,15 @@ function ComposerBlock({ icon, title, ok, situation, children }: { icon: string;
 
 /** Highlights the candidate's asks in their email (numbers and what they care about). */
 function Highlight({ text }: { text: string }) {
-  const keys = ["học nghiệp vụ bài bản", "lộ trình phát triển rõ ràng", `${COMPETING_OFFER} triệu`, `${CANDIDATE_ASK} triệu`]
+  const lang = useLang()
+  const keys = CANDIDATE_EMAIL_MARKS()
   const re = new RegExp(`(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g")
   return (
     <>
       {text.split(re).map((s, i) =>
         keys.includes(s) ? (
           <mark key={i} className="claim">
-            {s.replace(/(\d+)\.(\d)/, "$1,$2")}
+            {lang === "vi" ? s.replace(/(\d+)\.(\d)/, "$1,$2") : s}
           </mark>
         ) : (
           s
@@ -523,6 +515,7 @@ function Highlight({ text }: { text: string }) {
  * candidate's ask. The slider covers the band only.
  */
 function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; overBand: boolean; locked: boolean; onChange: (v: number) => void }) {
+  const T = useT().offer
   const lo = BAND.min
   const hi = 17
   const pos = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`
@@ -534,20 +527,20 @@ function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; o
         <span className="big-num big-num--money num" data-salary>
           {vn(final)}
         </span>
-        <span className="font-semibold">triệu</span>
+        <span className="font-semibold">{T.million}</span>
       </p>
       {/* tick numbers */}
       <div className="num relative mx-2 mt-2 h-5 text-[13px] font-semibold" aria-hidden>
         {[BAND.min, BAND.max, COMPETING_OFFER, CANDIDATE_ASK].map((v) => (
           <span key={v} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: pos(v) }}>
-            {vn(v).replace(",0", "")}
+            {formatNumber(v, { maximumFractionDigits: 1, useGrouping: false })}
           </span>
         ))}
       </div>
       {/* the line: band (slider) + over-band zone with the two markers */}
       <div className="relative mx-2 flex h-6 items-center">
         <div style={{ width: `${bandW}%` }}>
-          <Slider value={[salary]} min={BAND.min} max={BAND.max} step={BAND.step} disabled={locked || overBand} onValueChange={([v]) => onChange(v)} aria-label="Mức lương đề xuất trong band" />
+          <Slider value={[salary]} min={BAND.min} max={BAND.max} step={BAND.step} disabled={locked || overBand} onValueChange={([v]) => onChange(v)} aria-label={T.salaryAria} />
         </div>
         <div className="h-0 flex-1 border-t-2 border-dashed border-gray-450" aria-hidden />
         <span className="absolute size-3 -translate-x-1/2 rotate-45 border-[1.5px] border-ink bg-pink" style={{ left: pos(COMPETING_OFFER) }} aria-hidden />
@@ -561,13 +554,13 @@ function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; o
         <li className="flex items-center gap-1.5">
           <span className="size-2.5 rotate-45 border-[1.5px] border-ink bg-pink" aria-hidden />
           <span>
-            Offer khác <span className="num">{vn(COMPETING_OFFER)}</span>
+            {T.otherOffer} <span className="num">{vn(COMPETING_OFFER)}</span>
           </span>
         </li>
         <li className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full border-[1.5px] border-ink bg-lilac" aria-hidden />
           <span>
-            Mong muốn <span className="num">{vn(CANDIDATE_ASK)}</span>
+            {T.ask} <span className="num">{vn(CANDIDATE_ASK)}</span>
           </span>
         </li>
       </ul>
@@ -580,16 +573,17 @@ function SalaryStrip({ salary, overBand, locked, onChange }: { salary: number; o
  * The data choice is a chip above the paper, never a line inside the letter.
  */
 function RejectionLetter({ label, to, rejection, data, preview = false }: { label: string; to: string; rejection: string; data: string; preview?: boolean }) {
+  const T = useT().offer
   const paras = rejectionLetter(rejection, data)
-  const ui = DATA_UI[data]
+  const ui = DATA_ICON[data] ? { short: T.dataShort[data] } : undefined
   return (
     <DocFrame
       label={label}
-      aria-label={preview ? "Xem trước thư từ chối" : "Thư từ chối đã gửi"}
+      aria-label={preview ? T.rej.previewAria : T.rej.sentAria}
       actions={
         ui && (
           <span className="chip bg-card font-body text-[12px]" data-data-chip={data}>
-            <span aria-hidden>🗂</span> <span className="sr-only">Dữ liệu: </span>
+            <span aria-hidden>🗂</span> <span className="sr-only">{T.rej.dataSr}</span>
             {ui.short}
           </span>
         )
@@ -598,12 +592,12 @@ function RejectionLetter({ label, to, rejection, data, preview = false }: { labe
     >
       <div className="space-y-2 text-sm leading-relaxed" aria-live={preview ? "polite" : undefined}>
         <p className="border-b border-dashed border-soft-line pb-1.5 text-[13px]">
-          <b>Đến:</b> {to}
+          <b>{T.email.to}</b> {to}
           <br />
-          <b>Tiêu đề:</b> Kết quả ứng tuyển {ROLE.title}
+          <b>{T.email.subjectLabel}</b> {T.rej.subject(ROLE.title)}
         </p>
         <div className="space-y-2" data-letter-body>
-          {!rejection ? <Empty>chọn nội dung thư</Empty> : paras ? paras.map((p) => <p key={p}>{p}</p>) : <p>(Không có thư nào được gửi.)</p>}
+          {!rejection ? <Empty>{T.rej.empty}</Empty> : paras ? paras.map((p) => <p key={p}>{p}</p>) : <p>{T.rej.none}</p>}
         </div>
       </div>
     </DocFrame>
@@ -612,4 +606,10 @@ function RejectionLetter({ label, to, rejection, data, preview = false }: { labe
 
 function Empty({ children }: { children: ReactNode }) {
   return <span className="rounded-[3px] border border-dashed border-ink-2 px-1 italic">[{children}]</span>
+}
+
+/** "{name} replaces the 14:00 candidate…", worded at render so an open toast follows the VI | EN pill. */
+function BackupToastText({ id }: { id: string }) {
+  const { cvs } = useGame()
+  return <Tr get={(t) => t.offer.toastBackup(cvs.find((c) => c.id === id)?.name ?? "")} />
 }

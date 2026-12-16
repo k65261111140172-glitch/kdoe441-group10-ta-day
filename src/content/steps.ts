@@ -1,3 +1,5 @@
+import { derived, localized } from "@/i18n/localized"
+import * as EN from "./en/steps"
 import type { StepBrief } from "./types"
 
 // Order of the game and the in-game clock (minutes since 00:00).
@@ -24,7 +26,7 @@ export interface StepMeta {
 const t = (h: number, m = 0) => h * 60 + m
 
 // Clock jumps when a step is completed: 09:00, 10:30, 13:00, 14:00, 15:45, 17:00, 17:45.
-export const STEPS: Record<StageKey, StepMeta> = {
+export const STEPS_VI: Record<StageKey, StepMeta> = {
   welcome: { name: "Chào mừng", clock: t(8, 30), title: "Chào mừng" },
   pretest: { name: "Khởi động", clock: t(8, 45), title: "Khởi động: 5 câu hỏi", instruction: "Trả lời theo hiểu biết hiện tại. Nộp rồi thì không mở lại được." },
   intake: {
@@ -127,9 +129,10 @@ export const STEPS: Record<StageKey, StepMeta> = {
   },
   thanks: { clock: t(18, 15), name: "Cảm ơn", title: "Cảm ơn" },
 }
+export const STEPS = localized(STEPS_VI, EN.STEPS)
 
 /** v1.8 mission header: id and a short title (6 words or fewer) for each work step, given by Sếp Cặp. */
-export const MISSIONS: Partial<Record<StageKey, { id: string; title: string }>> = {
+export const MISSIONS_VI: Partial<Record<StageKey, { id: string; title: string }>> = {
   intake: { id: "NV-01", title: "Hiểu đúng nhu cầu tuyển" },
   sourcing: { id: "NV-02", title: "Tìm ứng viên" },
   screening: { id: "NV-03", title: "Lọc CV trên ATS" },
@@ -138,12 +141,14 @@ export const MISSIONS: Partial<Record<StageKey, { id: string; title: string }>> 
   offer: { id: "NV-06", title: "Gửi offer và thư từ chối" },
   dashboard: { id: "NV-07", title: "Báo cáo cuối ngày" },
 }
+export const MISSIONS = localized(MISSIONS_VI, EN.MISSIONS)
 
-/** The name the game uses for the mission giver, everywhere. */
-export const MASCOT = "Sếp Cặp"
+/** Short words shared by every step: the mission giver's name ("Sếp Cặp" / "Boss Briefcase") and the "next" button. */
+export const STEP_TEXT_VI = { mascot: "Sếp Cặp", next: "Tiếp tục" }
+export const STEP_TEXT = localized(STEP_TEXT_VI, EN.STEP_TEXT)
 
 /** Labels of the 6 course components — shown on every step. */
-export const COURSE_LABELS = {
+export const COURSE_LABELS_VI = {
   context: "Bối cảnh (Context)",
   task: "Nhiệm vụ (Learner's task)",
   input: "Dữ liệu đầu vào (Input data)",
@@ -151,12 +156,12 @@ export const COURSE_LABELS = {
   feedback: "Tiêu chí phản hồi (Feedback criteria)",
   reflection: "Câu hỏi suy ngẫm (Reflection questions)",
 }
+export const COURSE_LABELS = localized(COURSE_LABELS_VI, EN.COURSE_LABELS)
 
 /** The 7 work steps shown in the top-bar step navigator. */
-export const NAV_STEPS: { stage: StageKey; label: string }[] = (["intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard"] as const).map((stage) => ({
-  stage,
-  label: STEPS[stage].name,
-}))
+export const NAV_STEPS: { stage: StageKey; label: string }[] = derived(STEPS_VI, EN.STEPS, (steps) =>
+  (["intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard"] as const).map((stage) => ({ stage, label: steps[stage].name })),
+)
 
 /** Stages that can be reopened read-only once completed. Tests are never reopened. */
 export const REVIEWABLE: StageKey[] = ["intake", "sourcing", "screening", "phone", "crisis", "offer", "dashboard", "reflection"]
@@ -176,12 +181,12 @@ export function migrateStage(s: string, finished: boolean): StageKey {
 }
 
 /** Label of any button that takes the player into step `s`: "Tiếp tục: {name}" unless the step sets its own. */
-export const enterLabel = (s: StageKey) => STEPS[s].enterLabel ?? `Tiếp tục: ${STEPS[s].name}`
+export const enterLabel = (s: StageKey) => STEPS[s].enterLabel ?? `${STEP_TEXT.next}: ${STEPS[s].name}`
 
 /** Label of the "next" button at the end of step `s`. The only source of next-step labels. */
 export const nextLabel = (s: StageKey) => {
   const n = nextStage(s)
-  return n ? enterLabel(n) : "Tiếp tục"
+  return n ? enterLabel(n) : STEP_TEXT.next
 }
 
 /**

@@ -3,11 +3,12 @@ import { motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { DocFrame, HypoBadge, QualityIcon, Situation } from "@/components/bits"
 import { DialogueLine, TypingIndicator, typeOut } from "@/components/Chat"
-import { systemToast } from "@/components/SystemToast"
+import { Tr, systemToast } from "@/components/SystemToast"
 import { Details, FeedbackPanel, NextButton, StepShell, scrollToFeedback } from "@/components/StepShell"
-import { OLD_JD, PEOPLE, ROLE } from "@/content/company"
-import { INTAKE_CLOSING, INTAKE_LATE, INTAKE_OPENING, INTAKE_PICK, INTAKE_QUESTIONS } from "@/content/intake"
+import { OLD_JD, OLD_JD_VI, PEOPLE, ROLE } from "@/content/company"
+import { INTAKE_LATE, INTAKE_OPENING, INTAKE_PICK, INTAKE_QUESTIONS, INTAKE_TEXT } from "@/content/intake"
 import { clockLabel, useGame } from "@/game/store"
+import { tr, useT } from "@/i18n"
 import { clearDraft, loadDraft, useDraft } from "@/lib/draft"
 import { reducedMotion } from "@/lib/settings"
 import { playSfx } from "@/lib/sound"
@@ -18,39 +19,40 @@ type Msg = { from: "hm" | "me"; text: string; id: string; at: string }
 /** In-game time of a message: 09:00 for the opening, then 10 minutes per question. */
 const at = (q: number, m = 0) => clockLabel("intake", q * 10 + m)
 
-/** Display only: "12–15" reads "12 đến 15" (no dash characters in the UI). */
-const undash = (s: string) => s.replace(/\s*[–—]\s*/g, " đến ")
+/** Display only: "12–15" reads "12 đến 15" / "12 to 15" (no dash characters in the UI). */
+const undash = (s: string) => s.replace(/\s*[–—]\s*/g, tr().intake.rangeWord)
 
-/** Requirement chips added to the "Hồ sơ vị trí" card by each question that uncovers something. */
-const PROFILE_CHIPS: Record<string, string[]> = {
-  start: ["⏰ ≤30 ngày"],
-  jdChange: ["Cần Excel"],
-  band: ["12 đến 15 triệu"],
-  context: ["Email tiếng Anh"],
-}
-/** Short chip for a key question that was not asked (the full INTAKE_LATE text sits behind Chi tiết). */
-/** Full wording read out (and shown on hover) for chips whose visible label is very short. */
-const CHIP_FULL: Record<string, string> = { "⏰ ≤30 ngày": "Nhận việc trong 30 ngày" }
+/** A requirement chip on the "Hồ sơ vị trí" card (src/i18n/ui/intake.ts `chips`, by question id). */
+type Chip = { label: string; full?: string }
+/** Chips added to the profile card by each question that uncovers something, in the language on screen. */
+const chipsOf = (id: string): Chip[] => tr().intake.chips[id] ?? []
 /** Chip body: the short label, plus the full wording for screen readers when it differs. */
-const chipText = (c: string) =>
-  CHIP_FULL[c] ? (
-    <span title={CHIP_FULL[c]}>
-      <span aria-hidden>{c}</span>
-      <span className="sr-only">{CHIP_FULL[c]}</span>
+const chipText = (c: Chip) =>
+  c.full ? (
+    <span title={c.full}>
+      <span aria-hidden>{c.label}</span>
+      <span className="sr-only">{c.full}</span>
     </span>
   ) : (
-    c
+    c.label
   )
-const LATE_CHIP: Record<"start" | "jdChange", string> = {
-  start: "Muộn: 30 ngày",
-  jdChange: "Muộn: Excel",
+/** Text of a chat message in the language on screen, found again from its id (messages keep the text they were typed with). */
+const msgText = (m: Msg): string => {
+  if (m.id === "close") return INTAKE_TEXT.closing
+  const o = /^o(\d+)$/.exec(m.id)
+  if (o) return INTAKE_OPENING[Number(o[1])] ?? m.text
+  const q = /^q-(.+)$/.exec(m.id)
+  if (q) return INTAKE_QUESTIONS.find((x) => x.id === q[1])?.ask ?? m.text
+  const r = /^r-(.+)-(\d+)$/.exec(m.id)
+  if (r) return INTAKE_QUESTIONS.find((x) => x.id === r[1])?.reply[Number(r[2])] ?? m.text
+  return m.text
 }
-const QUALITY_WORD = { good: "Tốt", ok: "Tạm được", bad: "Chưa tốt" } as const
-const PARTS = ["Hỏi 3 câu"]
 /** the profile card sits beside the focus block from this width (StepShell's lg aside) */
 const WIDE = "(min-width: 1024px)"
 
 export function Intake() {
+  const T = useT().intake
+  const PARTS = T.parts
   const { session, update, next, setClockExtra, review } = useGame()
   const saved = session?.intake?.asked
   const [draft] = useState(() => (saved ? undefined : loadDraft<string[]>(session?.id, "intake")))
@@ -81,9 +83,9 @@ export function Intake() {
     if (saved || draft?.length) return
     let alive = true
     ;(async () => {
-      for (const [i, t] of INTAKE_OPENING.entries()) {
+      for (const [i, line] of INTAKE_OPENING.entries()) {
         if (!alive) return
-        await say(t, `o${i}`, at(0), () => alive)
+        await say(line, `o${i}`, at(0), () => alive)
       }
     })()
     return () => {
@@ -116,17 +118,17 @@ export function Intake() {
     playSfx("sent")
     setMsgs((m) => [...m, { from: "me", text: q.ask, id: `q-${id}`, at: at(asked.length, 2) }])
     for (const [i, r] of q.reply.entries()) await say(r, `r-${id}-${i}`, at(asked.length, 3))
-    if (PROFILE_CHIPS[id]) {
+    if (chipsOf(id).length) {
       const wide = window.matchMedia?.(WIDE).matches ?? true
       // wide: the chip pops under the reply, then flies into the card beside it; phone (card below): a toast names it
-      if (!wide) systemToast("done", PROFILE_CHIPS[id].map((c) => CHIP_FULL[c] ?? c).join(", "), { label: "Hồ sơ" })
+      if (!wide) systemToast("done", <Tr get={(t) => (t.intake.chips[id] ?? []).map((c) => c.full ?? c.label).join(", ")} />, { label: <Tr get={(t) => t.intake.toastLabel} /> })
       else if (!reducedMotion()) {
         setLanding(id)
         landTimer.current = setTimeout(() => setLanding(null), 1100)
       }
     }
     if (nextAsked.length === INTAKE_PICK) {
-      await say(INTAKE_CLOSING, "close", at(INTAKE_PICK))
+      await say(INTAKE_TEXT.closing, "close", at(INTAKE_PICK))
       finish(nextAsked)
     }
   }
@@ -148,7 +150,7 @@ export function Intake() {
     return !!q && msgs.some((m) => m.id === `r-${id}-${q.reply.length - 1}`)
   })
   const heard = (k: string) => answered.includes(k)
-  const cardChips = answered.flatMap((id) => (id === flying ? [] : (PROFILE_CHIPS[id] ?? [])))
+  const cardChips = answered.flatMap((id) => (id === flying ? [] : chipsOf(id).map((c, i) => ({ ...c, k: `${id}-${i}` }))))
 
   // the stage shows the latest turn only: my last question (short label) and the last line after it
   const lastMe = msgs.map((m) => m.from).lastIndexOf("me")
@@ -157,12 +159,12 @@ export function Intake() {
   const hasOlder = msgs.length > hmLines.length + (me ? 1 : 0)
 
   const history = (
-    <ol className="max-h-80 space-y-2 overflow-y-auto rounded-[10px] border-[1.5px] border-soft-line bg-card p-2.5" aria-label="Toàn bộ tin nhắn">
+    <ol className="max-h-80 space-y-2 overflow-y-auto rounded-[10px] border-[1.5px] border-soft-line bg-card p-2.5" aria-label={T.historyLabel}>
       {msgs.map((m) => (
         <li key={m.id} className={cn("flex gap-2 leading-snug", m.from === "me" && "justify-end")}>
           <span className={cn("max-w-[85%] rounded-[10px] px-2.5 py-1", m.from === "me" ? "bg-accent-100" : "border-[1.5px] border-soft-line bg-card")}>
-            <b className="font-display">{m.from === "me" ? "Bạn" : "Chị Chi Lan"}: </b>
-            {undash(m.text)} <span className="num text-[12px] font-semibold">{m.at}</span>
+            <b className="font-display">{m.from === "me" ? T.you : hm.name}: </b>
+            {undash(msgText(m))} <span className="num text-[12px] font-semibold">{m.at}</span>
           </span>
         </li>
       ))}
@@ -173,13 +175,13 @@ export function Intake() {
     <div className="space-y-4 lg:sticky lg:top-[calc(var(--topbar)+1rem)]">
       <section className="rounded-[12px] border-2 border-ink bg-card p-3" aria-labelledby="profile-h" data-profile>
         <h2 id="profile-h" className="flex items-center gap-1.5 text-base">
-          <span aria-hidden>🧩</span> Hồ sơ
+          <span aria-hidden>🧩</span> {T.profileTitle}
         </h2>
-        <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-live="polite" aria-label="Yêu cầu mới từ buổi intake">
+        <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-live="polite" aria-label={T.profileListLabel}>
           {cardChips.map((c) => (
             <motion.li
-              key={c}
-              layoutId={`req-${c}`}
+              key={c.k}
+              layoutId={`req-${c.k}`}
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ type: "spring", stiffness: 420, damping: 30 }}
@@ -191,18 +193,18 @@ export function Intake() {
           {cardChips.length === 0 && !flying && (
             <li className="chip border-dashed text-sm font-semibold">
               <span aria-hidden>＋ ?</span>
-              <span className="sr-only">Chưa có yêu cầu mới. Câu hỏi tốt sẽ thêm yêu cầu vào đây.</span>
+              <span className="sr-only">{T.profileEmpty}</span>
             </li>
           )}
           {done &&
             missed.map((k) => (
               <li key={k} className="chip chip--crisis text-sm font-semibold">
-                <span aria-hidden>⚠</span> {LATE_CHIP[k]}
+                <span aria-hidden>⚠</span> {T.lateChip[k]}
               </li>
             ))}
         </ul>
       </section>
-      <DocFrame label="📋 JD cũ" data-old-jd>
+      <DocFrame label={T.oldJd} data-old-jd>
         <div className="space-y-2 text-sm leading-snug">
           <p className="font-semibold">
             {ROLE.title}, {undash(ROLE.level)}
@@ -210,19 +212,19 @@ export function Intake() {
           <div>
             <h3 className="text-sm font-bold">Must-have</h3>
             <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
-              {OLD_JD.must.map((m) => (
-                <li key={m} className={cn(heard("jdChange") && m.includes("Incoterms") && "line-through")}>
+              {OLD_JD.must.map((m, i) => (
+                <li key={m} className={cn(heard("jdChange") && OLD_JD_VI.must[i].includes("Incoterms") && "line-through")}>
                   {m}
                 </li>
               ))}
               {heard("jdChange") && (
                 <li>
-                  <mark className="claim font-semibold">Excel: Pivot Table, VLOOKUP (mới)</mark>
+                  <mark className="claim font-semibold">{T.newExcel}</mark>
                 </li>
               )}
               {heard("start") && (
                 <li>
-                  <mark className="claim font-semibold">Nhận việc trong 30 ngày (mới)</mark>
+                  <mark className="claim font-semibold">{T.newStart}</mark>
                 </li>
               )}
             </ul>
@@ -235,7 +237,7 @@ export function Intake() {
               ))}
               {heard("jdChange") && (
                 <li>
-                  <mark className="claim font-semibold">Hiểu Incoterms (chuyển xuống)</mark>
+                  <mark className="claim font-semibold">{T.movedIncoterms}</mark>
                 </li>
               )}
             </ul>
@@ -251,22 +253,22 @@ export function Intake() {
       !review && <NextButton label={nextLabel("intake")} onClick={next} />
     ) : (
       <NextButton
-        label="Xem kết quả"
+        label={T.seeResult}
         onClick={openResult}
         disabled={typing || remaining > 0}
-        reason={typing ? "Chị Chi Lan đang trả lời" : `Còn ${remaining} câu`}
+        reason={typing ? T.hmTyping : T.left(remaining)}
         data-part-next
       />
     )
 
   const hint =
     shown >= PARTS.length
-      ? "Đọc nhận xét về buổi [intake](intake)."
+      ? T.hintFeedback
       : done
-        ? "Bấm Xem kết quả."
+        ? T.hintDone
         : asked.length
-          ? "Hỏi tiếp."
-          : "Chọn 3 câu hỏi [Hiring Manager](hiringManager) về [JD](jd)."
+          ? T.hintMore
+          : T.hintStart
 
   return (
     <StepShell stage="intake" primary={primary} hint={hint} parts={PARTS} part={shown} aside={aside}>
@@ -276,14 +278,14 @@ export function Intake() {
             className="min-h-44 space-y-2.5 rounded-[12px] border-[1.5px] border-soft-line bg-cream/60 p-3"
             role="log"
             aria-live="polite"
-            aria-label="Trò chuyện với Hiring Manager"
+            aria-label={T.chatLabel}
             data-chat
           >
-            {me && <DialogueLine key={me.id} me text={INTAKE_QUESTIONS.find((q) => `q-${q.id}` === me.id)?.ask ?? me.text} />}
+            {me && <DialogueLine key={me.id} me text={msgText(me)} />}
             {hmLines.map((m) => (
               <motion.div key={m.id} initial={reducedMotion() ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
                 <span className="sr-only">{hm.name}:</span>
-                <DialogueLine person={{ ...hm, name: "" }} text={undash(m.text)} />
+                <DialogueLine person={{ ...hm, name: "" }} text={undash(msgText(m))} />
               </motion.div>
             ))}
             {typing && (
@@ -291,17 +293,17 @@ export function Intake() {
                 <TypingIndicator person={hm} />
                 {!review && (
                   <button type="button" onClick={() => (skip.current = true)} className="btn-ghost h-8 shrink-0 px-2.5 text-sm" data-skip>
-                    Bỏ qua chờ
+                    {T.skipWait}
                   </button>
                 )}
               </div>
             )}
             {landing && !typing && (
               <div className="flex flex-wrap items-center gap-1.5 pl-[3.6rem]" data-new-req>
-                {(PROFILE_CHIPS[landing] ?? []).map((c) => (
+                {chipsOf(landing).map((c, i) => (
                   <motion.span
-                    key={c}
-                    layoutId={`req-${c}`}
+                    key={`${landing}-${i}`}
+                    layoutId={`req-${landing}-${i}`}
                     initial={{ opacity: 0, scale: 0.6 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ type: "spring", stiffness: 420, damping: 24 }}
@@ -316,11 +318,11 @@ export function Intake() {
 
           {!done && (
             <div data-decision="intake">
-            <Situation>Chị Chi Lan chỉ có 30 phút, và JD cũ có thể đã lỗi thời. Bạn hỏi 3 câu nào?</Situation>
+            <Situation>{T.situation}</Situation>
             <div
               className="grid gap-2 sm:grid-cols-2"
               role="group"
-              aria-label="Câu hỏi để gửi chị Chi Lan"
+              aria-label={T.questionsLabel}
               data-next-action={!done && !typing && !review ? "" : undefined}
             >
               {INTAKE_QUESTIONS.map((q) => {
@@ -348,7 +350,7 @@ export function Intake() {
                     {/* an asked card keeps only ✓ and its icon; the question is in your bubble and under Nguyên văn */}
                     <span className={cn("min-w-0", isAsked && "sr-only")} data-opt>
                       {q.ask}
-                      {isAsked && " (đã hỏi)"}
+                      {isAsked && T.askedMark}
                     </span>
                   </button>
                 )
@@ -359,10 +361,10 @@ export function Intake() {
 
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             {hasOlder && (
-              <Details label="Nguyên văn">
+              <Details label={T.transcript}>
                 {hasOlder && (
                   <>
-                    <h4 className="pt-1 text-sm font-bold">Cả cuộc trò chuyện</h4>
+                    <h4 className="pt-1 text-sm font-bold">{T.wholeChat}</h4>
                     {history}
                   </>
                 )}
@@ -375,34 +377,34 @@ export function Intake() {
       {shown >= PARTS.length && saved && (
         <>
           <FeedbackPanel
-            headline="Buổi intake"
+            headline={T.feedback.headline}
             criteria={[
               {
-                label: "Hạn nhận việc",
+                label: T.feedback.startLabel,
                 met: knows("start"),
-                note: "Yêu cầu ẩn: nhận việc trong 30 ngày.",
+                note: T.feedback.startNote,
               },
               {
-                label: "Kiểm tra JD",
+                label: T.feedback.jdLabel,
                 met: knows("jdChange"),
-                note: "JD đổi: Excel thành must-have.",
+                note: T.feedback.jdNote,
               },
               {
-                label: "Hỏi band lương",
+                label: T.feedback.bandLabel,
                 met: knows("band"),
-                note: "Thiếu band, offer phải chờ duyệt.",
+                note: T.feedback.bandNote,
               },
               {
-                label: "Tránh hỏi chung",
+                label: T.feedback.vagueLabel,
                 met: !knows("vague") && !knows("where"),
               },
             ]}
             facts={["strictHM"]}
           >
-            <p>Hỏi sai ở intake thì các bước sau phải làm lại.</p>
+            <p>{T.feedback.lesson}</p>
             {missed.map((k) => (
               <p key={k}>
-                <b>⚠ Biết muộn:</b> {INTAKE_LATE[k]}
+                <b>{T.feedback.late}</b> {INTAKE_LATE[k]}
               </p>
             ))}
             <ul className="space-y-1.5">
@@ -411,15 +413,15 @@ export function Intake() {
                   <QualityIcon q={q.quality} className="mt-0.5 size-4" />
                   <span>
                     <b>
-                      {QUALITY_WORD[q.quality]}
-                      {asked.includes(q.id) && ", bạn đã hỏi"}:
+                      {T.quality[q.quality]}
+                      {asked.includes(q.id) && T.feedback.youAsked}:
                     </b>{" "}
                     {q.ask} {q.why}
                   </span>
                 </li>
               ))}
             </ul>
-            <h4 className="pt-1 text-sm font-bold">Cả cuộc trò chuyện</h4>
+            <h4 className="pt-1 text-sm font-bold">{T.wholeChat}</h4>
             {history}
           </FeedbackPanel>
         </>
@@ -429,9 +431,9 @@ export function Intake() {
 }
 
 function replay(asked: string[], complete = true): Msg[] {
-  const out: Msg[] = INTAKE_OPENING.map((t, i) => ({
+  const out: Msg[] = INTAKE_OPENING.map((line, i) => ({
     from: "hm",
-    text: t,
+    text: line,
     id: `o${i}`,
     at: at(0),
   }))
@@ -444,7 +446,7 @@ function replay(asked: string[], complete = true): Msg[] {
   if (complete)
     out.push({
       from: "hm",
-      text: INTAKE_CLOSING,
+      text: INTAKE_TEXT.closing,
       id: "close",
       at: at(INTAKE_PICK),
     })

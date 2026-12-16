@@ -1,3 +1,5 @@
+import { localized } from "@/i18n/localized"
+import * as EN from "./en/interrupts"
 import type { StageKey } from "./steps"
 
 // Scripted interruptions: shown once per playthrough as a toast a few seconds
@@ -12,7 +14,7 @@ export interface Interrupt {
   text: string
 }
 
-export const INTERRUPTS: Interrupt[] = [
+export const INTERRUPTS_VI: Interrupt[] = [
   {
     id: "uni-list",
     stage: "sourcing",
@@ -46,3 +48,5 @@ export const INTERRUPTS: Interrupt[] = [
     text: "Khung lương đã duyệt cho vị trí này: 12 đến 15 triệu gross mỗi tháng.",
   },
 ]
+
+export const INTERRUPTS = localized(INTERRUPTS_VI, EN.INTERRUPTS)

@@ -4,6 +4,7 @@ import { computeOutcome } from "@/game/engine"
 import type { Session } from "@/game/session"
 import { FORM_ENABLED } from "@/config.js"
 import { correctVector, resultsQueue, sendStatus } from "@/lib/results"
+import { CSV_SHEET_STATUS } from "@/i18n/ui/shell"
 
 const KEY_SESSIONS = "taday.v1.sessions"
 const KEY_CURRENT = "taday.v1.current"
@@ -208,7 +209,7 @@ export function sessionRow(s: Session, queue = resultsQueue()): CsvRow {
     pre_correct: s.pre ? correctVector(s.pre).join("") : "",
     post_correct: s.post ? correctVector(s.post).join("") : "",
     device: queued?.payload.device ?? "",
-    sheet_status: status === "sent" ? "Đã gửi" : status === "queued" ? "Chưa gửi" : "",
+    sheet_status: status === "sent" ? CSV_SHEET_STATUS.sent : status === "queued" ? CSV_SHEET_STATUS.queued : "",
   } as CsvRow
 }
 
