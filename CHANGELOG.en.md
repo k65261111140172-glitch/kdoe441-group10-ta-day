@@ -1,5 +1,15 @@
 # Change log
 
+## v1.10.1: final check scores are whole numbers, 2026-12-18
+
+- **Problem:** The result card on the final check could show a fraction, for example "Before 0.4/5 → Now 5/5, ✓ Up 4.6 points" (seen in the demo recording). Under the scoring rule each question scores 1 or 0, so a score must be a whole number from 0 to 5. Cause: `scoreTest` (src/content/tests.ts) still gave Q4 partial credit, 0.2 for each statement judged correctly, including statements left unticked. A wrong Q4 (for example only b) still scored 0.4. The per-question chips and the data sent to the Sheet already used the right rule (Q4 is right only with exactly a and c), so only the numbers on the card were off.
+- **Change:** `scoreTest` counts right questions with the same rule as the data sent to the Sheet: each question 1 or 0, Q4 is 1 only when exactly statements a and c are chosen. "Before" and "Now" are always whole numbers out of 5; the change line is their difference: "Up N points", "No change" or "Down N points". Per-question chips: "Improved" (wrong before, right after), "Still right" (right both times), "Not yet right" (wrong after), "Needs review" (right before, wrong after). Vietnamese: Tiến bộ, Giữ vững, Chưa đúng, Cần xem lại. The same numbers are also fixed in the downloaded CSV and the admin sessions table (`pre_score`, `post_score`, `score_change`).
+- **Reason:** Players and the team see the same score, under the published scoring rule.
+
+  Before and after (result card, 4 cases): [a before](docs/screens/v1.10.1-final-a-before.png), [a after](docs/screens/v1.10.1-final-a-after.png), [b before](docs/screens/v1.10.1-final-b-before.png), [b after](docs/screens/v1.10.1-final-b-after.png), [c before](docs/screens/v1.10.1-final-c-before.png), [c after](docs/screens/v1.10.1-final-c-after.png), [d before](docs/screens/v1.10.1-final-d-before.png), [d after](docs/screens/v1.10.1-final-d-after.png).
+
+Unchanged: the scoring rule, option ids, the wording and order of the 5 pre and post questions, the game steps, the ⭐ competency score, the report tabs, the videos. The data sent to the Sheet is unchanged and was never wrong: since v1.6d `pre` and `post` are five 1/0 values under the right rule (only `appVersion` becomes 1.10.1). Fractions were in the downloaded CSV from the first version and on the result card since v1.6c. New automated check: tests/final-score.mjs (5 cases, results endpoint blocked, code TEAM98: scores, change line and chips in VI and EN, reloads mid-game, queued data compared with the answers). tests/playthrough.mjs now accepts only whole-number scores.
+
 ## v1.10: one game, two languages (VI | EN switch), 2026-12-16
 
 - **Problem:** The English version was a separate repo and site running an old version of the game (no videos, no scoring explanation, no new funnel). The two drifted apart after every fix.

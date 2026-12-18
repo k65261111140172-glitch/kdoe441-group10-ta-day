@@ -2,7 +2,7 @@ import { ArrowRight, Check } from "lucide-react"
 import { useRef, useState, type Ref } from "react"
 import { QualityIcon } from "@/components/bits"
 import { Details, NextButton, StepShell } from "@/components/StepShell"
-import { scoreTest, TEST_QUESTIONS, type TestAnswers, type TestQuestion } from "@/content/tests"
+import { isCorrect, scoreTest, TEST_QUESTIONS, type TestAnswers, type TestQuestion } from "@/content/tests"
 import { Textarea } from "@/components/ui/textarea"
 import { FEEDBACK_QUESTIONS } from "@/content/reflection"
 import { useGame } from "@/game/store"
@@ -15,12 +15,8 @@ import { CaseSheet, Choice } from "@/screens/TestScreen"
 
 const LETTERS = "ABCDEFGH"
 
-/** A question counts as right when every option is judged correctly (Q4 still scores partial credit in scoreTest). */
-export function isRight(q: TestQuestion, ans?: TestAnswers) {
-  const picked = ans?.[q.id] ?? []
-  if (q.type === "single") return !!q.options.find((o) => o.id === picked[0])?.correct
-  return q.options.every((o) => picked.includes(o.id) === o.correct)
-}
+/** 1 or 0 per question, the same rule as scoreTest and the sheet payload (Q4: exactly a and c). */
+export const isRight = (q: TestQuestion, ans?: TestAnswers) => isCorrect(q, ans)
 
 const rightAnswer = (q: TestQuestion) =>
   q.options
@@ -193,7 +189,8 @@ function Result({ pre, post, ref }: { pre?: TestAnswers; post?: TestAnswers; ref
   const wrong = rows.filter((r) => !r.after)
   const a = scoreTest(pre)
   const b = scoreTest(post)
-  const diff = Math.round((b - a) * 10) / 10
+  // whole numbers: 0 to 5 each, gain from −5 to +5
+  const diff = b - a
   const up = diff > 0
   const T = useT().start
   const t = T.final

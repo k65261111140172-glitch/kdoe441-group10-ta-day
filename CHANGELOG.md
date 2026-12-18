@@ -1,5 +1,15 @@
 # Change log
 
+## v1.10.1: điểm Kiểm tra cuối là số nguyên, 2026-12-18
+
+- **Vấn đề:** Thẻ kết quả ở màn Kiểm tra cuối có thể ghi điểm lẻ, ví dụ "Lúc đầu 0,4/5 → Bây giờ 5/5, ✓ Tăng 4,6 điểm" (gặp trong lượt quay video demo). Theo luật chấm, mỗi câu chỉ được 1 hoặc 0, nên điểm phải là số nguyên từ 0 đến 5. Nguyên nhân: hàm `scoreTest` (src/content/tests.ts) vẫn cho Q4 điểm từng phần, 0,2 cho mỗi nhận định được đánh giá đúng, kể cả nhận định không chọn. Chọn sai Q4 (ví dụ chỉ chọn b) vẫn được 0,4. Chip từng câu và dữ liệu gửi về Sheet đã dùng luật đúng (Q4 chỉ đúng khi chọn đúng a và c), nên chỉ con số trên thẻ là lệch.
+- **Thay đổi:** `scoreTest` đếm số câu đúng theo đúng luật của dữ liệu gửi về Sheet: mỗi câu 1 hoặc 0, Q4 chỉ được 1 khi chọn đúng hai nhận định a và c. "Lúc đầu" và "Bây giờ" luôn là số nguyên trên 5; dòng thay đổi là hiệu hai số đó: "Tăng N điểm", "Giữ nguyên" hoặc "Giảm N điểm". Chip từng câu: "Tiến bộ" (sai trước, đúng sau), "Giữ vững" (đúng cả hai lần), "Chưa đúng" (sai lần sau), "Cần xem lại" (đúng trước, sai sau). Tiếng Anh: Improved, Still right, Not yet right, Needs review. Cùng con số này cũng sửa ở file CSV tải về và bảng lượt chơi của trang quản trị (`pre_score`, `post_score`, `score_change`).
+- **Lý do:** Người chơi và nhóm thấy cùng một điểm, đúng luật chấm đã công bố.
+
+  Trước và sau (thẻ kết quả, 4 trường hợp): [a trước](docs/screens/v1.10.1-final-a-before.png), [a sau](docs/screens/v1.10.1-final-a-after.png), [b trước](docs/screens/v1.10.1-final-b-before.png), [b sau](docs/screens/v1.10.1-final-b-after.png), [c trước](docs/screens/v1.10.1-final-c-before.png), [c sau](docs/screens/v1.10.1-final-c-after.png), [d trước](docs/screens/v1.10.1-final-d-before.png), [d sau](docs/screens/v1.10.1-final-d-after.png).
+
+Không đổi: luật chấm, mã lựa chọn, nội dung và thứ tự 5 câu hỏi trước và sau, các bước chơi, ⭐ Điểm năng lực, các tab báo cáo, video. Dữ liệu gửi về Sheet không đổi và chưa bao giờ sai: từ v1.6d, `pre` và `post` là 5 số 1/0 theo đúng luật (chỉ `appVersion` thành 1.10.1). Điểm lẻ có từ bản đầu tiên ở file CSV tải về, và hiện trên thẻ kết quả từ v1.6c. Kiểm tra tự động mới: tests/final-score.mjs (5 trường hợp, chặn địa chỉ gửi kết quả, mã TEAM98: điểm, dòng thay đổi và chip ở cả VI và EN, tải lại trang giữa chừng, so dữ liệu chờ gửi với câu trả lời). tests/playthrough.mjs nay chỉ nhận điểm nguyên.
+
 ## v1.10: một game, hai ngôn ngữ (nút VI | EN), 2026-12-16
 
 - **Vấn đề:** Bản tiếng Anh là một repo và một trang riêng, chạy phiên bản cũ (chưa có video, điểm giải thích, phễu mới). Hai bản lệch nhau sau mỗi lần sửa.

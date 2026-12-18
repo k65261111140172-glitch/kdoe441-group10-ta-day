@@ -160,7 +160,7 @@ export function sessionRow(s: Session, queue = resultsQueue()): CsvRow {
     pre_score: s.pre ? String(pre) : "",
     post_answers: fmtAnswers(s.post),
     post_score: s.post ? String(post) : "",
-    score_change: s.pre && s.post ? (Math.round((post - pre) * 10) / 10).toString() : "",
+    score_change: s.pre && s.post ? String(post - pre) : "",
     usefulness: s.feedback ? String(s.feedback.usefulness) : "",
     intention: s.feedback ? String(s.feedback.intention) : "",
     comment: s.feedback?.comment ?? "",

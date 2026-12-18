@@ -1270,7 +1270,8 @@ async function run(mode, w) {
   await page.waitForFunction(() => scrollY < 5, null, { timeout: 3000 }).catch(() => {})
   const pre = await page.locator("[data-score-pre]").innerText()
   const post = await page.locator("[data-score-post]").innerText()
-  check(/^\d+(,\d)?\/5$/.test(pre) && /^\d+(,\d)?\/5$/.test(post), `final test: scores "${pre}" / "${post}"`)
+  // v1.10.1: whole numbers only (each question 1 or 0, Q4 all-or-nothing); "0,4/5" was the v1.10 bug
+  check(/^[0-5]\/5$/.test(pre) && /^[0-5]\/5$/.test(post), `final test: scores "${pre}" / "${post}" are not whole numbers out of 5`)
   if (s.post === "correct") check(post === "5/5", `final test: all-correct plan scored ${post}`)
   check((await page.locator("[data-changes] li").count()) > 0, "final test: no list of changed questions")
   check(!(await page.locator("[data-submit]").count()), "final test: Nộp bài still shown after submitting")

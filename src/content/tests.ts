@@ -1,5 +1,5 @@
 // PRE-TEST and POST-TEST — the SAME 5 questions are asked before and after.
-// Max score = 5 (Q4 gives partial credit: 0.2 per statement judged correctly).
+// Max score = 5: each question is 1 or 0; Q4 counts only when exactly the two true statements (a, c) are chosen.
 import { localized } from "@/i18n/localized"
 import * as EN from "./en/tests"
 
@@ -91,20 +91,18 @@ export const TEST_QUESTIONS = localized(TEST_QUESTIONS_VI, EN.TEST_QUESTIONS)
 
 export type TestAnswers = Record<string, string[]>
 
+/**
+ * 1 when the question is right, else 0. Single choice: the one true option. Q4 (multi): exactly the
+ * true statements (a and c), no partial credit. Same rule as `correctVector` in src/lib/results.ts.
+ */
+export function isCorrect(q: Pick<TestQuestion, "id" | "options">, ans: TestAnswers | undefined): boolean {
+  const picked = ans?.[q.id] ?? []
+  const truth = q.options.filter((o) => o.correct).map((o) => o.id)
+  return picked.length === truth.length && truth.every((id) => picked.includes(id))
+}
+
+/** Whole number from 0 to 5: the number of right questions. */
 export function scoreTest(ans: TestAnswers | undefined): number {
   if (!ans) return 0
-  let s = 0
-  for (const q of TEST_QUESTIONS_VI) {
-    const picked = ans[q.id] ?? []
-    if (q.type === "single") {
-      const opt = q.options.find((o) => o.id === picked[0])
-      if (opt?.correct) s += 1
-    } else {
-      for (const o of q.options) {
-        const chosen = picked.includes(o.id)
-        if (chosen === o.correct) s += 1 / q.options.length
-      }
-    }
-  }
-  return Math.round(s * 10) / 10
+  return TEST_QUESTIONS_VI.filter((q) => isCorrect(q, ans)).length
 }

@@ -68,7 +68,7 @@ export const vi = {
     same: "⚠ Giữ nguyên",
     down: (d: string) => `⚠ Giảm ${d} điểm`,
     perQuestion: "Từng câu",
-    change: { kept: "Đúng", better: "Tiến bộ", worse: "Sai lại", wrong: "Chưa đúng" },
+    change: { kept: "Giữ vững", better: "Tiến bộ", worse: "Cần xem lại", wrong: "Chưa đúng" },
     rightAnswers: "Đáp án đúng",
   },
   reflection: {
@@ -169,7 +169,7 @@ export const en: typeof vi = {
     same: "⚠ No change",
     down: (d: string) => `⚠ Down ${d} ${pts(d)}`,
     perQuestion: "Each question",
-    change: { kept: "Correct", better: "Improved", worse: "Slipped", wrong: "Not yet right" },
+    change: { kept: "Still right", better: "Improved", worse: "Needs review", wrong: "Not yet right" },
     rightAnswers: "Correct answers",
   },
   reflection: {
